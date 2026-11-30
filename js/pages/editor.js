@@ -260,7 +260,7 @@
 
         /** The colour's name as shown above the swatches: "Pantone 7418 C" (other labels stay as they are). */
         const pantoneName = (fill) => { const s = CL.pantone.label(fill); return / C$/.test(s) ? `Pantone ${s}` : s; };
-        /** A small button that copies a colour's code (e.g. "PANTONE 7430 C") to the clipboard. */
+        /** A small button that copies a colour's code (e.g. "7430 C") to the clipboard. */
         const copyColourBtn = (p) => {
           if (!p || p.material) return null; // materials (Transparent) have no code to copy
           const code = p.code; // the code alone ("7430 C"), without the word Pantone
