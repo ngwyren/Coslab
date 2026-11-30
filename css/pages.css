@@ -808,7 +808,8 @@
 .sc-card.is-open .sc-tube { transform: scale(1.08); }
 /* open: the picture softens behind the glass (a blurred copy fading in) */
 .sc-tube { will-change: transform; } /* painted once, then only moved by the graphics card */
-.sc-tube .sc-blur { filter: blur(14px) saturate(1.2); opacity: 0; transition: opacity 0.55s ease; will-change: opacity; }
+/* a wide, soft blur (a small one showed grainy steps); scaled up a little so its edges stay filled */
+.sc-tube .sc-blur { filter: blur(32px) saturate(1.15); transform: scale(1.15); opacity: 0; transition: opacity 0.55s ease; will-change: opacity; }
 .sc-card.is-open .sc-tube .sc-blur { opacity: 1; }
 
 /* The glass over the picture is always its full size; closed, only its bottom (the pill with the
