@@ -477,7 +477,11 @@
         sh.fragmentShader = sh.fragmentShader.replace('#include <output_fragment>', `
           float clFacing = abs(dot(normalize(normal), normalize(vViewPosition)));
           float clRim = pow(1.0 - clFacing, 1.6);
-          float clGloss = max(max(totalSpecular.r, totalSpecular.g), totalSpecular.b);
+          // faces turned to the ground (the rounded bottom edge) would mirror the studio's lower half
+          // as a sharp bright dot; in reality the table is there, so their reflection is taken out
+          float clDown = smoothstep(0.1, 0.55, -dot(normalize(normal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)));
+          outgoingLight -= totalSpecular * clDown;
+          float clGloss = max(max(totalSpecular.r, totalSpecular.g), totalSpecular.b) * (1.0 - clDown);
           ${pure ? '' : `outgoingLight = mix(outgoingLight, diffuseColor.rgb, ${TRUE_COLOR});`}
           ${pure ? 'outgoingLight *= vec3(0.74, 0.80, 0.87);' : ''}
           outgoingLight = mix(outgoingLight, diffuseColor.rgb * vec3(0.20, 0.235, 0.28), clRim * 0.85);
