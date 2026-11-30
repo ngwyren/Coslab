@@ -277,6 +277,8 @@
       left: "quedan unos {s} s",
       done: "Listo",
       emailCopied: "Correo copiado: {mail}",
+      copyColour: "Copiar código de color",
+      colourCopied: "Copiado: {code}",
     },
   });
 })();

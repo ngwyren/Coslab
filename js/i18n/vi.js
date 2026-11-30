@@ -277,6 +277,8 @@
       left: "còn khoảng {s}s",
       done: "Xong",
       emailCopied: "Đã chép email: {mail}",
+      copyColour: "Chép mã màu",
+      colourCopied: "Đã chép: {code}",
     },
   });
 })();

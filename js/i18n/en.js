@@ -287,6 +287,8 @@
       left: "about {s}s left",
       done: "Done",
       emailCopied: "Email copied: {mail}",
+      copyColour: "Copy colour code",
+      colourCopied: "Copied: {code}",
     },
   });
 })();

@@ -490,6 +490,20 @@
       return m;
     }
 
+    /** Depth only, where a colour fading into Transparent is solid: drawn before everything see-through,
+     *  so parts inside or behind it (the other part's rim, the wand) are hidden there instead of being
+     *  drawn over it (see-through layers do not hide what is drawn after them). */
+    _solidMask(part, y0, y1) {
+      const m = new THREE.MeshBasicMaterial({ colorWrite: false });
+      m.onBeforeCompile = (sh) => {
+        patchClearGradient(sh, part, y0, y1);
+        sh.fragmentShader = sh.fragmentShader.replace('#include <alphamap_fragment>', 'if (diffuseColor.a < 0.985) discard;\n#include <alphamap_fragment>');
+      };
+      m.customProgramCacheKey = () => 'clSolidMask';
+      this.disposables.push(m);
+      return m;
+    }
+
     /** Far side of the outside skin, seen through the clear plastic: back edges, bottom and top faces. */
     _glassBack(part, y0, y1) {
       const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, depthWrite: false, side: THREE.BackSide, roughness: 1 });
@@ -500,7 +514,9 @@
           float clUp = abs(dot(normalize(normal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)));
           float clFlat = smoothstep(0.35, 0.8, clUp);
           outgoingLight = diffuseColor.rgb * vec3(0.42, 0.48, 0.56);
-          diffuseColor.a = mix(clRim * 0.06, 0.13, clFlat);
+          // flat faces (the bottom seen through the plastic) are left out: on the simplified mesh they
+          // showed as a many-sided shape; the round floor (_addFloor) stands in for them
+          diffuseColor.a = clRim * 0.06 * (1.0 - clFlat);
           #include <output_fragment>`);
       };
       m.customProgramCacheKey = () => 'clGlassBack';
@@ -673,6 +689,14 @@
           back.addGroup(src.outer, src.x.length - src.outer, 0);
           add(back, [this._glassBack(part, y0, y1)], 0.4).userData.part = texKey;
           if (key === 'body') this._addFloor(tube, m, part);
+          // a colour fading into Transparent: its solid stretch hides what lies behind it
+          const ends = colorsOf(part.fill).map((c) => CL.pantone.nearest(c).code === 'Clear');
+          if (ends[0] !== ends[1]) {
+            const mask = geo.clone();
+            mask.clearGroups();
+            mask.setDrawRange(src.outer, src.x.length - src.outer); // the outside skin only
+            add(mask, this._solidMask(part, y0, y1), -1);
+          }
           add(geo, [this._glass(part, true, y0, y1), this._glass(part, false, y0, y1)], order).userData.part = texKey;
         } else {
           paintGeometry(geo, part, y0, y1);

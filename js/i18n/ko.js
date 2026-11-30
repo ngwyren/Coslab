@@ -277,6 +277,8 @@
       left: "약 {s}초 남음",
       done: "완료",
       emailCopied: "이메일을 복사했습니다: {mail}",
+      copyColour: "색상 코드 복사",
+      colourCopied: "복사했습니다: {code}",
     },
   });
 })();

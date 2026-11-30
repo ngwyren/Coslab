@@ -260,6 +260,30 @@
 
         /** The colour's name as shown above the swatches: "Pantone 7418 C" (other labels stay as they are). */
         const pantoneName = (fill) => { const s = CL.pantone.label(fill); return / C$/.test(s) ? `Pantone ${s}` : s; };
+        /** A small button that copies a colour's code (e.g. "PANTONE 7430 C") to the clipboard. */
+        const copyColourBtn = (p) => {
+          if (!p || p.material) return null; // materials (Transparent) have no code to copy
+          const code = CL.pantone.label(p, true);
+          return CL.h('button.icon-btn.sm.copy-colour', {
+            type: 'button', title: t('ui.copyColour'), 'aria-label': `${t('ui.copyColour')}: ${code}`, html: CL.icon('copy'),
+            onclick: (e) => {
+              e.stopPropagation();
+              const btn = e.currentTarget;
+              const done = () => {
+                CL.toast(t('ui.colourCopied', { code }));
+                btn.classList.add('is-copied'); btn.innerHTML = CL.icon('check');
+                setTimeout(() => { btn.classList.remove('is-copied'); btn.innerHTML = CL.icon('copy'); }, 1400);
+              };
+              const fallback = () => {
+                const ta = CL.h('textarea', { style: { position: 'fixed', opacity: '0' } });
+                ta.value = code; document.body.append(ta); ta.select();
+                try { document.execCommand('copy'); } catch (err) { /* nothing more to try */ }
+                ta.remove(); done();
+              };
+              if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(code).then(done, fallback); else fallback();
+            },
+          });
+        };
 
         /* ---- Unsaved changes: leaving the Studio asks whether to save first ---- */
         const snap = (d) => JSON.stringify(Object.assign({}, d, { updatedAt: 0, createdAt: 0 }));
@@ -1512,16 +1536,18 @@
             ? CL.h('div.blend', null,
                 blendSlider(),
                 CL.h('div.blend-ends', { role: 'radiogroup', 'aria-label': t('ui.colourToChange') },
-                  [1, 0].map((i) => CL.h('button.colour-slot' + (colorSlot === i ? '.is-active' : ''), {
-                    type: 'button',
-                    role: 'radio',
-                    'aria-checked': String(colorSlot === i),
-                    onclick: () => { colorSlot = i; renderStepPanel(); },
-                  },
-                    CL.h('i', { style: { background: swatch(colours[i]) } }),
-                    CL.h('span', { text: END[i] }),
-                    CL.h('strong', { text: CL.pantone.label(colours[i]) })
-                  ))),
+                  [1, 0].map((i) => CL.h('div.colour-slot-wrap', null,
+                    CL.h('button.colour-slot' + (colorSlot === i ? '.is-active' : ''), {
+                      type: 'button',
+                      role: 'radio',
+                      'aria-checked': String(colorSlot === i),
+                      onclick: () => { colorSlot = i; renderStepPanel(); },
+                    },
+                      CL.h('i', { style: { background: swatch(colours[i]) } }),
+                      CL.h('span', { text: END[i] }),
+                      CL.h('strong', { text: CL.pantone.label(colours[i]) })
+                    ),
+                    copyColourBtn(colours[i])))),
                 CL.h('button.icon-btn.sm', {
                   type: 'button',
                   title: t('ui.swap'),
@@ -1604,7 +1630,8 @@
             ),
             CL.h('div.fg-section', null,
               CL.h('div.fg-section-head', null,
-                twoColour ? null : CL.h('span.font-current', { text: pantoneName(current) })
+                twoColour ? null : CL.h('span.font-current', { text: pantoneName(current) }),
+                twoColour ? null : copyColourBtn(current)
               ),
               modeRow,
               slotSwitch,
@@ -2097,7 +2124,8 @@
 
           const fillSection = CL.h('div.fg-section', null,
             CL.h('div.fg-section-head', null,
-              CL.h('span.font-current', { text: pantoneName(curTxt) })
+              CL.h('span.font-current', { text: pantoneName(curTxt) }),
+              copyColourBtn(curTxt)
             ),
             txtColorRow,
             textPicker

@@ -277,6 +277,8 @@
       left: "متبقٍ نحو {s} ث",
       done: "تم",
       emailCopied: "تم نسخ البريد الإلكتروني: {mail}",
+      copyColour: "نسخ رمز اللون",
+      colourCopied: "تم النسخ: {code}",
     },
   });
 })();

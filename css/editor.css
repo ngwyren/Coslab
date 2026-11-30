@@ -1651,3 +1651,15 @@
 .canvas-floating-controls { border-radius: 999px; padding: 5px; }
 .canvas-floating-controls .icon-btn { border-radius: 50%; }
 .canvas-floating-controls > :not(button) { padding-inline: 4px; }
+
+/* copy a colour's code: beside the name, and inside each end of a gradient */
+.fg-section-head .copy-colour { margin-inline-start: 0; }
+.fg-section-head:has(.copy-colour) { justify-content: center; gap: 4px; }
+.colour-slot-wrap { position: relative; }
+.colour-slot-wrap .colour-slot { width: 100%; padding-inline-end: 40px; }
+.colour-slot-wrap .copy-colour { position: absolute; inset-inline-end: 8px; top: 50%; transform: translateY(-50%); }
+.copy-colour { color: var(--fg-text-2); transition: color 0.15s ease, background 0.15s ease; }
+.copy-colour:hover { color: var(--fg-text); }
+.copy-colour svg { width: 15px; height: 15px; }
+.copy-colour.is-copied { color: #0a7a3c; }
+[data-theme="dark"] .copy-colour.is-copied { color: #4ade80; }

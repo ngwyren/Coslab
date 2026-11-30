@@ -277,6 +277,8 @@
       left: "encore environ {s} s",
       done: "Terminé",
       emailCopied: "E-mail copié : {mail}",
+      copyColour: "Copier le code couleur",
+      colourCopied: "Copié : {code}",
     },
   });
 })();

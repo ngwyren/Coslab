@@ -277,6 +277,8 @@
       left: "约剩 {s} 秒",
       done: "完成",
       emailCopied: "已复制邮箱：{mail}",
+      copyColour: "复制色号",
+      colourCopied: "已复制：{code}",
     },
   });
 })();

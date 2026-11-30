@@ -277,6 +277,8 @@
       left: "残り約 {s} 秒",
       done: "完了",
       emailCopied: "メールアドレスをコピーしました: {mail}",
+      copyColour: "カラーコードをコピー",
+      colourCopied: "コピーしました: {code}",
     },
   });
 })();
