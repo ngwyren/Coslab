@@ -263,7 +263,7 @@
         /** A small button that copies a colour's code (e.g. "PANTONE 7430 C") to the clipboard. */
         const copyColourBtn = (p) => {
           if (!p || p.material) return null; // materials (Transparent) have no code to copy
-          const code = CL.pantone.label(p, true);
+          const code = p.code; // the code alone ("7430 C"), without the word Pantone
           return CL.h('button.icon-btn.sm.copy-colour', {
             type: 'button', title: t('ui.copyColour'), 'aria-label': `${t('ui.copyColour')}: ${code}`, html: CL.icon('copy'),
             onclick: (e) => {
