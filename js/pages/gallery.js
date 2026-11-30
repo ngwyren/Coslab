@@ -55,35 +55,39 @@
             onclick: (e) => { e.stopPropagation(); setOpen(!card.classList.contains('is-open')); },
           });
 
+          /* The name sits on a glass pill over the picture. Opening it, the glass grows upward over
+             the picture (which blurs behind it) and the details rise into it; the card keeps its size. */
           const card = CL.h('article.sc-card', null,
             CL.h('div.sc-media', {
               style: { '--tint': CL.render.tintOf(design, 0.8) },
               onclick: () => setOpen(!card.classList.contains('is-open')),
             },
               CL.h('div.sc-tube', null, CL.h('img', { src: `assets/archive/${tplId}.webp?v=24`, alt: t('templates.' + tplId), loading: 'lazy', decoding: 'async' })),
-              CL.h('div.sc-bar', null,
-                CL.h('div.sc-title', null,
-                  CL.h('h4', { text: t('templates.' + tplId) })
+              CL.h('div.sc-glass', null,
+                CL.h('div.sc-expand', { onclick: (e) => e.stopPropagation() },
+                  CL.h('div.sc-inner', null,
+                    row(t('pdf.model'), `${m.name} · ${CL.models.sizeLabel(m)}`),
+                    row(t('editor.tabs.colors'), swatch('cap'), swatch('base')),
+                    CL.h('div.sc-actions', null,
+                      CL.h('button.btn.btn-primary.btn-sm', {
+                        type: 'button',
+                        text: t('gallery.editAsTemplate'),
+                        onclick: openStudio,
+                      }),
+                      CL.h('button.icon-btn.sm', {
+                        type: 'button',
+                        title: t('common.download'),
+                        html: CL.icon('download'),
+                        onclick: () => CL.openExport(design),
+                      })
+                    )
+                  )
                 ),
-                toggle
-              )
-            ),
-            CL.h('div.sc-expand', null,
-              CL.h('div.sc-inner', null,
-                row(t('pdf.model'), `${m.name} · ${CL.models.sizeLabel(m)}`),
-                row(t('editor.tabs.colors'), swatch('cap'), swatch('base')),
-                CL.h('div.sc-actions', null,
-                  CL.h('button.btn.btn-primary.btn-sm', {
-                    type: 'button',
-                    text: t('gallery.editAsTemplate'),
-                    onclick: openStudio,
-                  }),
-                  CL.h('button.icon-btn.sm', {
-                    type: 'button',
-                    title: t('common.download'),
-                    html: CL.icon('download'),
-                    onclick: () => CL.openExport(design),
-                  })
+                CL.h('div.sc-bar', null,
+                  CL.h('div.sc-title', null,
+                    CL.h('h4', { text: t('templates.' + tplId) })
+                  ),
+                  toggle
                 )
               )
             )
