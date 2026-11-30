@@ -492,11 +492,15 @@
           float clDown = smoothstep(0.1, 0.55, -dot(normalize(normal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)));
           outgoingLight -= totalSpecular * clDown;
           float clGloss = max(max(totalSpecular.r, totalSpecular.g), totalSpecular.b) * (1.0 - clDown);
+          ${fades && !inner ? `// the dense coloured end is tinted plastic, not glass: there the studio's window showed as a
+          // sharp light rectangle when turned. Mirror-sharp only where it has cleared.
+          outgoingLight -= totalSpecular * (1.0 - clDown) * (1.0 - clClear) * 0.8;
+          clGloss *= mix(0.2, 1.0, clClear);` : ''}
           ${pure ? '' : `outgoingLight = mix(outgoingLight, diffuseColor.rgb, ${TRUE_COLOR});`}
           ${pure ? 'outgoingLight *= vec3(0.74, 0.80, 0.87);' : ''}
           outgoingLight = mix(outgoingLight, diffuseColor.rgb * vec3(0.20, 0.235, 0.28), clRim * 0.85);
           diffuseColor.a = ${innerFade
-            ? 'clamp((max(0.10, clRim * 0.50) + clGloss * 0.10) * clClear * clClear, 0.0, 1.0)'
+            ? 'clamp((max(0.10, clRim * 0.50) + clGloss * 0.10) * smoothstep(0.75, 1.0, clClear), 0.0, 1.0)'
             : `clamp(max(${base}, clRim * ${inner ? '0.50' : '0.72'}) + clGloss * ${inner ? '0.10' : '0.16'}, 0.0, 1.0)`};
           // flat inner faces (cavity floor, cap ceiling) are seen almost edge-on: without this they
           // turn into solid patches mirroring the studio lights
@@ -504,7 +508,7 @@
           ${inner ? 'diffuseColor.a *= 1.0 - smoothstep(0.35, 0.8, clUp);' : ''}
           #include <output_fragment>`);
       };
-      m.customProgramCacheKey = () => `clGlass-${pure}-${inner}${innerFade ? '-f' : ''}${STRIPS.value ? '-s' : ''}`;
+      m.customProgramCacheKey = () => `clGlass-${pure}-${inner}${fades ? '-f' : ''}${STRIPS.value ? '-s' : ''}`;
       this.disposables.push(m);
       return m;
     }
@@ -516,7 +520,9 @@
       const m = new THREE.MeshBasicMaterial({ colorWrite: false });
       m.onBeforeCompile = (sh) => {
         patchClearGradient(sh, part, y0, y1);
-        sh.fragmentShader = sh.fragmentShader.replace('#include <alphamap_fragment>', 'if (diffuseColor.a < 0.985) discard;\n#include <alphamap_fragment>');
+        // also over the blend, while the plastic is still a quarter dense or more: what stands inside
+        // (the body's neck, the inner walls) showed there as a faint outline through the half-clear colour
+        sh.fragmentShader = sh.fragmentShader.replace('#include <alphamap_fragment>', 'if (diffuseColor.a < 0.25) discard;\n#include <alphamap_fragment>');
       };
       m.customProgramCacheKey = () => 'clSolidMask';
       this.disposables.push(m);
