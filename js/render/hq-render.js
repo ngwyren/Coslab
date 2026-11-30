@@ -330,6 +330,7 @@
    *  (fully there at the coloured end, gone at the clear end), as in the live view. Light passing
    *  through the clear part is then not tinted (a tinted, half see-through wall turns muddy).
    *  Returns that skin as a mesh, or null for plastic that is clear (or tinted) all over. */
+  const FADE_SOLID = 0.35; // share of the blend that stays solid colour (js/render/preview3d.js uses the same)
   function fadeSkin(T, src, part, y0, y1, finish, tex, key) {
     const ends = clearEnds(part);
     if (ends[0] === ends[1]) return null;
@@ -345,8 +346,11 @@
     g.setAttribute('uv', new T.BufferAttribute(uv, 2));
     g.setIndex(Array.from(src.x.slice(src.outer || 0))); // the outside skin only (the inner walls come first)
     const smooth = (u) => u * u * (3 - 2 * u);
-    // the map's rows run top to bottom (row 0 is uv 1): solid at the coloured end
-    tex['__fade_' + key] = greyMap(T, 4, 256, (u, v) => (ends[1] ? smooth(v) : smooth(1 - v)));
+    // t: 0 at the coloured end, 1 at the clear end. Fully solid over the first third of the blend
+    // (any see-through there shows the wand), then it clears up. Same curve as the live view.
+    const fade = (t) => 1 - smooth(CL.clamp((t - FADE_SOLID) / (1 - FADE_SOLID), 0, 1));
+    // the map's rows run top to bottom (row 0 is uv 1)
+    tex['__fade_' + key] = greyMap(T, 4, 256, (u, v) => fade(ends[1] ? 1 - v : v));
     const solid = I.colorsOf(part.fill)[ends[0] ? 1 : 0];
     return new T.Mesh(g, new T.MeshPhysicalMaterial(Object.assign({ color: new T.Color(solid), transparent: true, alphaMap: tex['__fade_' + key] }, finish)));
   }

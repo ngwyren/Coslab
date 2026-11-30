@@ -123,7 +123,8 @@
       diffuseColor.rgb = mix(clA, clB, min(clU / 0.55, 1.0));
       float clV = mix(clU, 1.0 - clU, clFlip);
       // the coloured end is solid plastic (nothing inside shows through); over the blend it clears up
-      diffuseColor.a = mix(1.0, 0.06, smoothstep(0.0, 1.0, clV));`);
+      // (the first 0.35 of the blend stays fully solid, as in the HQ render's FADE_SOLID)
+      diffuseColor.a = mix(1.0, 0.06, smoothstep(0.35, 1.0, clV));`);
   }
 
   const isClear = (part) => !!part && (part.surface === 'clear' || part.surface === 'clear-gradient');
