@@ -199,6 +199,9 @@
         let activeStepIdx = queryStep ? Math.max(0, Math.min(STEPS.length - 1, parseInt(queryStep, 10) - 1)) : (defaultStep || 0);
         let activeView = '2d';
         let activePart = 'base'; // strictly 'base' | 'cap'
+        // colour step only: the palette colours the lip colour inside the body (the "Lip colour" chip)
+        // instead of the body's own plastic. activePart stays 'base' meanwhile.
+        let lipTarget = false;
         let selectedLayerId = null;
         let deselected = false; // blue frame hidden after a click on empty space
         let zoomLevel = 1.0;
@@ -262,6 +265,8 @@
 
         /** The colour's name as shown above the swatches: "Pantone 7418 C" (other labels stay as they are). */
         const pantoneName = (fill) => { const s = CL.pantone.label(fill); return / C$/.test(s) ? `Pantone ${s}` : s; };
+        // "no colour" (Transparent, or no lip colour): white with a red slash, like a 'no colour' swatch
+        const NO_COLOUR = 'linear-gradient(135deg, transparent calc(50% - 1px), #e0352b calc(50% - 1px), #e0352b calc(50% + 1px), transparent calc(50% + 1px)), #fff';
         /** A small button that copies a colour's code (e.g. "7430 C") to the clipboard. */
         const copyColourBtn = (p) => {
           if (!p || p.material) return null; // materials (Transparent) have no code to copy
@@ -391,14 +396,16 @@
         // --- 2. Split Workspace: Interactive Stage (Left) + Figma Inspector (Right) ---
         const workspace = CL.h('div.studio-workspace');
 
-        // Floating Cap / Base switcher (Hidden on Step 1 Model; appears on Steps 2, 3, 4)
+        // Floating Cap / Base switcher (Hidden on Step 1 Model; appears on Steps 2, 3, 4).
+        // In the colour step a third chip, "Lip colour", colours what is inside the body.
         const partQuickBar = CL.h('div.canvas-part-Quickbar#canvasPartQuickbar', { style: { display: 'none' } },
-          ['base', 'cap'].map((pId) =>
+          ['base', 'cap', 'lip'].map((pId) =>
             CL.h('button.canvas-part-chip', {
               type: 'button',
               'data-part-chip': pId,
               onclick: () => {
-                activePart = pId;
+                lipTarget = pId === 'lip';
+                activePart = lipTarget ? 'base' : pId; // the lip colour sits in the body
                 selectedLayerId = null;
                 deselected = false;
                 syncPartChips();
@@ -407,7 +414,7 @@
               },
             },
               CL.h('span.part-tab-dot', { 'data-part-dot': pId }),
-              CL.h('span', { text: pId === 'base' ? (t('ui.body')) : (t('ui.cap')) })
+              CL.h('span', { text: t(pId === 'base' ? 'ui.body' : pId === 'cap' ? 'ui.cap' : 'ui.lip') })
             )
           )
         );
@@ -599,10 +606,20 @@
 
         function syncPartChips() {
           partQuickBar.style.display = 'flex'; // Body / Cap switch in both the 2D and the 3D view
+          // the lip colour is chosen in the colour step only: text and logos go on the body or the cap
+          const inColours = STEPS[activeStepIdx].id === 'colors';
+          if (!inColours) lipTarget = false;
           partQuickBar.querySelectorAll('.canvas-part-chip').forEach((btn) => {
             const pId = btn.dataset.partChip;
-            btn.classList.toggle('is-active', pId === activePart);
             const dot = btn.querySelector('.part-tab-dot');
+            if (pId === 'lip') {
+              btn.style.display = inColours ? '' : 'none';
+              btn.classList.toggle('is-active', lipTarget);
+              const lip = design.parts.base && design.parts.base.product;
+              if (dot) dot.style.background = lip && lip.color ? lip.color : NO_COLOUR;
+              return;
+            }
+            btn.classList.toggle('is-active', pId === activePart && !lipTarget);
             if (dot) dot.style.background = getPartHex(pId);
           });
         }
@@ -726,7 +743,7 @@
                 interactive: true,
                 // a tap on the cap or the body picks that part, like its chip above the view
                 onPick: (pId) => {
-                  if (pId === activePart) return;
+                  if (pId === activePart && !lipTarget) return;
                   const chip = partQuickBar.querySelector(`[data-part-chip="${pId}"]`);
                   if (chip && partQuickBar.style.display !== 'none') chip.click();
                 },
@@ -965,6 +982,7 @@
               const p = el.getAttribute('data-part');
               if (p === 'cap' || p === 'base') {
                 activePart = p;
+                lipTarget = false;
                 selectedLayerId = null;
                 syncPartChips();
                 render2DCanvas();
@@ -1489,9 +1507,12 @@
           const mode = !isGradientSurface(surface) ? 'solid' : surface === 'clear-gradient' && allClear ? 'clear' : 'gradient';
           const twoColour = mode === 'gradient';
           if (!twoColour) colorSlot = 0;
-          // Clear body: the palette picks the lip colour that fills it (none = empty)
-          const productMode = mode === 'clear' && activePart === 'base';
-          const product = productMode && curPart.product ? CL.pantone.of({ color: curPart.product.color, pantone: curPart.product.pantone }) : null;
+          // "Lip colour" chip: the palette picks the lip colour that fills the body (none = empty),
+          // whatever the body's own plastic is. It shows through a body that is clear, or clear in part.
+          const productMode = lipTarget && activePart === 'base';
+          const lip = activePart === 'base' && curPart.product ? CL.pantone.of({ color: curPart.product.color, pantone: curPart.product.pantone }) : null;
+          const product = productMode ? lip : null;
+          const seeThrough = surface === 'clear' || surface === 'clear-gradient';
           const current = productMode ? (product || CL.pantone.byCode.get('Clear')) : colours[colorSlot] || colours[0];
 
           const toSolid = (p) => CL.pantone.fillFor(p);
@@ -1556,8 +1577,7 @@
           // 3. Two colours: named by where they sit on the part, next to a picture of the blend
           const END = [t('ui.bottom'), t('ui.top')];
           // transparent reads as white with a red slash, like a 'no colour' swatch
-          const SLASH = 'linear-gradient(135deg, transparent calc(50% - 1px), #e0352b calc(50% - 1px), #e0352b calc(50% + 1px), transparent calc(50% + 1px)), #fff';
-          const swatch = (p) => (p && p.code === 'Clear' ? SLASH : p.screen);
+          const swatch = (p) => (p && p.code === 'Clear' ? NO_COLOUR : p.screen);
           // The blend bar is the slider: drag the two handles to set where the blend starts and ends
           const blendSlider = () => {
             const bar = CL.h('div.blend-bar');
@@ -1639,14 +1659,14 @@
             : null;
           // 4. Pantone palette (grouped); a chip sets the whole colour, or the active slot of a gradient
           const setColour = (p) => {
-            if (twoColour) {
+            if (productMode) {
+              curPart.product = { color: p.screen, pantone: p.code };
+            } else if (twoColour) {
               const next = [colours[0], colours[1]];
               next[colorSlot] = p;
               curPart.fill = toLinear(next[0], next[1]);
               // only a transparent end is see-through: two colours make solid plastic
               if (!next.some((c) => c.code === 'Clear')) curPart.surface = 'solid-gradient';
-            } else if (productMode) {
-              curPart.product = { color: p.screen, pantone: p.code };
             } else {
               curPart.fill = toSolid(p);
               // a clear cap given a colour is solid plastic again (shimmer stays shimmer)
@@ -1664,25 +1684,30 @@
           // on a gradient it makes that end fade into clear
           const CLEAR = CL.pantone.byCode.get('Clear');
           const noneOn = !!(current && current.code === 'Clear');
+          // a solid body turned clear: the colour it had becomes the lip colour inside, unless one is chosen already
+          const makeBodyClear = () => {
+            const keep = ['White', 'Clear'].includes(visible.code) ? null : visible;
+            if (keep && !curPart.product) curPart.product = { color: keep.screen, pantone: keep.code };
+            CL.pantone.normalizeDesign(design);
+            curPart.fill = toLinear(CLEAR, CLEAR);
+            curPart.surface = 'clear-gradient';
+          };
           const noneDot = CL.h('button.dot.dot-none' + (noneOn ? '.is-active' : ''), {
             type: 'button',
-            title: t('ui.transparentLabel'),
-            'aria-label': t('ui.transparent'),
+            title: productMode ? t('ui.lipNone') : t('ui.transparentLabel'),
+            'aria-label': productMode ? t('ui.lipNone') : t('ui.transparent'),
             'aria-pressed': String(noneOn),
             onclick: () => {
               if (productMode) {
-                delete curPart.product; // empty clear body: the wand shows
+                delete curPart.product; // empty body: the wand shows
               } else if (twoColour) {
                 const next = [colours[0], colours[1]];
                 next[colorSlot] = CLEAR;
                 curPart.fill = toLinear(next[0], next[1]);
                 curPart.surface = 'clear-gradient';
+              } else if (activePart === 'base') {
+                makeBodyClear();
               } else {
-                if (activePart === 'base') {
-                  const keep = ['White', 'Clear'].includes(visible.code) ? null : visible;
-                  if (keep) curPart.product = { color: keep.screen, pantone: keep.code };
-                  CL.pantone.normalizeDesign(design);
-                }
                 curPart.fill = toLinear(CLEAR, CLEAR);
                 curPart.surface = 'clear-gradient';
               }
@@ -1705,6 +1730,23 @@
             CL.h('p', { text: t('flow.disclaimer') })
           );
 
+          // Lip colour chosen, but the body is solid plastic: say why nothing shows, with the way out
+          const lipHint = productMode && !seeThrough
+            ? CL.h('div.lip-hint', { 'data-flip': 'hint' },
+                CL.h('p', { text: t('ui.lipHidden') }),
+                CL.h('button.btn.btn-outline.btn-sm', { type: 'button', text: t('ui.makeBodyClear'), onclick: () => { makeBodyClear(); commit(); } }))
+            : null;
+          // On the body's own panel: what is inside, one tap from the Lip colour chip
+          const lipRow = !productMode && activePart === 'base' && seeThrough
+            ? CL.h('button.colour-slot.lip-slot', {
+                type: 'button', 'data-flip': 'lip',
+                onclick: () => partQuickBar.querySelector('[data-part-chip="lip"]').click(),
+              },
+                CL.h('i', { style: { background: lip ? lip.screen : NO_COLOUR } }),
+                CL.h('span', { text: t('ui.lipInside') }),
+                CL.h('strong', { text: lip ? CL.pantone.label(lip) : t('ui.lipNone') }))
+            : null;
+
           // pieces that keep their place across Solid ⇄ Gradient (see flipPlay)
           modeRow.dataset.flip = 'mode';
           if (slotSwitch) slotSwitch.dataset.flip = 'blend';
@@ -1715,17 +1757,30 @@
             CL.h('div.fg-section', null,
               comboRow
             ),
-            CL.h('div.fg-section', null,
-              CL.h('div.fg-section-head', { 'data-flip': 'head' },
-                twoColour ? null : CL.h('span.font-current', { text: pantoneName(current) }),
-                twoColour ? null : copyColourBtn(current)
-              ),
-              modeRow,
-              slotSwitch,
-              mode === 'clear' && !productMode ? null : palette,
-              mode === 'clear' && !productMode ? null : partPicker,
-              note
-            )
+            productMode
+              // the lip colour: its name, then the palette (first dot: no lip colour, an empty tube)
+              ? CL.h('div.fg-section', null,
+                  CL.h('div.fg-section-head', { 'data-flip': 'head' },
+                    CL.h('span.font-current', { text: `${t('ui.lip')} · ${product ? pantoneName(product) : t('ui.lipNone')}` }),
+                    copyColourBtn(product)
+                  ),
+                  lipHint,
+                  palette,
+                  partPicker,
+                  note
+                )
+              : CL.h('div.fg-section', null,
+                  CL.h('div.fg-section-head', { 'data-flip': 'head' },
+                    twoColour ? null : CL.h('span.font-current', { text: pantoneName(current) }),
+                    twoColour ? null : copyColourBtn(current)
+                  ),
+                  modeRow,
+                  slotSwitch,
+                  mode === 'clear' ? null : palette,
+                  mode === 'clear' ? null : partPicker,
+                  lipRow,
+                  note
+                )
           );
         }
 

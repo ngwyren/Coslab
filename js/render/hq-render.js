@@ -336,7 +336,7 @@
   // so the coat is made that much denser (SKIN_GAIN, set by measuring renders against the bar).
   const SKIN_GAIN = 1.9;
   const skinAlpha = (t) => 1 - Math.pow(1 - CL.render.clearFade(t), SKIN_GAIN);
-  function fadeSkin(T, src, part, y0, y1, finish, tex, key) {
+  function fadeSkin(T, src, part, y0, y1, finish, tex, key, m) {
     const ends = clearEnds(part);
     if (ends[0] === ends[1]) return null;
     const I = CL.Preview3D.internals;
@@ -350,10 +350,11 @@
     }
     g.setAttribute('uv', new T.BufferAttribute(uv, 2));
     // The outside skin only. The inner walls come first (up to src.outer); the stretch after them
-    // also holds the body's fine bore and the cap's thread socket, which face the tube's axis: a
-    // coat on those lined the cavity with colour and doubled it inside.
+    // also holds the body's fine bore, its neck, the cap's thread socket and ledges (I.skinOf tells
+    // them apart): a coat on those lined the cavity with colour and tinted the thread.
+    const flags = I.skinOf(src, key === 'body' ? m.body : m.cap, y0, y1, (m.shape || m.silhouette) === 'square');
     const skin = [];
-    for (let i = src.outer || 0; i < src.x.length; i += 3) if (!I.facesAxis(src, i)) skin.push(src.x[i], src.x[i + 1], src.x[i + 2]);
+    flags.forEach((on, t) => { if (on) { const i = src.outer + t * 3; skin.push(src.x[i], src.x[i + 1], src.x[i + 2]); } });
     g.setIndex(skin);
     // skinAlpha(t): t is 0 at the coloured end and 1 at the clear end.
     // The map's rows run top to bottom (row 0 is uv 1)
@@ -362,26 +363,21 @@
     return new T.Mesh(g, new T.MeshPhysicalMaterial(Object.assign({ color: new T.Color(solid), transparent: true, alphaMap: tex['__fade_' + key] }, finish)));
   }
 
-  /** For what stands inside the tube (the wand, its tip, the stopper): a map over the tube's whole
-   *  height, 1 where it shows and 0 where a part's fading colour still covers it. They stay hidden
-   *  under the colour and come up softly where the plastic has almost cleared, over the same
-   *  stretch as in the live view (VEIL and veilOf in preview3d.js). Without it they showed through
-   *  the thinning colour all the way down. null when no part fades into Transparent. */
+  /** For what stands inside the body (the wand, its tip, the lip colour): a map over the tube's
+   *  height, 1 where it shows and 0 where the body's fading colour still covers it. They stay hidden
+   *  under the colour and come up softly where the plastic clears, over the same stretch as in the
+   *  live view (veilAt in preview3d.js). Without it the inside showed through the thinning colour all
+   *  the way down. Inside the cap (from the seam on) nothing is taken away: with the stopper, the
+   *  neck or the cap's thread socket gone, the clear plastic there carries the coat's colour down
+   *  like a light guide, and this render shows a block of colour in the cap's clear end. The coat
+   *  alone covers them there. null when the body does not fade into Transparent. */
   function insideMap(T, m, P, tex) {
     const I = CL.Preview3D.internals;
-    const spans = [[P.base, 0, m.seam], [P.cap, m.seam, m.h]].map(([part, y0, y1]) => {
-      const ends = I.isClear(part) ? clearEnds(part) : [false, false];
-      return { y0, y1, ends, fades: ends[0] !== ends[1], range: I.rangeOf(part && part.fill) };
-    });
-    if (!spans.some((s) => s.fades)) return null;
-    const ease = (a, b, x) => { const t = CL.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    const veil = I.veilOf(P, m);
+    if (!veil || !veil.clVeilOn.value.x) return null;
     tex.__inside = greyMap(T, 4, 512, (u, v) => {
       const y = (1 - v) * m.h; // rows run top to bottom
-      const s = y < m.seam ? spans[0] : spans[1];
-      if (!s.fades) return 1;
-      const t = CL.clamp(((y - s.y0) / (s.y1 - s.y0) - s.range[0]) / (s.range[1] - s.range[0]), 0, 1);
-      const left = CL.render.clearFade(s.ends[1] ? t : 1 - t); // how much of the colour is left at this height
-      return 1 - ease(I.VEIL[0], I.VEIL[1], left);
+      return y >= m.seam ? 1 : I.veilAt(veil, y);
     });
     return tex.__inside;
   }
@@ -434,24 +430,24 @@
 
     // what stands inside: hidden where a fading colour still covers it (insideMap)
     const veil = insideMap(T, m, P, tex);
-    const inside = (src, o) => {
-      const g = geometry(T, src);
-      if (veil) {
-        const pos = g.attributes.position, uv = new Float32Array(pos.count * 2);
-        for (let i = 0; i < pos.count; i++) { uv[i * 2] = 0.5; uv[i * 2 + 1] = CL.clamp(pos.getY(i) / m.h, 0, 1); }
-        g.setAttribute('uv', new T.BufferAttribute(uv, 2));
-        o = Object.assign({ transparent: true, alphaMap: veil }, o);
-      }
-      return add(g, mat(o));
+    /** Gives a geometry the height-based uv the veil map is read with. */
+    const byHeight = (g) => {
+      const pos = g.attributes.position, uv = new Float32Array(pos.count * 2);
+      for (let i = 0; i < pos.count; i++) { uv[i * 2] = 0.5; uv[i * 2 + 1] = CL.clamp(pos.getY(i) / m.h, 0, 1); }
+      g.setAttribute('uv', new T.BufferAttribute(uv, 2));
+      return g;
     };
-    inside(raw.wand, Object.assign({}, ACRYLIC, { color: 0xf2f5f9 }));
-    inside(raw.foot, { color: new T.Color('#efe5d2'), roughness: 0.95, sheen: 1, sheenRoughness: 0.6, sheenColor: new T.Color('#ffffff') });
-    inside(raw.wiper, { color: new T.Color('#f6f4ee'), roughness: 0.42, sheen: 0.3, sheenColor: new T.Color('#ffffff') }); // milky-white stopper (R04)
+    const inside = (g, o) => add(veil ? byHeight(g) : g, mat(veil ? Object.assign({ transparent: true, alphaMap: veil }, o) : o));
+    inside(geometry(T, raw.wand), Object.assign({}, ACRYLIC, { color: 0xf2f5f9 }));
+    inside(geometry(T, raw.foot), { color: new T.Color('#efe5d2'), roughness: 0.95, sheen: 1, sheenRoughness: 0.6, sheenColor: new T.Color('#ffffff') });
+    inside(geometry(T, raw.wiper), { color: new T.Color('#f6f4ee'), roughness: 0.42, sheen: 0.3, sheenColor: new T.Color('#ffffff') }); // milky-white stopper (R04)
 
-    if (I.isClearMaterial(P.base) && P.base.product && P.base.product.color) {
+    // the lip colour filling the body: seen through clear plastic, and through a colour that fades
+    // into Transparent where that has cleared
+    if (I.isClear(P.base) && P.base.product && P.base.product.color) {
       const cav = m.cavity.map(([z, r]) => new T.Vector2(Math.max(r - 0.06, 0.01), z));
       const prof = [new T.Vector2(0, cav[0].y), ...cav, new T.Vector2(0, cav[cav.length - 1].y)];
-      add(new T.LatheGeometry(prof, 128), mat({ color: new T.Color(P.base.product.color), roughness: 0.22, clearcoat: 0.5, clearcoatRoughness: 0.1 }));
+      inside(new T.LatheGeometry(prof, 128), { color: new T.Color(P.base.product.color), roughness: 0.22, clearcoat: 0.5, clearcoatRoughness: 0.1 });
     }
 
     [['body', P.base, 'base', 0, m.seam, m.artBody], ['cap', P.cap, 'cap', m.seam, m.h, m.artCap]].forEach(([key, part, texKey, y0, y1, art]) => {
@@ -460,7 +456,7 @@
       paint(T, geo, part, y0, y1, clear);
       const f = clear ? ACRYLIC : FINISH[(part && part.finish) || 'gloss'] || FINISH.gloss;
       add(geo, mat(Object.assign({ vertexColors: true }, f)));
-      const skin = clear && fadeSkin(T, raw[key], part, y0, y1, FINISH[(part && part.finish) || 'gloss'] || FINISH.gloss, tex, key);
+      const skin = clear && fadeSkin(T, raw[key], part, y0, y1, FINISH[(part && part.finish) || 'gloss'] || FINISH.gloss, tex, key, m);
       if (skin) tube.add(skin);
       if (tex[texKey]) {
         const src = raw['art_' + key];

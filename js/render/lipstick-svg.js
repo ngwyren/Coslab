@@ -210,10 +210,19 @@
 
   /* A colour that fades into Transparent: how much of the colour is left at t along the blend
      (0 = the coloured end, 1 = the clear end). ONE curve for every place that shows it: the blend
-     bar in the colour panel, the 2D drawing, the live 3D view (smoothstep in its shader) and the
-     studio render. It eases out of the colour and into the clear end (no slope at either end), so
-     the blend has no visible edge where the colour starts to thin or where it is gone. */
-  const clearFade = (t) => { t = CL.clamp(t, 0, 1); return 1 - t * t * (3 - 2 * t); };
+     bar in the colour panel, the 2D drawing, the live 3D view (clearedGLSL in its shaders) and the
+     studio render. It eases out of the colour and into the clear end, so the blend has no visible
+     edge where the colour starts to thin or where it is gone; and it is the middle of a wider
+     ease (FADE_REACH beyond each end), so the change is spread along the whole blend instead of
+     being crowded into its middle (a plain ease looked like a narrow band). */
+  const FADE_REACH = 0.15;
+  const ease = (x) => { x = CL.clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  const FADE_LO = ease(FADE_REACH / (1 + 2 * FADE_REACH)), FADE_SPAN = 1 - 2 * FADE_LO;
+  /** How much has cleared at t (0 … 1): the one formula, also written out for the shaders below. */
+  const cleared = (t) => (ease((CL.clamp(t, 0, 1) + FADE_REACH) / (1 + 2 * FADE_REACH)) - FADE_LO) / FADE_SPAN;
+  const clearFade = (t) => 1 - cleared(t);
+  /** The same in GLSL, for a float expression t in 0 … 1. */
+  const clearedGLSL = (t) => `((smoothstep(${(-FADE_REACH).toFixed(4)}, ${(1 + FADE_REACH).toFixed(4)}, ${t}) - ${FADE_LO.toFixed(6)}) / ${FADE_SPAN.toFixed(6)})`;
   /** Evenly spaced points along a blend, close enough for a drawn gradient to follow the curve. */
   const FADE_STEPS = Array.from({ length: 13 }, (_, i) => i / 12);
 
@@ -374,9 +383,10 @@
     const isClear = (p) => p && (p.surface === 'clear' || p.surface === 'clear-gradient');
     const n2 = (v) => CL.round(v, 2);
     let innerBase = '', innerCap = '';
-    // the lip product filling a clear body's cavity (picked in Clear mode), seen in both views
-    // the lip colour shows only through a fully clear body (a tinted body hides it)
-    const prod = isClear(P.base) && fillColors(P.base.fill).every((c) => CL.pantone.nearest(c).code === 'Clear') && P.base.product && P.base.product.color;
+    // the lip colour filling the body's cavity (the Lip colour chip in the Studio), seen in both views:
+    // through clear plastic, and through a colour that fades into Transparent where that has
+    // cleared (the body's colour is drawn over it, see `tinted` below)
+    const prod = isClear(P.base) && P.base.product && P.base.product.color;
     const k = L.scale, cx = L.scene.cx, M = L.model, yOf = (z) => L.scene.ground - z * k;
     const edge = 'stroke="#a9b2bc" stroke-width=".7"';
     const glint = (x, y0, y1, o = 0.9) => `<line x1="${n2(x)}" y1="${n2(y0)}" x2="${n2(x)}" y2="${n2(y1)}" stroke="#fff" stroke-width="1.4" stroke-opacity="${o}" stroke-linecap="round"/>`;
@@ -537,6 +547,7 @@
     fillPaint,
     FONT_FALLBACK,
     clearFade,
+    clearedGLSL,
     FADE_STEPS,
   };
 })(window.CL);

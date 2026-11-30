@@ -1693,3 +1693,18 @@
 .copy-colour svg { width: 15px; height: 15px; }
 .copy-colour.is-copied { color: #0a7a3c; }
 [data-theme="dark"] .copy-colour.is-copied { color: #4ade80; }
+
+/* Lip colour (what is inside the body): its row on the body's panel, and the note shown when the
+   body is solid plastic and so hides it */
+.lip-slot { width: 100%; border-radius: 16px; cursor: pointer; transition: border-color 0.18s ease, background 0.18s ease; }
+.lip-slot:hover { border-color: var(--fg-text); background: var(--fg-field); }
+.lip-slot i { border-radius: 50%; }
+.lip-hint { display: grid; gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--fg-field); font-size: 12.5px; line-height: 1.5; color: var(--fg-text-2); }
+.lip-hint p { margin: 0; }
+.lip-hint .btn { justify-self: start; }
+/* phones: three chips (Body, Cap, Lip colour) stay clear of the 2D / 3D switch; they scroll if they must */
+@media (max-width: 760px) {
+  .canvas-part-Quickbar { max-width: calc(100% - 112px); overflow-x: auto; scrollbar-width: none; }
+  .canvas-part-Quickbar::-webkit-scrollbar { display: none; }
+  .canvas-part-chip { flex: none; height: 32px; padding: 0 10px; gap: 6px; font-size: 12.5px; }
+}
