@@ -116,15 +116,20 @@
     const flip = clearEnd[0] && !clearEnd[1] ? 1 : 0;
     let [a, b] = cols.map(linear);
     if (flip) a = b.clone(); else if (clearEnd[1] && !clearEnd[0]) b = a.clone();
-    Object.assign(sh.uniforms, { clA: { value: a }, clB: { value: b }, clY: { value: new THREE.Vector2(y0, y1) }, clR: { value: new THREE.Vector2(...rangeOf(part.fill)) }, clFlip: { value: flip } });
+    // one end coloured, the other Transparent: towards the clear end the tint goes as well as the
+    // density, so that end is colourless clear plastic (no pink left on its rims and inner walls)
+    const fade = clearEnd[0] !== clearEnd[1] ? 1 : 0;
+    Object.assign(sh.uniforms, { clA: { value: a }, clB: { value: b }, clY: { value: new THREE.Vector2(y0, y1) }, clR: { value: new THREE.Vector2(...rangeOf(part.fill)) }, clFlip: { value: flip }, clFade: { value: fade }, clN: { value: linear('#e9edf1') } });
     sh.vertexShader = 'varying float vClY;\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vClY = position.y;\n#include <begin_vertex>');
-    sh.fragmentShader = 'varying float vClY; uniform vec3 clA; uniform vec3 clB; uniform vec2 clY; uniform vec2 clR; uniform float clFlip;\n' + sh.fragmentShader.replace('#include <color_fragment>', `
+    sh.fragmentShader = 'varying float vClY; uniform vec3 clA; uniform vec3 clB; uniform vec2 clY; uniform vec2 clR; uniform float clFlip; uniform float clFade; uniform vec3 clN;\n' + sh.fragmentShader.replace('#include <color_fragment>', `
       float clU = clamp(((vClY - clY.x) / (clY.y - clY.x) - clR.x) / (clR.y - clR.x), 0.0, 1.0);
       diffuseColor.rgb = mix(clA, clB, min(clU / 0.55, 1.0));
       float clV = mix(clU, 1.0 - clU, clFlip);
       // the coloured end is solid plastic (nothing inside shows through); over the blend it clears up
       // (the first 0.35 of the blend stays fully solid, as in the HQ render's FADE_SOLID)
-      diffuseColor.a = mix(1.0, 0.06, smoothstep(0.35, 1.0, clV));`);
+      float clClear = smoothstep(0.35, 1.0, clV);
+      diffuseColor.a = mix(1.0, 0.06, clClear);
+      diffuseColor.rgb = mix(diffuseColor.rgb, clN, clFade * smoothstep(0.55, 1.0, clV));`);
   }
 
   const isClear = (part) => !!part && (part.surface === 'clear' || part.surface === 'clear-gradient');
@@ -463,12 +468,12 @@
     /** Clear plastic: alpha from the vertex colours, solid reflections and darker rims. */
     _glass(part, inner, y0, y1) {
       const pure = isClearMaterial(part);
-      // a colour fading into Transparent is solid plastic at one end: there a glass-sharp finish
-      // mirrored a lamp as a bright dot on the rounded bottom edge, so it gets a softer gloss
-      const fades = new Set(colorsOf(part.fill).map((c) => CL.pantone.nearest(c).code === 'Clear')).size === 2;
+      // glass-sharp for every clear part: a rougher finish spread the studio's light over the whole
+      // surface as a milky white veil (a colour fading into Transparent then looked white, not clear).
+      // The lamp dot on the rounded bottom edge is taken out below (clDown) instead.
       const m = new THREE.MeshPhysicalMaterial({
         color: 0xffffff, transparent: true, depthWrite: false,
-        roughness: fades ? 0.3 : 0.08, metalness: 0, envMapIntensity: pure ? 1.1 : 0.95,
+        roughness: 0.08, metalness: 0, envMapIntensity: pure ? 1.1 : 0.95,
       });
       const base = pure ? (inner ? '0.10' : '0.13') : (inner ? 'diffuseColor.a * 0.35' : 'diffuseColor.a');
       m.onBeforeCompile = (sh) => {
@@ -610,7 +615,12 @@
       if (getComputedStyle(this.container).position === 'static') this.container.style.position = 'relative';
       this.container.querySelectorAll('.p3d-ghost').forEach((g) => g.remove());
       this.container.append(c);
-      c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 480, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' }).onfinish = () => c.remove();
+      // the fade starts once the new tube has been drawn: a first look at a new kind of plastic
+      // takes the GPU a moment, and that moment would otherwise eat the start of the fade
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (!c.isConnected) return;
+        c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 480, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' }).onfinish = () => c.remove();
+      }));
     }
 
     async setDesign(design, opts = {}) {
