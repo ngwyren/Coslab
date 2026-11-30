@@ -79,6 +79,21 @@
     return g;
   }
 
+  /** Is the triangle whose first corner is raw.x[i] a cavity wall, i.e. does it face the tube's axis?
+   *  The models keep the body's fine bore and the cap's thread socket in the same stretch as the
+   *  outside skin (from raw.outer on), so whatever belongs on the skin alone (a fading coat of
+   *  colour, glitter) has to leave those out. */
+  function facesAxis(raw, i) {
+    let cx = 0, cz = 0, nx = 0, ny = 0, nz = 0;
+    for (let k = 0; k < 3; k++) {
+      const v = raw.x[i + k];
+      cx += raw.q[v * 3]; cz += raw.q[v * 3 + 2];
+      nx += raw.n[v * 4]; ny += raw.n[v * 4 + 1]; nz += raw.n[v * 4 + 2];
+    }
+    const rad = Math.hypot(cx, cz), len = Math.hypot(nx, ny, nz);
+    return rad > 0 && len > 0 && (nx * cx + nz * cz) / (rad * len) < -0.3;
+  }
+
   const linear = (hex) => new THREE.Color(hex).convertSRGBToLinear();
 
   function colorsOf(fill) {
@@ -131,14 +146,63 @@
       diffuseColor.rgb = mix(clA, clB, min(clU / 0.55, 1.0));
       float clV = mix(clU, 1.0 - clU, clFlip);
       // the coloured end is solid plastic (nothing inside shows through); over the blend it clears up
-      // evenly, step for step like the blend bar in the colour panel (and the HQ render)
-      float clClear = clV;
+      // along CL.render.clearFade (= 1 - smoothstep), the one curve shared with the blend bar in the
+      // colour panel, the 2D drawing and the HQ render: it eases at both ends, so no edge shows
+      float clClear = smoothstep(0.0, 1.0, clV);
       diffuseColor.a = mix(1.0, 0.06, clClear);
-      diffuseColor.rgb = mix(diffuseColor.rgb, clN, clFade * smoothstep(0.55, 1.0, clV));`);
+      // the tint stays the colour's own through the blend (as on the blend bar) and only turns
+      // colourless where the plastic has almost cleared
+      diffuseColor.rgb = mix(diffuseColor.rgb, clN, clFade * smoothstep(0.7, 1.0, clClear));`);
   }
 
   const isClear = (part) => !!part && (part.surface === 'clear' || part.surface === 'clear-gradient');
   const isClearMaterial = (part) => isClear(part) && colorsOf(part.fill).every((c) => CL.pantone.nearest(c).code === 'Clear');
+
+  /* What stands inside the tube (the wand, its tip, the stopper, the cavity floor) under a part whose
+     colour fades into Transparent: as on a real spray-faded tube it sinks into the colour little by
+     little. It is fully there where almost no colour is left and gone where the colour is nearly
+     solid (VEIL: between these shares of colour left), a long soft stretch and never a line.
+     The HQ render hides it over the same stretch (insideMap in hq-render.js). */
+  const VEIL = [0.1, 0.75];
+  /** Shader values for that, from the body's and the cap's blends; null when neither fades. */
+  function veilOf(P, m) {
+    const span = (part, y0, y1) => {
+      const ends = isClear(part) ? colorsOf(part.fill).map((c) => CL.pantone.nearest(c).code === 'Clear') : [false, false];
+      const [ra, rb] = rangeOf(part && part.fill);
+      // on: 0 = no fade here, 1 = clears towards the top, -1 = clears towards the bottom
+      return { v: new THREE.Vector4(y0, y1, ra, rb), on: ends[0] === ends[1] ? 0 : ends[1] ? 1 : -1 };
+    };
+    const a = span(P.base, 0, m.seam), b = span(P.cap, m.seam, m.h);
+    if (!a.on && !b.on) return null;
+    return { clVeilA: { value: a.v }, clVeilB: { value: b.v }, clVeilOn: { value: new THREE.Vector2(a.on, b.on) }, clSeam: { value: m.seam } };
+  }
+  /** How much of something inside shows at height y (0 hidden … 1 fully there); the shader below does the same per pixel. */
+  function veilAt(veil, y) {
+    if (!veil) return 1;
+    const body = y < veil.clSeam.value;
+    const s = (body ? veil.clVeilA : veil.clVeilB).value, on = body ? veil.clVeilOn.value.x : veil.clVeilOn.value.y;
+    if (!on) return 1;
+    const t = CL.clamp(((y - s.x) / (s.y - s.x) - s.z) / (s.w - s.z), 0, 1);
+    const e = CL.clamp((CL.render.clearFade(on > 0 ? t : 1 - t) - VEIL[0]) / (VEIL[1] - VEIL[0]), 0, 1);
+    return 1 - e * e * (3 - 2 * e);
+  }
+  /** Makes a material of something inside the tube follow the veil (its geometry's y is the height in the tube). */
+  function applyVeil(sh, veil) {
+    Object.assign(sh.uniforms, veil);
+    sh.vertexShader = 'varying float vVeilY;\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vVeilY = position.y;\n#include <begin_vertex>');
+    sh.fragmentShader = 'varying float vVeilY; uniform vec4 clVeilA; uniform vec4 clVeilB; uniform vec2 clVeilOn; uniform float clSeam;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      {
+        vec4 clS = vVeilY < clSeam ? clVeilA : clVeilB;
+        float clOn = vVeilY < clSeam ? clVeilOn.x : clVeilOn.y;
+        if (clOn != 0.0) {
+          float clT = clamp(((vVeilY - clS.x) / (clS.y - clS.x) - clS.z) / (clS.w - clS.z), 0.0, 1.0);
+          // the share of colour left over this height (CL.render.clearFade)
+          float clLeft = 1.0 - smoothstep(0.0, 1.0, clOn > 0.0 ? clT : 1.0 - clT);
+          diffuseColor.a *= 1.0 - smoothstep(${VEIL[0].toFixed(2)}, ${VEIL[1].toFixed(2)}, clLeft);
+          if (diffuseColor.a < 0.02) discard;
+        }
+      }`);
+  }
 
   function makeContactShadowTexture() {
     const c = document.createElement('canvas');
@@ -486,9 +550,19 @@
       // where the plastic has cleared, and there like plain clear plastic.
       const fades = new Set(colorsOf(part.fill).map((c) => CL.pantone.nearest(c).code === 'Clear')).size === 2;
       const innerFade = inner && fades;
+      const INNER_A = 'clamp((max(0.10, clRim * 0.50) + clGloss * 0.10) * smoothstep(0.75, 1.0, clClear), 0.0, 1.0)';
+      // The models keep the fine bore of the body and the cap's thread socket in the same stretch as
+      // the outside skin. Under a fading colour those cavity walls took the colour as well and doubled
+      // it inside (a darker box with a hard lower edge). They are told apart by facing the tube's
+      // axis (vClIn) and treated as the inner walls they are.
+      const wallsIn = fades && !inner;
       m.onBeforeCompile = (sh) => {
         patchClearGradient(sh, part, y0, y1);
         withStrips(sh);
+        if (wallsIn) {
+          sh.vertexShader = 'varying float vClIn;\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vClIn = -(normal.x * position.x + normal.z * position.z) / max(length(position.xz), 0.0001);\n#include <begin_vertex>');
+          sh.fragmentShader = 'varying float vClIn;\n' + sh.fragmentShader;
+        }
         sh.fragmentShader = sh.fragmentShader.replace('#include <output_fragment>', `
           float clFacing = abs(dot(normalize(normal), normalize(vViewPosition)));
           float clRim = pow(1.0 - clFacing, 1.6);
@@ -509,15 +583,16 @@
           ${pure ? 'outgoingLight *= vec3(0.74, 0.80, 0.87);' : ''}
           outgoingLight = mix(outgoingLight, diffuseColor.rgb * vec3(0.20, 0.235, 0.28), clRim * 0.85);
           diffuseColor.a = ${innerFade
-            ? 'clamp((max(0.10, clRim * 0.50) + clGloss * 0.10) * smoothstep(0.75, 1.0, clClear), 0.0, 1.0)'
+            ? INNER_A
             : `clamp(max(${base}, clRim * ${inner ? '0.50' : '0.72'}) + clGloss * ${inner ? '0.10' : '0.16'}, 0.0, 1.0)`};
+          ${wallsIn ? `diffuseColor.a = mix(diffuseColor.a, ${INNER_A}, smoothstep(0.25, 0.5, vClIn));` : ''}
           // flat inner faces (cavity floor, cap ceiling) are seen almost edge-on: without this they
           // turn into solid patches mirroring the studio lights
           float clUp = abs(dot(normalize(normal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)));
           ${inner ? 'diffuseColor.a *= 1.0 - smoothstep(0.35, 0.8, clUp);' : ''}
           #include <output_fragment>`);
       };
-      m.customProgramCacheKey = () => `clGlass-${pure}-${inner}${fades ? '-f' : ''}${STRIPS.value ? '-s' : ''}`;
+      m.customProgramCacheKey = () => `clGlass2-${pure}-${inner}${fades ? '-f' : ''}${STRIPS.value ? '-s' : ''}`;
       this.disposables.push(m);
       return m;
     }
@@ -529,9 +604,11 @@
       const m = new THREE.MeshBasicMaterial({ colorWrite: false });
       m.onBeforeCompile = (sh) => {
         patchClearGradient(sh, part, y0, y1);
-        // also over the blend, while the plastic is still a quarter dense or more: what stands inside
-        // (the body's neck, the inner walls) showed there as a faint outline through the half-clear colour
-        sh.fragmentShader = sh.fragmentShader.replace('#include <alphamap_fragment>', 'if (diffuseColor.a < 0.25) discard;\n#include <alphamap_fragment>');
+        // also over the start of the blend, while the colour is still nearly solid: what stands inside
+        // (the body's neck, the inner walls) showed there as a faint outline through the colour.
+        // It ends just where the wand and the stopper start to come up (VEIL), so nothing is cut
+        // off in a hard line: they fade in above it.
+        sh.fragmentShader = sh.fragmentShader.replace('#include <alphamap_fragment>', `if (1.0 - clClear < ${(VEIL[1] + 0.01).toFixed(2)}) discard;\n#include <alphamap_fragment>`);
       };
       m.customProgramCacheKey = () => 'clSolidMask';
       this.disposables.push(m);
@@ -558,16 +635,21 @@
       return m;
     }
 
-    /** Clean cavity floor that follows the cavity profile (the mesh's own floor is faded out in _glass). */
-    _addFloor(tube, m, part) {
+    /** Clean cavity floor that follows the cavity profile (the mesh's own floor is faded out in _glass).
+     *  Like everything inside, it fades out under a colour that fades into Transparent (`veil`). */
+    _addFloor(tube, m, part, veil) {
       const [z0, r0] = m.cavity[0];
       const rMax = Math.max(...m.cavity.map((p) => p[1]));
       const wall = m.cavity.find((p) => p[1] > rMax * 0.985); // where the floor has become the wall
       const bowl = m.cavity.filter((p) => p[0] <= wall[0]);
       const rounded = r0 < rMax * 0.9;
       const tint = isClearMaterial(part) ? linear('#8fa0b3') : linear(colorsOf(part.fill)[0]).lerp(linear('#8fa0b3'), 0.35);
-      const mat = (opts) => {
+      const mat = (opts, veiled) => {
         const x = new THREE.MeshBasicMaterial(Object.assign({ color: tint, transparent: true, depthWrite: false }, opts));
+        if (veil && veiled) {
+          x.onBeforeCompile = (sh) => applyVeil(sh, veil);
+          x.customProgramCacheKey = () => 'clFloor-v';
+        }
         this.disposables.push(x);
         return x;
       };
@@ -591,18 +673,23 @@
         rgba[i * 4 + 3] = (0.4 + 0.6 * u * u) * (1 - up); // light centre, fading into the wall
       }
       geo.setAttribute('color', new THREE.BufferAttribute(rgba, 4));
-      add(geo, mat({ vertexColors: true, opacity: rounded ? 0.3 : 0.2, side: THREE.DoubleSide }));
-      if (!rounded) {
-        const ring = add(new THREE.TorusGeometry(r0, 0.1, 8, 128), mat({ opacity: 0.42 }));
+      add(geo, mat({ vertexColors: true, opacity: rounded ? 0.3 : 0.2, side: THREE.DoubleSide }, true));
+      const ringShows = veilAt(veil, z0); // the ring lies flat at one height: one share for all of it
+      if (!rounded && ringShows > 0.02) {
+        const ring = add(new THREE.TorusGeometry(r0, 0.1, 8, 128), mat({ opacity: 0.42 * ringShows }));
         ring.rotation.x = -Math.PI / 2;
         ring.position.y = z0;
       }
     }
 
-    _plain(color, roughness) {
-      const m = new THREE.MeshPhysicalMaterial({ color: linear(color), roughness, envMapIntensity: 0.86 });
-      m.onBeforeCompile = (sh) => withStrips(sh, '0.6');
-      m.customProgramCacheKey = () => 'clPlain' + (STRIPS.value ? '-s' : '');
+    /** Plain plastic for what stands inside. With `veil` (veilOf) it fades out under a fading colour. */
+    _plain(color, roughness, veil) {
+      const m = new THREE.MeshPhysicalMaterial({ color: linear(color), roughness, envMapIntensity: 0.86, transparent: !!veil });
+      m.onBeforeCompile = (sh) => {
+        withStrips(sh, '0.6');
+        if (veil) applyVeil(sh, veil);
+      };
+      m.customProgramCacheKey = () => 'clPlain' + (veil ? '-v' : '') + (STRIPS.value ? '-s' : '');
       this.disposables.push(m);
       return m;
     }
@@ -722,7 +809,9 @@
         return mesh;
       };
 
-      add(makeGeometry(raw.wand), this._plain('#e6ebf1', 0.8), 0);
+      // what stands inside fades out under a colour that fades into Transparent (veilOf)
+      const veil = veilOf(P, m);
+      add(makeGeometry(raw.wand), this._plain('#e6ebf1', 0.8, veil), 0);
       // the lip product filling a clear body (picked in Clear mode)
       if (isClearMaterial(P.base) && P.base.product && P.base.product.color) {
         const cav = m.cavity.map(([z, r]) => new THREE.Vector2(Math.max(r - 0.08, 0.01), z));
@@ -732,8 +821,8 @@
         this.disposables.push(pm);
         add(new THREE.LatheGeometry(prof, 96), pm, 0);
       }
-      add(makeGeometry(raw.foot), this._plain('#f4ecdc', 0.9), 0);
-      add(makeGeometry(raw.wiper), this._plain('#f4f2ec', 0.45), 0); // milky-white stopper (R04)
+      add(makeGeometry(raw.foot), this._plain('#f4ecdc', 0.9, veil), 0);
+      add(makeGeometry(raw.wiper), this._plain('#f4f2ec', 0.45, veil), 0); // milky-white stopper (R04)
 
       const parts = [
         ['body', P.base, 'base', 0, m.seam, m.artBody, 1],
@@ -749,7 +838,7 @@
           back.clearGroups();
           back.addGroup(src.outer, src.x.length - src.outer, 0);
           add(back, [this._glassBack(part, y0, y1)], 0.4).userData.part = texKey;
-          if (key === 'body') this._addFloor(tube, m, part);
+          if (key === 'body') this._addFloor(tube, m, part, veil);
           // a colour fading into Transparent: its solid stretch hides what lies behind it
           const ends = colorsOf(part.fill).map((c) => CL.pantone.nearest(c).code === 'Clear');
           if (ends[0] !== ends[1]) {
@@ -811,7 +900,8 @@
       const load = (i) => { A.set(P(i * 3, 0), P(i * 3, 1), P(i * 3, 2)); B.set(P(i * 3 + 1, 0), P(i * 3 + 1, 1), P(i * 3 + 1, 2)); C.set(P(i * 3 + 2, 0), P(i * 3 + 2, 1), P(i * 3 + 2, 2)); };
       for (let i = 0; i < tri; i++) {
         load(i);
-        total += B.clone().sub(A).cross(C.clone().sub(A)).length();
+        // none on the cavity walls that come with the outside skin: flakes there were lost inside
+        if (!facesAxis(src, src.outer + i * 3)) total += B.clone().sub(A).cross(C.clone().sub(A)).length();
         area.push(total);
       }
       let seed = 7;
@@ -851,6 +941,6 @@
 
   Preview3D.preload = (id) => loadModel(id).catch(() => {});
   // shared with the high quality renderer (js/render/hq-render.js)
-  Preview3D.internals = { loadModel, colorsOf, rangeOf, isClear, isClearMaterial, TUBE_H };
+  Preview3D.internals = { loadModel, colorsOf, rangeOf, isClear, isClearMaterial, facesAxis, TUBE_H, VEIL };
   CL.Preview3D = Preview3D;
 })(window.CL);

@@ -110,7 +110,20 @@
 
       renderCards();
 
-      return () => {};
+      // a click anywhere outside the open card (or Escape) folds it again
+      const closeOpen = () => grid.querySelectorAll('.sc-card.is-open').forEach((c) => c._close());
+      const onOutside = (e) => {
+        const open = grid.querySelector('.sc-card.is-open');
+        if (open && !open.contains(e.target)) closeOpen();
+      };
+      const onKey = (e) => { if (e.key === 'Escape') closeOpen(); };
+      document.addEventListener('click', onOutside);
+      document.addEventListener('keydown', onKey);
+
+      return () => {
+        document.removeEventListener('click', onOutside);
+        document.removeEventListener('keydown', onKey);
+      };
     },
   };
 })(window.CL);

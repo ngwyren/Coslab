@@ -330,7 +330,12 @@
    *  (fully there at the coloured end, gone at the clear end), as in the live view. Light passing
    *  through the clear part is then not tinted (a tinted, half see-through wall turns muddy).
    *  Returns that skin as a mesh, or null for plastic that is clear (or tinted) all over. */
-  // the blend clears up evenly, like the blend bar in the colour panel (js/render/preview3d.js does the same)
+  // The colour thins out along CL.render.clearFade, the one curve shared with the blend bar in the
+  // colour panel, the 2D drawing and the live 3D view. Those blend on screen (in display values);
+  // this render mixes real light, where half a coat of colour looks paler than half-way on the bar,
+  // so the coat is made that much denser (SKIN_GAIN, set by measuring renders against the bar).
+  const SKIN_GAIN = 1.9;
+  const skinAlpha = (t) => 1 - Math.pow(1 - CL.render.clearFade(t), SKIN_GAIN);
   function fadeSkin(T, src, part, y0, y1, finish, tex, key) {
     const ends = clearEnds(part);
     if (ends[0] === ends[1]) return null;
@@ -344,13 +349,41 @@
       pos.setXYZ(i, pos.getX(i) + nor.getX(i) * 0.012, pos.getY(i), pos.getZ(i) + nor.getZ(i) * 0.012); // just outside the clear wall
     }
     g.setAttribute('uv', new T.BufferAttribute(uv, 2));
-    g.setIndex(Array.from(src.x.slice(src.outer || 0))); // the outside skin only (the inner walls come first)
-    // t: 0 at the coloured end, 1 at the clear end; the colour thins out evenly between them
-    const fade = (t) => 1 - CL.clamp(t, 0, 1);
-    // the map's rows run top to bottom (row 0 is uv 1)
-    tex['__fade_' + key] = greyMap(T, 4, 256, (u, v) => fade(ends[1] ? 1 - v : v));
+    // The outside skin only. The inner walls come first (up to src.outer); the stretch after them
+    // also holds the body's fine bore and the cap's thread socket, which face the tube's axis: a
+    // coat on those lined the cavity with colour and doubled it inside.
+    const skin = [];
+    for (let i = src.outer || 0; i < src.x.length; i += 3) if (!I.facesAxis(src, i)) skin.push(src.x[i], src.x[i + 1], src.x[i + 2]);
+    g.setIndex(skin);
+    // skinAlpha(t): t is 0 at the coloured end and 1 at the clear end.
+    // The map's rows run top to bottom (row 0 is uv 1)
+    tex['__fade_' + key] = greyMap(T, 4, 256, (u, v) => skinAlpha(ends[1] ? 1 - v : v));
     const solid = I.colorsOf(part.fill)[ends[0] ? 1 : 0];
     return new T.Mesh(g, new T.MeshPhysicalMaterial(Object.assign({ color: new T.Color(solid), transparent: true, alphaMap: tex['__fade_' + key] }, finish)));
+  }
+
+  /** For what stands inside the tube (the wand, its tip, the stopper): a map over the tube's whole
+   *  height, 1 where it shows and 0 where a part's fading colour still covers it. They stay hidden
+   *  under the colour and come up softly where the plastic has almost cleared, over the same
+   *  stretch as in the live view (VEIL and veilOf in preview3d.js). Without it they showed through
+   *  the thinning colour all the way down. null when no part fades into Transparent. */
+  function insideMap(T, m, P, tex) {
+    const I = CL.Preview3D.internals;
+    const spans = [[P.base, 0, m.seam], [P.cap, m.seam, m.h]].map(([part, y0, y1]) => {
+      const ends = I.isClear(part) ? clearEnds(part) : [false, false];
+      return { y0, y1, ends, fades: ends[0] !== ends[1], range: I.rangeOf(part && part.fill) };
+    });
+    if (!spans.some((s) => s.fades)) return null;
+    const ease = (a, b, x) => { const t = CL.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+    tex.__inside = greyMap(T, 4, 512, (u, v) => {
+      const y = (1 - v) * m.h; // rows run top to bottom
+      const s = y < m.seam ? spans[0] : spans[1];
+      if (!s.fades) return 1;
+      const t = CL.clamp(((y - s.y0) / (s.y1 - s.y0) - s.range[0]) / (s.range[1] - s.range[0]), 0, 1);
+      const left = CL.render.clearFade(s.ends[1] ? t : 1 - t); // how much of the colour is left at this height
+      return 1 - ease(I.VEIL[0], I.VEIL[1], left);
+    });
+    return tex.__inside;
   }
 
   /** Vertex colours along the part: the design colours (or the clear tint), with the gradient range. */
@@ -399,9 +432,21 @@
     const mat = (o) => new T.MeshPhysicalMaterial(Object.assign({ color: 0xffffff }, o));
     const add = (geo, material) => { const mesh = new T.Mesh(geo, material); tube.add(mesh); return mesh; };
 
-    add(geometry(T, raw.wand), mat(Object.assign({}, ACRYLIC, { color: 0xf2f5f9 })));
-    add(geometry(T, raw.foot), mat({ color: new T.Color('#efe5d2'), roughness: 0.95, sheen: 1, sheenRoughness: 0.6, sheenColor: new T.Color('#ffffff') }));
-    add(geometry(T, raw.wiper), mat({ color: new T.Color('#f6f4ee'), roughness: 0.42, sheen: 0.3, sheenColor: new T.Color('#ffffff') })); // milky-white stopper (R04)
+    // what stands inside: hidden where a fading colour still covers it (insideMap)
+    const veil = insideMap(T, m, P, tex);
+    const inside = (src, o) => {
+      const g = geometry(T, src);
+      if (veil) {
+        const pos = g.attributes.position, uv = new Float32Array(pos.count * 2);
+        for (let i = 0; i < pos.count; i++) { uv[i * 2] = 0.5; uv[i * 2 + 1] = CL.clamp(pos.getY(i) / m.h, 0, 1); }
+        g.setAttribute('uv', new T.BufferAttribute(uv, 2));
+        o = Object.assign({ transparent: true, alphaMap: veil }, o);
+      }
+      return add(g, mat(o));
+    };
+    inside(raw.wand, Object.assign({}, ACRYLIC, { color: 0xf2f5f9 }));
+    inside(raw.foot, { color: new T.Color('#efe5d2'), roughness: 0.95, sheen: 1, sheenRoughness: 0.6, sheenColor: new T.Color('#ffffff') });
+    inside(raw.wiper, { color: new T.Color('#f6f4ee'), roughness: 0.42, sheen: 0.3, sheenColor: new T.Color('#ffffff') }); // milky-white stopper (R04)
 
     if (I.isClearMaterial(P.base) && P.base.product && P.base.product.color) {
       const cav = m.cavity.map(([z, r]) => new T.Vector2(Math.max(r - 0.06, 0.01), z));

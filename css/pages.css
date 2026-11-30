@@ -802,13 +802,13 @@
   position: absolute;
   inset: 0;
   transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform; /* painted once, then only moved by the graphics card */
 }
 .sc-tube img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .sc-card:hover .sc-tube { transform: scale(1.04); }
 .sc-card.is-open .sc-tube { transform: scale(1.08); }
-/* open: the picture softens behind the glass (a blurred copy fading in) */
-.sc-tube { will-change: transform; } /* painted once, then only moved by the graphics card */
-/* a wide, soft blur (a small one showed grainy steps); scaled up a little so its edges stay filled */
+/* open: the picture softens behind the glass (a blurred copy fading in).
+   A wide, soft blur (a small one showed grainy steps); scaled up a little so its edges stay filled */
 .sc-tube .sc-blur { filter: blur(32px) saturate(1.15); transform: scale(1.15); opacity: 0; transition: opacity 0.55s ease; will-change: opacity; }
 .sc-card.is-open .sc-tube .sc-blur { opacity: 1; }
 
@@ -882,7 +882,12 @@
 .sc-glass .sc-row { border-bottom-color: rgba(0, 0, 0, 0.08); }
 .sc-glass .sc-label { color: rgba(0, 0, 0, 0.55); }
 .sc-glass .sc-actions { padding: 12px 0 6px; }
-.sc-glass .sc-actions .icon-btn { color: #111; }
+/* the action row keeps to the edges of the rows above it: the button runs from their left edge with
+   its name in the middle (as a pill of its own width, the name stood in from the labels above),
+   and the round download button ends on their right edge */
+.sc-glass .sc-actions .btn { flex: 1; --h: 36px; }
+.sc-glass .sc-actions .icon-btn { width: 36px; height: 36px; border-radius: 50%; color: #111; background: rgba(0, 0, 0, 0.07); }
+.sc-glass .sc-actions .icon-btn:hover { background: rgba(0, 0, 0, 0.13); }
 /* open: the pill's rim gives way to a thin line between the details and the name */
 .sc-card.is-open .sc-bar { box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.06); }
 .sc-row,

@@ -22,7 +22,6 @@
   const defaults = () => ({
     lang: detectLang(),
     theme: 'light',
-    autoRotate3D: true,
     highQuality3D: true,
     cropMarks: true,
     exportDPI: 300,

@@ -733,12 +733,21 @@
               });
             }
             // built again only if the design changed while in 2D: rebuilding during the fade stuttered
-            const key = JSON.stringify(design);
-            if (preview3DInstance && preview3DInstance._shownKey !== key) {
-              preview3DInstance._shownKey = key;
-              preview3DInstance.setDesign(design);
-            }
+            show3D(false);
           }
+        }
+
+        /** Puts the design into the 3D view, unless that very design is already there: building the
+         *  same tube again for nothing made the view hitch (on every Body / Cap tap, on coming back
+         *  from 2D). `fade`: the old tube blends into the new one. */
+        function show3D(fade) {
+          const view = preview3DInstance;
+          if (!view) return;
+          const key = JSON.stringify(design);
+          if (view._shownKey === key) return;
+          view._shownKey = key;
+          // not shown after all (the model did not load): the next call tries again
+          Promise.resolve(view.setDesign(design, { fade })).then((ok) => { if (!ok && view._shownKey === key) view._shownKey = null; });
         }
 
         function updateUndoRedoUI() {
@@ -1374,10 +1383,7 @@
             });
           });
 
-          if (activeView === '3d' && preview3DInstance) {
-            preview3DInstance._shownKey = JSON.stringify(design);
-            preview3DInstance.setDesign(design, { fade: fadeThis });
-          }
+          if (activeView === '3d') show3D(fadeThis);
         }
 
         // ======================================================
@@ -1558,7 +1564,15 @@
             const handles = [];
             const paint = () => {
               const [a, b] = curPart.fill.stops.map((x) => x.o);
-              bar.style.background = `linear-gradient(to top, ${colours[0].screen} ${a * 100}%, ${colours[1].screen} ${b * 100}%)`;
+              const clearEnd = colours.map((c) => c.code === 'Clear');
+              let stops = [`${colours[0].screen} ${a * 100}%`, `${colours[1].screen} ${b * 100}%`];
+              if (clearEnd[0] !== clearEnd[1]) {
+                // a colour into Transparent clears up along CL.render.clearFade: the bar shows the very
+                // curve the 2D drawing, the 3D view and the studio render follow
+                const solid = colours[clearEnd[0] ? 1 : 0].screen, clear = colours[clearEnd[0] ? 0 : 1].screen;
+                stops = CL.render.FADE_STEPS.map((s) => `${CL.color.mix(clear, solid, CL.render.clearFade(clearEnd[0] ? 1 - s : s))} ${CL.round((a + (b - a) * s) * 100, 2)}%`);
+              }
+              bar.style.background = `linear-gradient(to top, ${stops.join(', ')})`;
               handles.forEach((h, i) => {
                 h.style.bottom = `${curPart.fill.stops[i].o * 100}%`;
                 h.setAttribute('aria-valuenow', String(Math.round(curPart.fill.stops[i].o * 100)));

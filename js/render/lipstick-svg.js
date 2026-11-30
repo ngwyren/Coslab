@@ -208,6 +208,15 @@
      shimmer        colour with layered glitter inside            */
   const SURFACES = ['clear', 'shimmer', 'solid', 'solid-gradient', 'clear-gradient'];
 
+  /* A colour that fades into Transparent: how much of the colour is left at t along the blend
+     (0 = the coloured end, 1 = the clear end). ONE curve for every place that shows it: the blend
+     bar in the colour panel, the 2D drawing, the live 3D view (smoothstep in its shader) and the
+     studio render. It eases out of the colour and into the clear end (no slope at either end), so
+     the blend has no visible edge where the colour starts to thin or where it is gone. */
+  const clearFade = (t) => { t = CL.clamp(t, 0, 1); return 1 - t * t * (3 - 2 * t); };
+  /** Evenly spaced points along a blend, close enough for a drawn gradient to follow the curve. */
+  const FADE_STEPS = Array.from({ length: 13 }, (_, i) => i / 12);
+
   function fillColors(fill) {
     if (!fill) return ['#b85c66', '#b85c66'];
     if (fill.type === 'linear' && fill.stops && fill.stops.length) {
@@ -282,9 +291,21 @@
         const isNone = (c) => CL.pantone.nearest(c).code === 'Clear';
         const flip = isNone(cA) && !isNone(cB);
         const A = flip ? cB : cA, B = isNone(cB) ? cA : cB;
-        const ops = flip ? [0.18, 0.26, 0.5, 0.8, 0.95] : [0.95, 0.8, 0.5, 0.26, 0.18];
-        vGrad(id, [[0, 0], [0.3, 0.25], [0.6, 0.65], [0.85, 1], [1, 1]].map(([t, k], i) => `<stop offset="${at(t)}" stop-color="${CL.color.mix(A, B, k)}" stop-opacity="${ops[i]}"/>`).join(''));
-        m += shape(rect, '#ffffff', ' fill-opacity="0.4"');
+        const oneClear = isNone(cA) !== isNone(cB);
+        if (oneClear) {
+          // a colour into Transparent: solid colour that clears up along clearFade, the same curve as
+          // the blend bar, the 3D view and the studio render; the clear end is really see-through
+          // (the page behind shows), with only a faint milky backing left under the colour
+          const dens = (t) => clearFade(flip ? 1 - t : t);
+          vGrad(id, FADE_STEPS.map((t) => `<stop offset="${at(t)}" stop-color="${A}" stop-opacity="${CL.round(dens(t), 3)}"/>`).join(''));
+          vGrad(id + '-w', FADE_STEPS.map((t) => `<stop offset="${at(t)}" stop-color="#ffffff" stop-opacity="${CL.round(0.04 + 0.3 * dens(t), 3)}"/>`).join(''));
+          m += shape(rect, `url(#${id}-w)`);
+        } else {
+          // two tints in clear plastic: tinted all the way, over an even milky backing
+          const ops = [0.95, 0.8, 0.5, 0.26, 0.18];
+          vGrad(id, [[0, 0], [0.3, 0.25], [0.6, 0.65], [0.85, 1], [1, 1]].map(([t, k], i) => `<stop offset="${at(t)}" stop-color="${CL.color.mix(A, B, k)}" stop-opacity="${ops[i]}"/>`).join(''));
+          m += shape(rect, '#ffffff', ' fill-opacity="0.4"');
+        }
         m += shape(rect, `url(#${id})`);
         m += shape(rect, 'none', ` stroke="${CL.color.mix(A, '#ffffff', 0.35)}" stroke-opacity="0.45" stroke-width="1.4"`);
       }
@@ -515,5 +536,7 @@
     textInk,
     fillPaint,
     FONT_FALLBACK,
+    clearFade,
+    FADE_STEPS,
   };
 })(window.CL);

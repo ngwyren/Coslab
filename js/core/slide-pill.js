@@ -103,9 +103,12 @@
       pill.style.height = g._slideAt.h + 'px';
       pill.style.transform = `translate(${g._slideAt.x}px, ${g._slideAt.y}px)`;
       pill.style.opacity = '1';
-      void pill.offsetWidth;
+      void pill.offsetWidth; // the start place is taken in, so the move below slides from it
       pill.style.transition = '';
-      requestAnimationFrame(() => place(g, true));
+      // slide to the active button now. (Waiting a frame let the size watcher below place the pill
+      // first, without sliding, whenever the group was drawn inside a frame callback: it then
+      // jumped on some changes and slid on others.)
+      place(g, true);
     } else place(g, false);
     // its buttons change size (fonts arriving, the window or a panel resized): follow without sliding
     if (window.ResizeObserver) {
