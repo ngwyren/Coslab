@@ -425,8 +425,10 @@
       const plug = `<rect x="${n2(cx - plugW / 2)}" y="${n2(plugTop)}" width="${n2(plugW)}" height="${n2(Math.max(plugBot - plugTop, 2))}" rx="${n2(0.8 * k)}" fill="#f6f8fa" fill-opacity=".85" ${edge}/>`
         + glint(cx - plugW * 0.25, plugTop + 3, plugBot - 3, 0.8);
       // filled with lip colour, the wand is hidden in it (only its top shows in the neck)
-      if (isClear(P.base)) innerBase = prod ? rod + tip + cavity + neck : cavity + neck + rod + tip;
-      if (isClear(P.cap)) innerCap = neck + rod + plug;
+      // with a lip colour, or a colour on the clear body itself, the brush is left out
+      const brush = !prod && !fillColors(P.base.fill).some((c) => CL.pantone.nearest(c).code !== 'Clear');
+      if (isClear(P.base)) innerBase = cavity + neck + (brush ? rod + tip : '');
+      if (isClear(P.cap)) innerCap = neck + (brush ? rod : '') + plug;
     }
 
     // 1. Base (Thân son)

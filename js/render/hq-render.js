@@ -440,8 +440,9 @@
     const inside = (g, o) => add(veil ? byHeight(g) : g, mat(veil ? Object.assign({ transparent: true, alphaMap: veil }, o) : o));
     // with a lip colour the brush (wand and applicator) is left out, as in the live view
     const lip = I.isClear(P.base) && P.base.product && P.base.product.color;
-    if (!lip) inside(geometry(T, raw.wand), Object.assign({}, ACRYLIC, { color: 0xf2f5f9 }));
-    if (!lip) inside(geometry(T, raw.foot), { color: new T.Color('#efe5d2'), roughness: 0.95, sheen: 1, sheenRoughness: 0.6, sheenColor: new T.Color('#ffffff') });
+    const brush = !lip && !(I.isClear(P.base) && !I.isClearMaterial(P.base)); // nor when the clear body is coloured
+    if (brush) inside(geometry(T, raw.wand), Object.assign({}, ACRYLIC, { color: 0xf2f5f9 }));
+    if (brush) inside(geometry(T, raw.foot), { color: new T.Color('#efe5d2'), roughness: 0.95, sheen: 1, sheenRoughness: 0.6, sheenColor: new T.Color('#ffffff') });
     inside(geometry(T, raw.wiper), { color: new T.Color('#f6f4ee'), roughness: 0.42, sheen: 0.3, sheenColor: new T.Color('#ffffff') }); // milky-white stopper (R04)
 
     // the lip colour filling the body: seen through clear plastic, and through a colour that fades

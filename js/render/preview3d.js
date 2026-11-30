@@ -884,8 +884,10 @@
       // the lip colour filling the body: seen through clear plastic, and through a colour that fades
       // into Transparent where that has cleared (under the colour it sinks away like the wand).
       // With a lip colour the brush (wand and applicator) is left out: only the colour shows.
+      // the brush is also left out when the clear body carries a colour of its own
       const lip = isClear(P.base) && P.base.product && P.base.product.color;
-      if (!lip) add(makeGeometry(raw.wand), this._plain('#e6ebf1', 0.8, veil), 0);
+      const brush = !lip && !(isClear(P.base) && !isClearMaterial(P.base));
+      if (brush) add(makeGeometry(raw.wand), this._plain('#e6ebf1', 0.8, veil), 0);
       if (lip) {
         const cav = m.cavity.map(([z, r]) => new THREE.Vector2(Math.max(r - 0.08, 0.01), z));
         const top = cav[cav.length - 1], bot = cav[0];
@@ -899,7 +901,7 @@
         this.disposables.push(pm);
         add(new THREE.LatheGeometry(prof, 96), pm, 0);
       }
-      if (!lip) add(makeGeometry(raw.foot), this._plain('#f4ecdc', 0.9, veil), 0);
+      if (brush) add(makeGeometry(raw.foot), this._plain('#f4ecdc', 0.9, veil), 0);
       add(makeGeometry(raw.wiper), this._plain('#f4f2ec', 0.45, veil), 0); // milky-white stopper (R04)
 
       const parts = [
