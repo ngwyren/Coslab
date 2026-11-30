@@ -686,6 +686,12 @@
                 highQuality: s.highQuality3D !== false,
                 bloom: s.studioBloom !== false,
                 interactive: true,
+                // a tap on the cap or the body picks that part, like its chip above the view
+                onPick: (pId) => {
+                  if (pId === activePart) return;
+                  const chip = partQuickBar.querySelector(`[data-part-chip="${pId}"]`);
+                  if (chip && partQuickBar.style.display !== 'none') chip.click();
+                },
               });
             }
             if (preview3DInstance) {

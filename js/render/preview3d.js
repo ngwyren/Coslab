@@ -327,7 +327,7 @@
       el.addEventListener('pointerdown', (e) => {
         if (e.button !== 0 && e.button !== 1) return;
         e.preventDefault();
-        drag = { x: e.clientX, y: e.clientY, ry: this.targetRotY, rx: this.targetRotX, pan: e.button === 1 ? this.targetPan.clone() : null };
+        drag = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0, ry: this.targetRotY, rx: this.targetRotX, pan: e.button === 1 ? this.targetPan.clone() : null };
         el.setPointerCapture(e.pointerId);
         this.idleAt = performance.now();
         el.classList.add('grabbing');
@@ -335,6 +335,7 @@
 
       el.addEventListener('pointermove', (e) => {
         if (!drag) return;
+        drag.moved = Math.max(drag.moved, Math.hypot(e.clientX - drag.x, e.clientY - drag.y));
         if (drag.pan) {
           // middle button: move the view freely, 1:1 with the pointer
           const unit = (2 * this.dist * Math.tan((this.camera.fov * Math.PI) / 360)) / (el.clientHeight || 1);
@@ -352,9 +353,15 @@
         this.idleAt = performance.now();
       });
 
-      const end = () => {
+      const end = (e) => {
+        // a tap (no drag, short press) on the cap or the body: tell the page which part it was
+        const tap = drag && !drag.pan && e && e.type === 'pointerup' && drag.moved < 6 && performance.now() - drag.t < 500;
         drag = null;
         el.classList.remove('grabbing');
+        if (tap && this.opts.onPick) {
+          const part = this.partAt(e.clientX, e.clientY);
+          if (part) this.opts.onPick(part);
+        }
       };
 
       // no browser autoscroll / paste on the middle button; double-click puts the view back
@@ -604,12 +611,26 @@
       return true;
     }
 
+    /** Which part is under this point of the screen: 'cap', 'base' (the body) or null (nothing). */
+    partAt(clientX, clientY) {
+      if (!this._tube) return null;
+      const r = this.renderer.domElement.getBoundingClientRect();
+      if (!r.width || !r.height) return null;
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), this.camera);
+      // only the cap and body shells count (the print over them is not a reliable target)
+      const shells = this._tube.children.filter((o) => o.userData.part);
+      const hit = ray.intersectObjects(shells, false)[0];
+      return hit ? hit.object.userData.part : null;
+    }
+
     _buildTube(design, L, raw, tex) {
       const m = L.model;
       const P = design.parts;
       const k = TUBE_H / m.h;
 
       const tube = new THREE.Group();
+      this._tube = tube;
       tube.scale.setScalar(k);
       tube.position.y = 0.004;
       this.group.add(tube);
@@ -648,12 +669,12 @@
           const back = geo.clone();
           back.clearGroups();
           back.addGroup(src.outer, src.x.length - src.outer, 0);
-          add(back, [this._glassBack(part, y0, y1)], 0.4);
+          add(back, [this._glassBack(part, y0, y1)], 0.4).userData.part = texKey;
           if (key === 'body') this._addFloor(tube, m, part);
-          add(geo, [this._glass(part, true, y0, y1), this._glass(part, false, y0, y1)], order);
+          add(geo, [this._glass(part, true, y0, y1), this._glass(part, false, y0, y1)], order).userData.part = texKey;
         } else {
           paintGeometry(geo, part, y0, y1);
-          add(geo, this._opaque(part), 0, true);
+          add(geo, this._opaque(part), 0, true).userData.part = texKey; // 'base' or 'cap': what a tap on it picks
           if (part && part.surface === 'shimmer') this._addGlitter(tube, src, part, m, art);
         }
         if (tex[texKey]) this._addArtwork(tube, raw['art_' + key], tex[texKey], m, art);
