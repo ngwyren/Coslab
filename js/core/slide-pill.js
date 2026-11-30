@@ -77,7 +77,13 @@
     pill.setAttribute('aria-hidden', 'true');
     g.prepend(pill);
     g._slidePill = pill;
+    // the buttons give up their own background at once (no fade): a fade under the pill showed
+    // two highlights for a moment and the switch flickered each time its panel was drawn again
+    const btns = [...g.children].filter((c) => c.matches(item));
+    btns.forEach((b) => { b.style.transition = 'none'; });
     g.classList.add('has-slide');
+    void g.offsetWidth;
+    btns.forEach((b) => { b.style.transition = ''; });
     groups.add(g);
     // a group drawn again (the panel was re-rendered): start the pill on the button that was active before
     const before = last.get(signature(g));
@@ -115,7 +121,10 @@
     // react to a button turning active, groups appearing or being shown; not to our own changes
     const ours = (n) => n && n.nodeType === 1 && (n.classList.contains('slide-pill') || n.style.visibility === 'hidden' && n.getAttribute('aria-hidden') === 'true');
     new MutationObserver((list) => {
-      if (list.some((m) => m.type === 'attributes' ? !ours(m.target) : ![...m.addedNodes, ...m.removedNodes].every(ours))) queue();
+      if (!list.some((m) => m.type === 'attributes' ? !ours(m.target) : ![...m.addedNodes, ...m.removedNodes].every(ours))) return;
+      // a group drawn again gets its pill before the next paint, so it never shows a frame without it
+      if (list.some((m) => m.addedNodes.length)) GROUPS.forEach(([sel, item]) => document.querySelectorAll(sel + ':not(.has-slide)').forEach((g) => attach(g, sel, item)));
+      queue();
     }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden'] });
     new MutationObserver(queue).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     window.addEventListener('resize', queue, { passive: true });
