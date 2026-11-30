@@ -126,8 +126,8 @@
       diffuseColor.rgb = mix(clA, clB, min(clU / 0.55, 1.0));
       float clV = mix(clU, 1.0 - clU, clFlip);
       // the coloured end is solid plastic (nothing inside shows through); over the blend it clears up
-      // (the first 0.35 of the blend stays fully solid, as in the HQ render's FADE_SOLID)
-      float clClear = smoothstep(0.35, 1.0, clV);
+      // evenly, step for step like the blend bar in the colour panel (and the HQ render)
+      float clClear = clV;
       diffuseColor.a = mix(1.0, 0.06, clClear);
       diffuseColor.rgb = mix(diffuseColor.rgb, clN, clFade * smoothstep(0.55, 1.0, clV));`);
   }
