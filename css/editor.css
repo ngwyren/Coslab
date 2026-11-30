@@ -256,6 +256,9 @@
 .editor-canvas-container.is-panning {
   cursor: grabbing;
 }
+#canvasSvgHolder { position: relative; }
+/* the picture before a colour change, fading away on top of the new one */
+.canvas-svg-root.canvas-ghost { position: absolute; top: 0; left: 0; pointer-events: none; filter: none; }
 .canvas-svg-root {
   display: block;
   max-height: 78vh;

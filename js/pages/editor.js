@@ -893,6 +893,7 @@
         // ======================================================
         // RENDER 2D LIPSTICK + FIGMA BLUE SELECTION GIZMO
         // ======================================================
+        let fadeNext = false; // the next 2D drawing fades in from the one before (render2DCanvas)
         function render2DCanvas() {
           const holder = document.getElementById('canvasSvgHolder');
           if (!holder) return;
@@ -908,9 +909,29 @@
             showSafeZone,
           });
 
+          // a colour change the customer made in one tap: the old picture stays on top and fades
+          // away, so the tube turns into its new colours instead of jumping
+          const oldSvg = fadeNext && !matchMedia('(prefers-reduced-motion: reduce)').matches && holder.querySelector('svg.canvas-svg-root');
+          fadeNext = false;
+          let ghost = null;
+          if (oldSvg) {
+            // its own ids, so the new picture's gradients don't change the fading one (and back)
+            const html = oldSvg.outerHTML
+              .replace(/\bid="([^"]+)"/g, 'id="$1__was"')
+              .replace(/url\(#([^)]+)\)/g, 'url(#$1__was)')
+              .replace(/href="#([^"]+)"/g, 'href="#$1__was"');
+            ghost = new DOMParser().parseFromString(html, 'image/svg+xml').documentElement;
+          }
           holder.innerHTML = svg;
           const svgEl = holder.querySelector('svg');
           svgEl.classList.add('canvas-svg-root');
+          if (ghost && ghost.nodeName === 'svg') {
+            ghost.classList.add('canvas-ghost');
+            ghost.setAttribute('aria-hidden', 'true');
+            holder.append(document.importNode(ghost, true));
+            const g = holder.lastElementChild;
+            g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 480, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' }).onfinish = () => g.remove();
+          }
 
           // Clicking Cap or Base selects that part (when past Step 1)
           svgEl.querySelectorAll('[data-part]').forEach((el) => {
@@ -1455,7 +1476,7 @@
           // keeps the blend range the slider set when the colours change
           const range = stops ? [+stops[0].o || 0, stops[stops.length - 1].o == null ? 1 : +stops[stops.length - 1].o] : [0, 1];
           const toLinear = (a, b) => ({ type: 'linear', angle: 180, stops: [{ o: range[0], c: a.screen, pantone: a.code }, { o: range[1], c: b.screen, pantone: b.code }] });
-          const commit = () => { pushHistory(); syncPartChips(); render2DCanvas(); renderStepPanel(); };
+          const commit = () => { pushHistory(); syncPartChips(); fadeNext = true; render2DCanvas(); renderStepPanel(); };
 
           // 0. Ready-made colour pairings (cap + body in one tap), taken from the Archive designs
           const same = (a, b) => ['cap', 'base'].every((k) => (a[k].surface || 'solid') === (b[k].surface || 'solid') && CL.pantone.describeFill(a[k].fill) === CL.pantone.describeFill(b[k].fill));
