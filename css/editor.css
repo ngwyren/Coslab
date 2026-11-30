@@ -1482,12 +1482,22 @@
   .hq-modal .modal-actions { position: static; margin: 0; padding: 0; gap: 8px; flex-wrap: nowrap; }
   .hq-modal .modal-actions .btn { height: 36px; min-height: 36px; padding: 0 14px; font-size: 13px; flex: 1; justify-content: center; }
 }
-/* phones: the 3D view's "reset view" button keeps only its icon, so the bar stays on one line */
+/* the 3D view's "reset view" button is only its icon; its name pops up above it on hover or keyboard focus */
 .hud-reset { white-space: nowrap; }
-@media (max-width: 760px) {
-  .hud-reset:not(.hud-render) { width: 28px; padding: 0; justify-content: center; }
-  .hud-reset:not(.hud-render) span { display: none; }
+.hud-reset:not(.hud-render) { position: relative; width: 28px; padding: 0; justify-content: center; }
+.hud-reset:not(.hud-render) span {
+  position: absolute; bottom: calc(100% + 10px); left: 50%; padding: 5px 10px; border-radius: 8px;
+  background: #111; color: #fff; font-size: 11.5px; font-weight: 600; line-height: 1.2; pointer-events: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  opacity: 0; transform: translate(-50%, 4px) scale(0.96); transform-origin: 50% 100%;
+  transition: opacity 0.16s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
+.hud-reset:not(.hud-render) span::after { content: ''; position: absolute; top: 100%; left: 50%; margin-left: -4px; border: 4px solid transparent; border-top-color: #111; }
+.hud-reset:not(.hud-render):hover span, .hud-reset:not(.hud-render):focus-visible span { opacity: 1; transform: translate(-50%, 0) scale(1); }
+[data-theme="dark"] .hud-reset:not(.hud-render) span { background: #fff; color: #000; }
+[data-theme="dark"] .hud-reset:not(.hud-render) span::after { border-top-color: #fff; }
+@media (hover: none) { .hud-reset:not(.hud-render):hover span { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hud-reset:not(.hud-render) span { transition: opacity 0.1s linear; transform: translate(-50%, 0); } }
 .hq-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
 .hq-bar { height: 4px; border-radius: 999px; background: var(--surface-2, #eee); overflow: hidden; }
 .hq-bar-fill { display: block; height: 100%; width: 0; background: #111; transition: width 0.3s ease; }

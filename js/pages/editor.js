@@ -398,8 +398,7 @@
             CL.h('div.preview-3d-hud', null,
               CL.h('button.hud-reset', {
                 type: 'button',
-                title: t('ui.resetView'),
-                'aria-label': t('ui.resetView'),
+                'aria-label': t('ui.resetView'), // its name pops up above it (CSS), so no browser tooltip too
                 html: CL.icon('rotate') + `<span>${t('ui.reset')}</span>`,
                 onclick: () => preview3DInstance && preview3DInstance.resetView(),
               }),
