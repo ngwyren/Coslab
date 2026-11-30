@@ -26,9 +26,14 @@
           #endif
           float clEdge = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
           outgoingLight *= 1.0 - ${rim} * clEdge * clEdge;
+          // the rounded lips that face up or down (top edge of the cap, where cap and body meet)
+          // caught the studio ceiling as thin bright lines; there the plastic keeps its own colour
+          float clLip = smoothstep(0.3, 0.8, abs(dot(normalize(normal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz))));
+          outgoingLight -= totalSpecular * clLip * 0.85;
+          outgoingLight = mix(outgoingLight, diffuseColor.rgb * 0.97, clLip * 0.55);
           #include <output_fragment>`);
     };
-    m.customProgramCacheKey = () => 'clTrue-' + key + (STRIPS.value ? '-s' : '');
+    m.customProgramCacheKey = () => 'clTrue2-' + key + (STRIPS.value ? '-s' : '');
     return m;
   };
 

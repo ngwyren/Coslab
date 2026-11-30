@@ -780,7 +780,7 @@
 #galleryGrid { align-items: start; }
 .sc-card {
   position: relative;
-  border-radius: 12px; /* lightly rounded */
+  border-radius: 33px; /* round, around the pill (23px + 10px gap) */
   background: var(--surface);
   border: 1px solid transparent;
   overflow: hidden;
@@ -791,7 +791,7 @@
 .sc-media {
   position: relative;
   aspect-ratio: 4 / 5;
-  border-radius: 12px;
+  border-radius: 33px;
   background: var(--tint, var(--surface-2));
   overflow: hidden;
   cursor: pointer;
@@ -807,7 +807,8 @@
 .sc-card:hover .sc-tube { transform: scale(1.04); }
 .sc-card.is-open .sc-tube { transform: scale(1.08); }
 /* open: the picture softens behind the glass (a blurred copy fading in) */
-.sc-tube .sc-blur { filter: blur(14px) saturate(1.2); opacity: 0; transition: opacity 0.55s ease; }
+.sc-tube { will-change: transform; } /* painted once, then only moved by the graphics card */
+.sc-tube .sc-blur { filter: blur(14px) saturate(1.2); opacity: 0; transition: opacity 0.55s ease; will-change: opacity; }
 .sc-card.is-open .sc-tube .sc-blur { opacity: 1; }
 
 /* The glass over the picture is always its full size; closed, only its bottom (the pill with the
@@ -822,17 +823,16 @@
   flex-direction: column;
   border-radius: 23px;
   color: #111;
-  /* liquid glass: clear, the picture shows through blurred and richer, a soft sheen across it */
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.12) 46%, rgba(255, 255, 255, 0.28));
-  -webkit-backdrop-filter: blur(18px) saturate(190%) brightness(1.05);
-          backdrop-filter: blur(18px) saturate(190%) brightness(1.05);
+  /* glass look without a live backdrop blur (that re-blurred the moving picture every frame and
+     lagged): frosted white with a soft sheen; the picture behind is a ready-blurred copy */
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.1) 46%, rgba(255, 255, 255, 0.32)),
+    rgba(255, 255, 255, 0.55);
   clip-path: inset(calc(100% - var(--pill)) 0 0 0 round 23px);
-  transition: clip-path 0.6s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.5s ease;
-  will-change: clip-path;
+  transition: clip-path 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .sc-card.is-open .sc-glass {
-  clip-path: inset(0 0 0 0 round 22px);
-  background-color: rgba(255, 255, 255, 0.3);
+  clip-path: inset(0 0 0 0 round 23px);
 }
 /* name bar: the bottom of the glass, with its own bright rim while it is a pill */
 .sc-bar {
