@@ -669,27 +669,32 @@
           activeView = view;
           document.getElementById('btnView2D').classList.toggle('is-active', view === '2d');
           document.getElementById('btnView3D').classList.toggle('is-active', view === '3d');
-          // the view that leaves fades away first, then the other one comes in
-          const going = document.getElementById(view === '3d' ? 'canvasViewport' : 'preview3dHost');
-          if (prev !== view && going.style.display !== 'none' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            going.classList.remove('view-in');
-            going.classList.add('view-out');
-            await new Promise((r) => setTimeout(r, 170));
-            going.classList.remove('view-out');
-            if (seq !== viewSeq || !going.isConnected) return; // switched again or left meanwhile
-          }
-          document.getElementById('canvasFloatingControls').style.display = view === '2d' ? 'flex' : 'none';
-          document.getElementById('canvasViewport').style.display = view === '2d' ? 'block' : 'none';
-          syncPartChips();
-
+          // the two views cross-fade: the 3D view lies over the 2D one and fades (and settles) in or
+          // out while the 2D one dims under it. CSS transitions, so switching back half-way turns
+          // smoothly instead of jumping; the hidden view is only taken away once the fade is over.
+          const vp = document.getElementById('canvasViewport');
+          const fc = document.getElementById('canvasFloatingControls');
           const p3d = document.getElementById('preview3dHost');
-          if (preview3DInstance) preview3DInstance.paused = view !== '3d'; // no drawing into a hidden view
-          p3d.style.display = view === '3d' ? 'block' : 'none';
-          // the view that comes in fades up instead of popping
-          const shown = view === '3d' ? p3d : document.getElementById('canvasViewport');
-          shown.classList.remove('view-in');
-          void shown.offsetWidth;
-          shown.classList.add('view-in');
+          const fadeMs = matchMedia('(prefers-reduced-motion: reduce)').matches || prev === view ? 0 : 420;
+          const afterFade = (fn) => (fadeMs ? setTimeout(() => { if (seq === viewSeq && p3d.isConnected) fn(); }, fadeMs) : fn());
+          if (view === '3d') {
+            if (preview3DInstance) preview3DInstance.paused = false;
+            if (p3d.style.display === 'none') { p3d.classList.add('is-hiding'); p3d.style.display = 'block'; void p3d.offsetWidth; }
+            p3d.classList.remove('is-hiding');
+            vp.classList.add('is-dim');
+            fc.classList.add('is-dim');
+            afterFade(() => { vp.style.display = 'none'; fc.style.display = 'none'; });
+          } else {
+            vp.style.display = 'block';
+            fc.style.display = 'flex';
+            void vp.offsetWidth;
+            vp.classList.remove('is-dim');
+            fc.classList.remove('is-dim');
+            p3d.classList.add('is-hiding');
+            // no drawing into a hidden view
+            afterFade(() => { p3d.style.display = 'none'; if (preview3DInstance) preview3DInstance.paused = true; });
+          }
+          syncPartChips();
 
           if (view === '3d') {
             p3d.classList.toggle('is-loading', !window.THREE);
@@ -1405,6 +1410,29 @@
         const isGradientSurface = (s) => s === 'solid-gradient' || s === 'clear-gradient';
         const stopEntry = (s) => CL.pantone.of({ color: s.c, pantone: s.pantone });
 
+        // Smooth re-draw of the panel: note where each [data-flip] piece stands, draw again, then
+        // let the pieces that stayed glide from their old place and the new ones fade in.
+        function flipSnap() {
+          const m = new Map();
+          stepBody.querySelectorAll('[data-flip]').forEach((el) => m.set(el.dataset.flip, el.getBoundingClientRect()));
+          return m;
+        }
+        function flipPlay(snap) {
+          if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+          const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
+          stepBody.querySelectorAll('[data-flip]').forEach((el) => {
+            const was = snap.get(el.dataset.flip);
+            const now = el.getBoundingClientRect();
+            if (!now.height) return;
+            if (was && was.height) {
+              const dy = was.top - now.top;
+              if (Math.abs(dy) > 0.5) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 420, easing: ease });
+            } else {
+              el.animate([{ opacity: 0, transform: 'translateY(-8px) scale(0.98)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: 60, easing: ease, fill: 'backwards' });
+            }
+          });
+        }
+
         function buildColorStep() {
           const curPart = design.parts[activePart] || (design.parts[activePart] = { fill: CL.pantone.fillFor(CL.pantone.byCode.get('7418 C')), finish: 'matte' });
           const surface = curPart.surface || 'solid';
@@ -1463,6 +1491,7 @@
               text: label,
               onclick: () => {
                 if (id === mode) return;
+                const snap = flipSnap(); // the panel is drawn again: what stays slides to its new place
                 if (id === 'gradient') {
                   curPart.fill = toLinear(colours[0], CL.pantone.byCode.get(colours[0].code === '7430 C' ? '186 C' : '7430 C'));
                   curPart.surface = 'solid-gradient';
@@ -1477,6 +1506,7 @@
                 }
                 colorSlot = 0;
                 commit();
+                flipPlay(snap);
               },
             })));
 
@@ -1624,12 +1654,18 @@
             CL.h('p', { text: t('flow.disclaimer') })
           );
 
+          // pieces that keep their place across Solid ⇄ Gradient (see flipPlay)
+          modeRow.dataset.flip = 'mode';
+          if (slotSwitch) slotSwitch.dataset.flip = 'blend';
+          palette.dataset.flip = 'palette';
+          partPicker.dataset.flip = 'picker';
+          note.dataset.flip = 'note';
           stepBody.append(
             CL.h('div.fg-section', null,
               comboRow
             ),
             CL.h('div.fg-section', null,
-              CL.h('div.fg-section-head', null,
+              CL.h('div.fg-section-head', { 'data-flip': 'head' },
                 twoColour ? null : CL.h('span.font-current', { text: pantoneName(current) }),
                 twoColour ? null : copyColourBtn(current)
               ),

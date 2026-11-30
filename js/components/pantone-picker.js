@@ -93,16 +93,96 @@
     hue.addEventListener('change', () => onCommit());
 
     paint();
-    const box = CL.h('details.pp', null,
-      CL.h('summary', null, CL.h('i', { 'aria-hidden': 'true' }), CL.h('span', { text: t('ui.dragOwnColour') })),
-      area, hue,
-      CL.h('div.pp-result', null,
-        CL.h('span.pp-pair', { 'aria-hidden': 'true' }, swFree, swPt),
-        CL.h('span.pp-text', null, CL.h('small', { text: t('ui.closestCode') }), name)),
-      near
-    );
+
+    // a typed colour: a Pantone code ("7416 C", "7416c", "Pantone 186") or a HEX ("#e5554f")
+    const typed = CL.h('input.pp-type', {
+      type: 'text', spellcheck: false, autocomplete: 'off', enterkeyhint: 'done',
+      placeholder: t('ui.typeColour'), 'aria-label': t('ui.typeColour'),
+    });
+    const typedDot = CL.h('i.pp-type-dot', { 'aria-hidden': 'true' });
+    const allowed = (p) => p && p.code !== 'Clear' && !(p.special && (p.material ? ink : !ink));
+    function findCode(s) {
+      const q = s.replace(/^pantone\s*/i, '').replace(/\s+/g, ' ').trim().toUpperCase();
+      if (!q) return null;
+      const tries = [q, q + ' C', q.replace(/^(\d+)\s*([A-Z]+)$/, '$1 $2')];
+      for (const p of CL.pantone.LIST) if (tries.includes(p.code.toUpperCase()) && allowed(p)) return p;
+      return null;
+    }
+    function readTyped() {
+      const s = typed.value.trim();
+      if (!s) return null;
+      const hex = s.replace(/^#/, '');
+      if (s.startsWith('#') && /^([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex)) return { hex };
+      const p = findCode(s);
+      if (p) return { p };
+      if (/^[0-9a-f]{6}$/i.test(hex)) return { hex };
+      return null;
+    }
+    const full = (h) => '#' + (h.length === 3 ? h.replace(/./g, '$&$&') : h).toLowerCase();
+    typed.addEventListener('input', () => {
+      const r = readTyped();
+      typed.classList.remove('is-wrong');
+      typedDot.style.background = r ? (r.p ? r.p.screen : full(r.hex)) : '';
+    });
+    function applyTyped() {
+      if (!typed.value.trim()) return;
+      const r = readTyped();
+      if (!r) {
+        typed.classList.remove('is-wrong');
+        void typed.offsetWidth;
+        typed.classList.add('is-wrong'); // shakes once: not a code we know
+        return;
+      }
+      Object.assign(hsv, CL.color.rgbToHsv(CL.color.hexToRgb(r.p ? r.p.screen : full(r.hex))));
+      hue.value = String(Math.round(hsv.h));
+      if (r.p) { take(r.p); paint(); } else change();
+      typed.value = '';
+      typedDot.style.background = '';
+      onCommit();
+    }
+    typed.addEventListener('keydown', (e) => {
+      e.stopPropagation(); // typing here never reaches the editor's shortcuts
+      if (e.key === 'Enter') { e.preventDefault(); applyTyped(); }
+      if (e.key === 'Escape') { typed.value = ''; typedDot.style.background = ''; typed.blur(); }
+    });
+    typed.addEventListener('change', applyTyped);
+
+    const summary = CL.h('summary', null, CL.h('i', { 'aria-hidden': 'true' }), CL.h('span', { text: t('ui.dragOwnColour') }));
+    const body = CL.h('div.pp-body', null,
+      CL.h('div.pp-inner', null,
+        area, hue,
+        CL.h('div.pp-result', null,
+          CL.h('span.pp-pair', { 'aria-hidden': 'true' }, swFree, swPt),
+          CL.h('span.pp-text', null, CL.h('small', { text: t('ui.closestCode') }), name)),
+        near));
+    const box = CL.h('details.pp', null, summary, body);
     box.open = open;
     box.addEventListener('toggle', () => { open = box.open; });
-    return box;
+
+    // opening and closing slide the panel's height instead of popping
+    let anim = null;
+    summary.addEventListener('click', (e) => {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches || !body.animate) return;
+      e.preventDefault();
+      const opening = !box.open || box.classList.contains('is-closing');
+      const from = box.open ? body.getBoundingClientRect().height : 0; // a closed one still reports its height
+      if (anim) anim.cancel();
+      box.classList.toggle('is-closing', !opening);
+      box.classList.toggle('is-opening', opening && !from);
+      box.open = true;
+      const to = opening ? body.scrollHeight : 0;
+      anim = body.animate(
+        [{ height: from + 'px', opacity: opening ? (from ? 1 : 0) : 1 }, { height: to + 'px', opacity: opening ? 1 : 0 }],
+        { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+      anim.onfinish = () => {
+        anim = null;
+        box.classList.remove('is-closing', 'is-opening');
+        if (!opening) box.open = false;
+      };
+    });
+
+    return CL.h('div.pp-wrap', null,
+      CL.h('label.pp-type-row', null, typedDot, typed),
+      box);
   };
 })(window.CL);

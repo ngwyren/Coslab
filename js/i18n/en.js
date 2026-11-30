@@ -212,6 +212,7 @@
       satBright: "Saturation and brightness",
       hue: "Hue",
       dragOwnColour: "Drag your own colour",
+      typeColour: "Type a code: 7416 C or #E5554F",
       closestCode: "Closest colour code",
       body: "Body",
       cap: "Cap",

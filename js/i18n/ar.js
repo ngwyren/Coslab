@@ -202,6 +202,7 @@
       satBright: "التشبع والسطوع",
       hue: "درجة اللون",
       dragOwnColour: "اختر لونك بحرية",
+      typeColour: "اكتب رمزًا: 7416 C أو #E5554F",
       closestCode: "أقرب رمز لون",
       body: "الجسم",
       cap: "الغطاء",

@@ -202,6 +202,7 @@
       satBright: "饱和度与明暗",
       hue: "色相",
       dragOwnColour: "自由取色",
+      typeColour: "输入色号：7416 C 或 #E5554F",
       closestCode: "最接近的色号",
       body: "瓶身",
       cap: "瓶盖",

@@ -202,6 +202,7 @@
       satBright: "Đậm nhạt và sáng tối",
       hue: "Tông màu",
       dragOwnColour: "Tự kéo màu",
+      typeColour: "Nhập mã: 7416 C hoặc #E5554F",
       closestCode: "Mã màu gần nhất",
       body: "Thân son",
       cap: "Nắp son",

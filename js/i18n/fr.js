@@ -202,6 +202,7 @@
       satBright: "Saturation et luminosité",
       hue: "Teinte",
       dragOwnColour: "Choisir librement",
+      typeColour: "Saisir un code : 7416 C ou #E5554F",
       closestCode: "Code couleur le plus proche",
       body: "Corps",
       cap: "Capuchon",
