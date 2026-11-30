@@ -495,7 +495,11 @@
           ${fades && !inner ? `// the dense coloured end is tinted plastic, not glass: there the studio's window showed as a
           // sharp light rectangle when turned. Mirror-sharp only where it has cleared.
           outgoingLight -= totalSpecular * (1.0 - clDown) * (1.0 - clClear) * 0.8;
-          clGloss *= mix(0.2, 1.0, clClear);` : ''}
+          clGloss *= mix(0.2, 1.0, clClear);
+          // the cleared end mirrored the bright studio ceiling as a white band under the top edge,
+          // brighter than the backdrop: it keeps only a soft share of that reflection
+          outgoingLight -= totalSpecular * (1.0 - clDown) * clClear * 0.6;
+          clGloss *= mix(1.0, 0.35, clClear);` : ''}
           ${pure ? '' : `outgoingLight = mix(outgoingLight, diffuseColor.rgb, ${TRUE_COLOR});`}
           ${pure ? 'outgoingLight *= vec3(0.74, 0.80, 0.87);' : ''}
           outgoingLight = mix(outgoingLight, diffuseColor.rgb * vec3(0.20, 0.235, 0.28), clRim * 0.85);
