@@ -322,10 +322,41 @@
     return g;
   }
 
+  /** Which ends of a part's gradient are Transparent: [bottom, top]. */
+  const clearEnds = (part) => CL.Preview3D.internals.colorsOf(part && part.fill).map((c) => CL.pantone.nearest(c).code === 'Clear');
+
+  /** Clear plastic whose gradient runs from a colour into Transparent: the plastic itself stays
+   *  clear, and a thin skin of solid coloured plastic over its outside fades out across the blend
+   *  (fully there at the coloured end, gone at the clear end), as in the live view. Light passing
+   *  through the clear part is then not tinted (a tinted, half see-through wall turns muddy).
+   *  Returns that skin as a mesh, or null for plastic that is clear (or tinted) all over. */
+  function fadeSkin(T, src, part, y0, y1, finish, tex, key) {
+    const ends = clearEnds(part);
+    if (ends[0] === ends[1]) return null;
+    const I = CL.Preview3D.internals;
+    const g = geometry(T, src);
+    const [ra, rb] = I.rangeOf(part.fill);
+    const pos = g.attributes.position, nor = g.attributes.normal, uv = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      uv[i * 2] = 0.5;
+      uv[i * 2 + 1] = CL.clamp(((pos.getY(i) - y0) / (y1 - y0) - ra) / (rb - ra), 0, 1);
+      pos.setXYZ(i, pos.getX(i) + nor.getX(i) * 0.012, pos.getY(i), pos.getZ(i) + nor.getZ(i) * 0.012); // just outside the clear wall
+    }
+    g.setAttribute('uv', new T.BufferAttribute(uv, 2));
+    g.setIndex(Array.from(src.x.slice(src.outer || 0))); // the outside skin only (the inner walls come first)
+    const smooth = (u) => u * u * (3 - 2 * u);
+    // the map's rows run top to bottom (row 0 is uv 1): solid at the coloured end
+    tex['__fade_' + key] = greyMap(T, 4, 256, (u, v) => (ends[1] ? smooth(v) : smooth(1 - v)));
+    const solid = I.colorsOf(part.fill)[ends[0] ? 1 : 0];
+    return new T.Mesh(g, new T.MeshPhysicalMaterial(Object.assign({ color: new T.Color(solid), transparent: true, alphaMap: tex['__fade_' + key] }, finish)));
+  }
+
   /** Vertex colours along the part: the design colours (or the clear tint), with the gradient range. */
   function paint(T, g, part, y0, y1, clear) {
     const I = CL.Preview3D.internals;
-    const tint = (c) => (CL.pantone.nearest(c).code === 'Clear' ? '#ffffff' : clear ? CL.color.mix(c, '#ffffff', 0.3) : c);
+    // a colour that fades into Transparent is a skin over clear plastic (fadeSkin): the plastic stays white
+    const fading = clear && clearEnds(part).some(Boolean);
+    const tint = (c) => (CL.pantone.nearest(c).code === 'Clear' || fading ? '#ffffff' : clear ? CL.color.mix(c, '#ffffff', 0.3) : c);
     const [a, b] = I.colorsOf(part && part.fill).map((c) => new T.Color(tint(c)));
     const grad = clear || (part && (part.surface === 'solid-gradient' || part.surface === 'shimmer'));
     const [ra, rb] = I.rangeOf(part && part.fill);
@@ -382,6 +413,8 @@
       paint(T, geo, part, y0, y1, clear);
       const f = clear ? ACRYLIC : FINISH[(part && part.finish) || 'gloss'] || FINISH.gloss;
       add(geo, mat(Object.assign({ vertexColors: true }, f)));
+      const skin = clear && fadeSkin(T, raw[key], part, y0, y1, FINISH[(part && part.finish) || 'gloss'] || FINISH.gloss, tex, key);
+      if (skin) tube.add(skin);
       if (tex[texKey]) {
         const src = raw['art_' + key];
         const g = geometry(T, src);

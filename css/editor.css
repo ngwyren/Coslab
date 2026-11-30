@@ -1646,3 +1646,8 @@
   .canvas-part-Quickbar { left: 8px; transform: none; }
   [dir="rtl"] .canvas-part-Quickbar { left: auto; right: 8px; }
 }
+
+/* zoom bar: a round pill with round buttons, like the other floating bars */
+.canvas-floating-controls { border-radius: 999px; padding: 5px; }
+.canvas-floating-controls .icon-btn { border-radius: 50%; }
+.canvas-floating-controls > :not(button) { padding-inline: 4px; }

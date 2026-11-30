@@ -122,7 +122,8 @@
       float clU = clamp(((vClY - clY.x) / (clY.y - clY.x) - clR.x) / (clR.y - clR.x), 0.0, 1.0);
       diffuseColor.rgb = mix(clA, clB, min(clU / 0.55, 1.0));
       float clV = mix(clU, 1.0 - clU, clFlip);
-      diffuseColor.a = clV < 0.55 ? mix(0.92, 0.42, clV / 0.55) : mix(0.42, 0.06, (clV - 0.55) / 0.45);`);
+      // the coloured end is solid plastic (nothing inside shows through); over the blend it clears up
+      diffuseColor.a = mix(1.0, 0.06, smoothstep(0.0, 1.0, clV));`);
   }
 
   const isClear = (part) => !!part && (part.surface === 'clear' || part.surface === 'clear-gradient');
