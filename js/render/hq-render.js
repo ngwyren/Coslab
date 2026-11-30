@@ -438,13 +438,15 @@
       return g;
     };
     const inside = (g, o) => add(veil ? byHeight(g) : g, mat(veil ? Object.assign({ transparent: true, alphaMap: veil }, o) : o));
-    inside(geometry(T, raw.wand), Object.assign({}, ACRYLIC, { color: 0xf2f5f9 }));
-    inside(geometry(T, raw.foot), { color: new T.Color('#efe5d2'), roughness: 0.95, sheen: 1, sheenRoughness: 0.6, sheenColor: new T.Color('#ffffff') });
+    // with a lip colour the brush (wand and applicator) is left out, as in the live view
+    const lip = I.isClear(P.base) && P.base.product && P.base.product.color;
+    if (!lip) inside(geometry(T, raw.wand), Object.assign({}, ACRYLIC, { color: 0xf2f5f9 }));
+    if (!lip) inside(geometry(T, raw.foot), { color: new T.Color('#efe5d2'), roughness: 0.95, sheen: 1, sheenRoughness: 0.6, sheenColor: new T.Color('#ffffff') });
     inside(geometry(T, raw.wiper), { color: new T.Color('#f6f4ee'), roughness: 0.42, sheen: 0.3, sheenColor: new T.Color('#ffffff') }); // milky-white stopper (R04)
 
     // the lip colour filling the body: seen through clear plastic, and through a colour that fades
     // into Transparent where that has cleared
-    if (I.isClear(P.base) && P.base.product && P.base.product.color) {
+    if (lip) {
       const cav = m.cavity.map(([z, r]) => new T.Vector2(Math.max(r - 0.06, 0.01), z));
       const prof = [new T.Vector2(0, cav[0].y), ...cav, new T.Vector2(0, cav[cav.length - 1].y)];
       inside(new T.LatheGeometry(prof, 128), { color: new T.Color(P.base.product.color), roughness: 0.22, clearcoat: 0.5, clearcoatRoughness: 0.1 });
