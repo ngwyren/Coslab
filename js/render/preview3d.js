@@ -592,7 +592,28 @@
       this.disposables = [];
     }
 
-    async setDesign(design) {
+    /** The picture as it is now, laid over the view and fading away: the next tube blends in under it
+     *  instead of popping (a new colour, another container). */
+    _fadeFromNow() {
+      const src = this.renderer.domElement;
+      if (!this._tube || this.paused || Preview3D.hold || !src.width || !this.container.isConnected) return;
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      // drawn again and copied in the same moment: the picture is still there to copy
+      this.renderer.render(this.scene, this.camera);
+      const c = document.createElement('canvas');
+      c.width = src.width;
+      c.height = src.height;
+      try { c.getContext('2d').drawImage(src, 0, 0); } catch (e) { return; }
+      c.className = 'p3d-ghost';
+      c.setAttribute('aria-hidden', 'true');
+      c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1';
+      if (getComputedStyle(this.container).position === 'static') this.container.style.position = 'relative';
+      this.container.querySelectorAll('.p3d-ghost').forEach((g) => g.remove());
+      this.container.append(c);
+      c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 480, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' }).onfinish = () => c.remove();
+    }
+
+    async setDesign(design, opts = {}) {
       if (!this.ok) return false;
       const token = (this._token = Symbol());
       const L = CL.models.layout(design.model);
@@ -624,6 +645,7 @@
 
       // Build the new tube first; the old one goes after the next frame, so its compiled
       // shaders are reused and the switch does not stutter
+      if (opts.fade) this._fadeFromNow();
       const old = { nodes: this.group.children.slice(), mats: this.disposables };
       this.group.remove(...old.nodes);
       this.disposables = [];

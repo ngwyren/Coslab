@@ -733,6 +733,8 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { width: 
 
 /* Sliding highlight behind the active button of a switch (js/core/slide-pill.js): the active
    button gives up its own background, one pill behind the buttons slides to it */
+/* light/dark and language changes: the old look blends into the new one (CL.smoothly) */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.42s; animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
 .has-slide { isolation: isolate; }
 .has-slide > :not(.slide-pill) { position: relative; z-index: 1; }
 .has-slide > .is-active { background: transparent !important; background-image: none !important; box-shadow: none !important; }

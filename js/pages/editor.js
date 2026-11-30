@@ -176,6 +176,7 @@
         function undo() {
           if (historyIdx > 0) {
             historyIdx--;
+            fadeNext = true; // the tube blends back instead of jumping
             design = CL.clone(history[historyIdx]);
             persistDraft();
             refreshAll();
@@ -186,6 +187,7 @@
         function redo() {
           if (historyIdx < history.length - 1) {
             historyIdx++;
+            fadeNext = true;
             design = CL.clone(history[historyIdx]);
             persistDraft();
             refreshAll();
@@ -852,6 +854,7 @@
                 text,
                 onclick: () => {
                   onPick(id);
+                  fadeNext = true; // a one-tap change: the tube blends into it
                   pushHistory();
                   render2DCanvas();
                   renderStepPanel();
@@ -885,6 +888,7 @@
           if (!layer || layer.locked) return;
           design.layers = design.layers.filter((l) => l.id !== layer.id);
           selectedLayerId = null;
+          fadeNext = true; // a one-tap change: the tube blends into it
           pushHistory();
           render2DCanvas();
           renderStepPanel();
@@ -911,6 +915,7 @@
 
           // a colour change the customer made in one tap: the old picture stays on top and fades
           // away, so the tube turns into its new colours instead of jumping
+          const fadeThis = fadeNext;
           const oldSvg = fadeNext && !matchMedia('(prefers-reduced-motion: reduce)').matches && holder.querySelector('svg.canvas-svg-root');
           fadeNext = false;
           let ghost = null;
@@ -1360,7 +1365,7 @@
           });
 
           if (activeView === '3d' && preview3DInstance) {
-            preview3DInstance.setDesign(design);
+            preview3DInstance.setDesign(design, { fade: fadeThis });
           }
         }
 
@@ -1898,6 +1903,7 @@
                   rotField.input.value = String(p.deg);
                   rotSlider.value = String(p.deg);
                   syncPresetActive(p.deg);
+                  fadeNext = true; // a one-tap change: the tube blends into it
                   pushHistory();
                   render2DCanvas();
                 },
@@ -1929,6 +1935,7 @@
             const lyr = ensureTextLayer(textInput.value || 'COSLAB');
             lyr.text.font = font;
             refit(lyr);
+            fadeNext = true; // a one-tap change: the tube blends into it
             pushHistory();
             render2DCanvas();
             renderStepPanel();
@@ -2084,6 +2091,7 @@
                   onclick: () => {
                     const lyr = ensureTextLayer(textInput.value || 'COSLAB');
                     lyr.text.weight = wt.w;
+                    fadeNext = true; // a one-tap change: the tube blends into it
                     pushHistory();
                     render2DCanvas();
                     renderStepPanel();
@@ -2102,6 +2110,7 @@
                 onclick: () => {
                   const lyr = ensureTextLayer(textInput.value || 'COSLAB');
                   lyr.text.italic = !lyr.text.italic;
+                  fadeNext = true; // a one-tap change: the tube blends into it
                   pushHistory();
                   render2DCanvas();
                   renderStepPanel();
@@ -2160,6 +2169,7 @@
                   const lyr = ensureTextLayer(textInput.value || 'COSLAB');
                   lyr.text.color = p.screen;
                   lyr.text.pantone = p.code;
+                  fadeNext = true; // a one-tap change: the tube blends into it
                   pushHistory();
                   render2DCanvas();
                   renderStepPanel();
@@ -2242,6 +2252,7 @@
                 applyLevel(newLayer, 'm');
                 design.layers.push(newLayer);
                 selectedLayerId = newLayer.id;
+                fadeNext = true; // a one-tap change: the tube blends into it
                 pushHistory();
                 render2DCanvas();
                 renderStepPanel();
@@ -2396,6 +2407,7 @@
                   onclick: async () => {
                     try {
                       curGraphic.image.src = await CL.removeWhiteBackground(curGraphic.image.src, 236, 20);
+                      fadeNext = true; // a one-tap change: the tube blends into it
                       pushHistory();
                       render2DCanvas();
                     } catch (err) {
@@ -2410,6 +2422,7 @@
                   onclick: () => {
                     design.layers = design.layers.filter((x) => x.id !== curGraphic.id);
                     selectedLayerId = null;
+                    fadeNext = true; // a one-tap change: the tube blends into it
                     pushHistory();
                     render2DCanvas();
                     renderStepPanel();

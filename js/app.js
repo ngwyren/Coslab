@@ -49,6 +49,15 @@
     });
   };
 
+  /** Change the page in one go and let the browser blend the old look into the new one
+   *  (light/dark, another language). Where the browser can't, the change is simply made. */
+  CL.smoothly = (change) => {
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden) { change(); return; }
+    const vt = document.startViewTransition(change);
+    // a quick second change cuts the first blend short: that is fine, not an error
+    [vt.ready, vt.finished, vt.updateCallbackDone].forEach((p) => p.catch(() => {}));
+  };
+
   CL.go = (hash) => { if (location.hash === hash) render(); else location.hash = hash; };
 
   // Framer Scroll Reveal & Luxury Motion Engine
@@ -181,7 +190,7 @@
 
   CL.setLang = (code) => {
     CL.store.saveSettings({ lang: code });
-    I18N.setLang(code);
+    CL.smoothly(() => I18N.setLang(code));
   };
 
   function init() {
@@ -229,9 +238,10 @@
     // relabel the theme button when the language changes
     I18N.onChange(() => setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'));
     if (themeBtn) themeBtn.addEventListener('click', () => {
-      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      // from the saved choice, not the page: during the blend the page still shows the old one
+      const next = CL.store.settings.theme === 'dark' ? 'light' : 'dark';
       CL.store.saveSettings({ theme: next });
-      setTheme(next);
+      CL.smoothly(() => setTheme(next));
     });
     I18N.onChange(() => {
       buildLangSwitch();

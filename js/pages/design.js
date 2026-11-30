@@ -87,7 +87,8 @@
             try { preview = new CL.Preview3D(glHost, { autoRotate: true }); } catch (e) { preview = { ok: false }; }
           }
           if (!preview.ok) return;
-          const done = await preview.setDesign(looks[i]);
+          // another container: the one shown blends into it
+          const done = await preview.setDesign(looks[i], { fade: visual.classList.contains('is-3d') });
           if (alive && done && i === active) {
             visual.classList.add('is-3d');
             preloadRest();
@@ -128,6 +129,12 @@
         }
         name.textContent = m.name;
         specs.replaceChildren(...CL.models.specRows(m, true).map(([k, v]) => CL.h('div', null, CL.h('dt.sr-only', { text: k }), CL.h('dd', { text: v }))));
+        // the name and sizes rise softly into place instead of flicking over
+        if (shown >= 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          [name, specs].forEach((el, k) => el.animate(
+            [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }],
+            { duration: 360, delay: k * 50, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }));
+        }
         // once 3D runs, the live tube is swapped in place (no jump back to the smaller still)
         if (!visual.classList.contains('is-3d')) still.src = thumbSrc(m);
         load3D(active);
