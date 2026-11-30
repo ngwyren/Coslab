@@ -681,10 +681,16 @@
           const afterFade = (fn) => (fadeMs ? setTimeout(() => { if (seq === viewSeq && p3d.isConnected) fn(); }, fadeMs) : fn());
           if (view === '3d') {
             if (preview3DInstance) preview3DInstance.paused = false;
-            if (p3d.style.display === 'none') { p3d.classList.add('is-hiding'); p3d.style.display = 'block'; void p3d.offsetWidth; }
-            p3d.classList.remove('is-hiding');
+            // the 2D picture goes first and quickly, so the two tubes (not the same size) are never
+            // seen half over each other as a ghost
             vp.classList.add('is-dim');
             fc.classList.add('is-dim');
+            if (p3d.style.display === 'none') { p3d.classList.add('is-hiding'); p3d.style.display = 'block'; }
+            // the 3D view comes in once it has drawn its first frames at the new size: fading in
+            // while that work runs made it stutter
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            if (seq !== viewSeq || !p3d.isConnected) return;
+            p3d.classList.remove('is-hiding');
             afterFade(() => { vp.style.display = 'none'; fc.style.display = 'none'; });
           } else {
             vp.style.display = 'block';
@@ -725,7 +731,10 @@
                 },
               });
             }
-            if (preview3DInstance) {
+            // built again only if the design changed while in 2D: rebuilding during the fade stuttered
+            const key = JSON.stringify(design);
+            if (preview3DInstance && preview3DInstance._shownKey !== key) {
+              preview3DInstance._shownKey = key;
               preview3DInstance.setDesign(design);
             }
           }
@@ -1365,6 +1374,7 @@
           });
 
           if (activeView === '3d' && preview3DInstance) {
+            preview3DInstance._shownKey = JSON.stringify(design);
             preview3DInstance.setDesign(design, { fade: fadeThis });
           }
         }

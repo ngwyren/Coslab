@@ -779,16 +779,15 @@
 /* ---------- Archive: showcase cards (expand in place) ---------- */
 #galleryGrid { align-items: start; }
 .sc-card {
+  position: relative;
   border-radius: 12px; /* lightly rounded */
   background: var(--surface);
   border: 1px solid transparent;
   overflow: hidden;
-  transition: border-color 0.4s ease, box-shadow 0.5s var(--ease-framer), transform 0.5s var(--ease-framer);
+  transform: translateZ(0);
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.sc-card.is-open {
-  box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.28);
-  transform: translateY(-4px);
-}
+.sc-card.is-open { transform: translateY(-4px); }
 .sc-media {
   position: relative;
   aspect-ratio: 4 / 5;
@@ -797,49 +796,58 @@
   overflow: hidden;
   cursor: pointer;
 }
-/* studio render fills the whole card (4:5, its own tinted backdrop) */
+/* studio render fills the whole card (4:5, its own tinted backdrop). Only transform and opacity
+   move here, which the graphics card does on its own: opening never lags. */
 .sc-tube {
   position: absolute;
   inset: 0;
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.sc-tube img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.9s var(--ease-framer), filter 0.6s var(--ease-framer); }
-.sc-card:hover .sc-tube img { transform: scale(1.04); }
-/* open: the picture softens behind the glass */
-.sc-card.is-open .sc-tube img { transform: scale(1.1); filter: blur(10px) saturate(1.15); }
+.sc-tube img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sc-card:hover .sc-tube { transform: scale(1.04); }
+.sc-card.is-open .sc-tube { transform: scale(1.08); }
+/* open: the picture softens behind the glass (a blurred copy fading in) */
+.sc-tube .sc-blur { filter: blur(14px) saturate(1.2); opacity: 0; transition: opacity 0.55s ease; }
+.sc-card.is-open .sc-tube .sc-blur { opacity: 1; }
 
-/* the glass over the picture: a pill with the name; opening, it grows upward and holds the details */
+/* The glass over the picture is always its full size; closed, only its bottom (the pill with the
+   name) is uncovered, and opening uncovers the rest from the bottom up. Nothing is laid out again
+   while it moves, so the motion stays smooth. */
 .sc-glass {
+  --pill: 46px;
   position: absolute;
   inset-inline: 10px;
   bottom: 10px;
   display: flex;
   flex-direction: column;
-  border-radius: 26px;
+  border-radius: 23px;
   color: #111;
-  /* liquid glass: clear, the picture shows through blurred and richer; a bright rim along the
-     top edge, a fainter one below, and a soft sheen across the surface */
-  border: 1px solid rgba(255, 255, 255, 0.5);
+  /* liquid glass: clear, the picture shows through blurred and richer, a soft sheen across it */
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.12) 46%, rgba(255, 255, 255, 0.28));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.3),
-    inset 0 0 14px rgba(255, 255, 255, 0.22),
-    0 10px 24px -12px rgba(0, 0, 0, 0.28);
   -webkit-backdrop-filter: blur(18px) saturate(190%) brightness(1.05);
           backdrop-filter: blur(18px) saturate(190%) brightness(1.05);
-  transition: background 0.5s ease, border-radius 0.5s var(--ease-framer);
+  clip-path: inset(calc(100% - var(--pill)) 0 0 0 round 23px);
+  transition: clip-path 0.6s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.5s ease;
+  will-change: clip-path;
 }
 .sc-card.is-open .sc-glass {
-  border-radius: 22px;
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.36) 50%, rgba(255, 255, 255, 0.5));
+  clip-path: inset(0 0 0 0 round 22px);
+  background-color: rgba(255, 255, 255, 0.3);
 }
-/* name bar: the bottom of the glass */
+/* name bar: the bottom of the glass, with its own bright rim while it is a pill */
 .sc-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+  height: var(--pill);
   padding: 7px 7px 7px 19px; /* the name sits clear of the round end, the + button nests in the other */
+  border-radius: 23px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 0 14px rgba(255, 255, 255, 0.22);
+  transition: box-shadow 0.4s ease;
 }
 .sc-title { min-width: 0; }
 .sc-title h4 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -868,19 +876,13 @@
 .sc-toggle i:last-child { transform: rotate(90deg); }
 .sc-card.is-open .sc-toggle { transform: rotate(135deg); }
 
-/* expanding area: 0fr → 1fr with a soft spring, rows rise in staggered */
-.sc-expand {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 0.6s cubic-bezier(0.34, 1.15, 0.64, 1);
-}
-.sc-card.is-open .sc-expand { grid-template-rows: 1fr; }
-.sc-inner { min-height: 0; overflow: hidden; padding-inline: 18px; cursor: default; }
+/* the details, above the name inside the glass; rows rise in one after another */
+.sc-inner { padding: 4px 18px 0; cursor: default; }
 .sc-glass .sc-row { border-bottom-color: rgba(0, 0, 0, 0.08); }
 .sc-glass .sc-label { color: rgba(0, 0, 0, 0.55); }
 .sc-glass .sc-actions { padding: 12px 0 6px; }
 .sc-glass .sc-actions .icon-btn { color: #111; }
-/* a thin line between the details and the name, once open */
+/* open: the pill's rim gives way to a thin line between the details and the name */
 .sc-card.is-open .sc-bar { box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.06); }
 .sc-row,
 .sc-actions {
@@ -923,7 +925,7 @@
 .sc-card.is-open .sc-actions { transition-delay: 0.44s; }
 
 @media (prefers-reduced-motion: reduce) {
-  .sc-card, .sc-expand, .sc-row, .sc-actions, .sc-toggle, .sc-tube img, .sc-glass { transition: none !important; }
+  .sc-card, .sc-row, .sc-actions, .sc-toggle, .sc-tube, .sc-tube .sc-blur, .sc-glass, .sc-bar { transition: none !important; }
 }
 
 /* ---------- Settings: one column, four plain groups ---------- */
