@@ -8,12 +8,19 @@
    ========================================================== */
 (function (CL) {
   let mods = null;
-  const load = () => (mods = mods || Promise.all([
-    import(new URL('vendor/pathtracer/three.module.js', document.baseURI).href),
-    import(new URL('vendor/pathtracer/three-gpu-pathtracer.module.js', document.baseURI).href),
-    import(new URL('vendor/pathtracer/Pass.js', document.baseURI).href),
-    import(new URL('vendor/pathtracer/three-mesh-bvh.module.js', document.baseURI).href),
-  ]).then(([T, PT, Pass, BVH]) => ({ T, PT, Pass, BVH })));
+  // The second three.js copy is on purpose (see above); hide the global copy's marker while the
+  // modules load so three does not warn about "multiple instances", then put it back.
+  const load = () => (mods = mods || (() => {
+    const prev = window.__THREE__;
+    delete window.__THREE__;
+    return Promise.all([
+      import(new URL('vendor/pathtracer/three.module.js', document.baseURI).href),
+      import(new URL('vendor/pathtracer/three-gpu-pathtracer.module.js', document.baseURI).href),
+      import(new URL('vendor/pathtracer/Pass.js', document.baseURI).href),
+      import(new URL('vendor/pathtracer/three-mesh-bvh.module.js', document.baseURI).href),
+    ]).finally(() => { if (prev === undefined) delete window.__THREE__; else window.__THREE__ = prev; })
+      .then(([T, PT, Pass, BVH]) => ({ T, PT, Pass, BVH }));
+  })());
 
   /** The path tracer's BVH, built in a worker (js/render/bvh-worker.js) so the page does not freeze
    *  while it is made (a second or more on a phone). Same interface as three-mesh-bvh's own worker. */
@@ -335,6 +342,31 @@
   // this render mixes real light, where half a coat of colour looks paler than half-way on the bar,
   // so the coat is made that much denser (SKIN_GAIN, set by measuring renders against the bar).
   const SKIN_GAIN = 1.9;
+  /* The walls have vertices only near their ends, so anything set per vertex (colour, or a uv that
+     already holds the blend) was spread evenly over the whole wall, losing the blend's range and
+     midpoint. The uv now only says the height, which interpolates exactly, and the blend is baked
+     into a map of BLEND_ROWS rows (read at the row centres: the half-row inset). */
+  const BLEND_ROWS = 512;
+  const inset = (h) => (0.5 + CL.clamp(h, 0, 1) * (BLEND_ROWS - 1)) / BLEND_ROWS;
+  /** Map row (greyMap's v, row 0 at the top) → height 0 … 1, the inverse of inset. */
+  const rowHeight = (v) => CL.clamp(((1 - v) * BLEND_ROWS - 0.5) / (BLEND_ROWS - 1), 0, 1);
+  /** uv.v = inset height along y0 … y1. */
+  function heightUV(T, g, y0, y1) {
+    const pos = g.attributes.position, uv = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) { uv[i * 2] = 0.5; uv[i * 2 + 1] = inset((pos.getY(i) - y0) / (y1 - y0)); }
+    g.setAttribute('uv', new T.BufferAttribute(uv, 2));
+    return g;
+  }
+  /** A colour map over the height (rows as in greyMap), colourAt(h) a hex for height 0 … 1. */
+  function colourMap(T, colourAt) {
+    const c = document.createElement('canvas');
+    c.width = 4; c.height = BLEND_ROWS;
+    const ctx = c.getContext('2d');
+    for (let y = 0; y < BLEND_ROWS; y++) { ctx.fillStyle = colourAt(rowHeight((y + 0.5) / BLEND_ROWS)); ctx.fillRect(0, y, 4, 1); }
+    const map = new T.CanvasTexture(c);
+    map.colorSpace = T.SRGBColorSpace;
+    return map;
+  }
   const skinAlpha = (t) => 1 - Math.pow(1 - CL.render.clearFade(t), SKIN_GAIN);
   function fadeSkin(T, src, part, y0, y1, finish, tex, key, m) {
     const ends = clearEnds(part);
@@ -342,13 +374,11 @@
     const I = CL.Preview3D.internals;
     const g = geometry(T, src);
     const [ra, rb] = I.rangeOf(part.fill);
-    const pos = g.attributes.position, nor = g.attributes.normal, uv = new Float32Array(pos.count * 2);
+    heightUV(T, g, y0, y1);
+    const pos = g.attributes.position, nor = g.attributes.normal;
     for (let i = 0; i < pos.count; i++) {
-      uv[i * 2] = 0.5;
-      uv[i * 2 + 1] = CL.clamp(((pos.getY(i) - y0) / (y1 - y0) - ra) / (rb - ra), 0, 1);
       pos.setXYZ(i, pos.getX(i) + nor.getX(i) * 0.012, pos.getY(i), pos.getZ(i) + nor.getZ(i) * 0.012); // just outside the clear wall
     }
-    g.setAttribute('uv', new T.BufferAttribute(uv, 2));
     // The outside skin only. The inner walls come first (up to src.outer); the stretch after them
     // also holds the body's fine bore, its neck, the cap's thread socket and ledges (I.skinOf tells
     // them apart): a coat on those lined the cavity with colour and tinted the thread.
@@ -356,9 +386,11 @@
     const skin = [];
     flags.forEach((on, t) => { if (on) { const i = src.outer + t * 3; skin.push(src.x[i], src.x[i + 1], src.x[i + 2]); } });
     g.setIndex(skin);
-    // skinAlpha(t): t is 0 at the coloured end and 1 at the clear end.
-    // The map's rows run top to bottom (row 0 is uv 1)
-    tex['__fade_' + key] = greyMap(T, 4, 256, (u, v) => skinAlpha(ends[1] ? 1 - v : v));
+    // skinAlpha(t): t is 0 at the coloured end and 1 at the clear end; range and midpoint per row
+    tex['__fade_' + key] = greyMap(T, 4, BLEND_ROWS, (u, v) => {
+      const t = CL.render.midWarp((rowHeight(v) - ra) / (rb - ra), part.fill);
+      return skinAlpha(ends[1] ? t : 1 - t);
+    });
     const solid = I.colorsOf(part.fill)[ends[0] ? 1 : 0];
     return new T.Mesh(g, new T.MeshPhysicalMaterial(Object.assign({ color: new T.Color(solid), transparent: true, alphaMap: tex['__fade_' + key] }, finish)));
   }
@@ -371,33 +403,39 @@
    *  neck or the cap's thread socket gone, the clear plastic there carries the coat's colour down
    *  like a light guide, and this render shows a block of colour in the cap's clear end. The coat
    *  alone covers them there. null when the body does not fade into Transparent. */
-  function insideMap(T, m, P, tex) {
+  function insideMap(T, m, P, tex, below = 0) {
     const I = CL.Preview3D.internals;
     const veil = I.veilOf(P, m);
     if (!veil || !veil.clVeilOn.value.x) return null;
-    tex.__inside = greyMap(T, 4, 512, (u, v) => {
-      const y = (1 - v) * m.h; // rows run top to bottom
-      return y >= m.seam ? 1 : I.veilAt(veil, y);
+    const key = below ? '__insideLip' : '__inside';
+    tex[key] = greyMap(T, 4, BLEND_ROWS, (u, v) => {
+      const y = rowHeight(v) * m.h; // rows run top to bottom (byHeight reads them with the same inset)
+      return y < below ? 0 : y >= m.seam ? 1 : I.veilAt(veil, y);
     });
-    return tex.__inside;
+    return tex[key];
   }
 
-  /** Vertex colours along the part: the design colours (or the clear tint), with the gradient range. */
-  function paint(T, g, part, y0, y1, clear) {
+  /** The part's colour: the design colours (or the clear tint), with the gradient range and midpoint.
+   *  Returns material options: a colour map over the height for a blend, vertex colours otherwise. */
+  function paint(T, g, part, y0, y1, clear, tex, key) {
     const I = CL.Preview3D.internals;
     // a colour that fades into Transparent is a skin over clear plastic (fadeSkin): the plastic stays white
     const fading = clear && clearEnds(part).some(Boolean);
     const tint = (c) => (CL.pantone.nearest(c).code === 'Clear' || fading ? '#ffffff' : clear ? CL.color.mix(c, '#ffffff', 0.3) : c);
-    const [a, b] = I.colorsOf(part && part.fill).map((c) => new T.Color(tint(c)));
-    const grad = clear || (part && (part.surface === 'solid-gradient' || part.surface === 'shimmer'));
-    const [ra, rb] = I.rangeOf(part && part.fill);
-    const pos = g.attributes.position, out = new Float32Array(pos.count * 4), c = new T.Color();
-    for (let i = 0; i < pos.count; i++) {
-      const u = grad ? CL.clamp(((pos.getY(i) - y0) / (y1 - y0) - ra) / (rb - ra), 0, 1) : 0;
-      c.copy(a).lerp(b, u);
-      out.set([c.r, c.g, c.b, 1], i * 4);
+    const [cA, cB] = I.colorsOf(part && part.fill).map(tint);
+    const surface = part && part.surface;
+    if (cA !== cB && (clear || surface === 'solid-gradient' || surface === 'shimmer')) {
+      const [ra, rb] = I.rangeOf(part.fill);
+      // the opaque blend follows the 2D drawing's curve (CL.render.solidMix); shimmer and clear tints blend straight
+      const share = surface === 'solid-gradient' ? CL.render.solidMix : CL.render.midWarp;
+      heightUV(T, g, y0, y1);
+      tex['__blend_' + key] = colourMap(T, (h) => CL.color.mix(cA, cB, share((h - ra) / (rb - ra), part.fill)));
+      return { map: tex['__blend_' + key] };
     }
+    const c = new T.Color(cA), pos = g.attributes.position, out = new Float32Array(pos.count * 4);
+    for (let i = 0; i < pos.count; i++) out.set([c.r, c.g, c.b, 1], i * 4);
     g.setAttribute('color', new T.BufferAttribute(out, 4));
+    return { vertexColors: true };
   }
 
   /** Artwork for cap and base, clipped to the safe zone like the live view. */
@@ -433,16 +471,18 @@
     /** Gives a geometry the height-based uv the veil map is read with. */
     const byHeight = (g) => {
       const pos = g.attributes.position, uv = new Float32Array(pos.count * 2);
-      for (let i = 0; i < pos.count; i++) { uv[i * 2] = 0.5; uv[i * 2 + 1] = CL.clamp(pos.getY(i) / m.h, 0, 1); }
+      for (let i = 0; i < pos.count; i++) { uv[i * 2] = 0.5; uv[i * 2 + 1] = inset(pos.getY(i) / m.h); }
       g.setAttribute('uv', new T.BufferAttribute(uv, 2));
       return g;
     };
-    const inside = (g, o) => add(veil ? byHeight(g) : g, mat(veil ? Object.assign({ transparent: true, alphaMap: veil }, o) : o));
-    // with a lip colour the brush (wand and applicator) is left out, as in the live view
+    const inside = (g, o, map = veil) => add(veil ? byHeight(g) : g, mat(veil ? Object.assign({ transparent: true, alphaMap: map }, o) : o));
+    // the brush (wand and applicator) is always in the tube; a lip colour fills round it and hides it
     const lip = I.isClear(P.base) && P.base.product && P.base.product.color;
-    const brush = !lip && !(I.isClear(P.base) && !I.isClearMaterial(P.base)); // nor when the clear body is coloured
-    if (brush) inside(geometry(T, raw.wand), Object.assign({}, ACRYLIC, { color: 0xf2f5f9 }));
-    if (brush) inside(geometry(T, raw.foot), { color: new T.Color('#efe5d2'), roughness: 0.95, sheen: 1, sheenRoughness: 0.6, sheenColor: new T.Color('#ffffff') });
+    // Under a fade the lip is itself see-through by the veil's share, so rays passing it would still
+    // hit the brush behind. Inside the lip (below the cavity's top) the brush is cut out instead.
+    const enclosed = lip && veil ? insideMap(T, m, P, tex, Math.max(...m.cavity.map((c) => c[0]))) : veil;
+    inside(geometry(T, raw.wand), Object.assign({}, ACRYLIC, { color: 0xf2f5f9 }), enclosed);
+    inside(geometry(T, raw.foot), { color: new T.Color('#efe5d2'), roughness: 0.95, sheen: 1, sheenRoughness: 0.6, sheenColor: new T.Color('#ffffff') }, enclosed);
     inside(geometry(T, raw.wiper), { color: new T.Color('#f6f4ee'), roughness: 0.42, sheen: 0.3, sheenColor: new T.Color('#ffffff') }); // milky-white stopper (R04)
 
     // the lip colour filling the body: seen through clear plastic, and through a colour that fades
@@ -456,9 +496,9 @@
     [['body', P.base, 'base', 0, m.seam, m.artBody], ['cap', P.cap, 'cap', m.seam, m.h, m.artCap]].forEach(([key, part, texKey, y0, y1, art]) => {
       const geo = geometry(T, raw[key]);
       const clear = I.isClear(part);
-      paint(T, geo, part, y0, y1, clear);
+      const colour = paint(T, geo, part, y0, y1, clear, tex, key);
       const f = clear ? ACRYLIC : FINISH[(part && part.finish) || 'gloss'] || FINISH.gloss;
-      add(geo, mat(Object.assign({ vertexColors: true }, f)));
+      add(geo, mat(Object.assign(colour, f)));
       const skin = clear && fadeSkin(T, raw[key], part, y0, y1, FINISH[(part && part.finish) || 'gloss'] || FINISH.gloss, tex, key, m);
       if (skin) tube.add(skin);
       if (tex[texKey]) {
@@ -466,9 +506,12 @@
         const g = geometry(T, src);
         const pos = g.attributes.position, nor = g.attributes.normal;
         const uv = new Float32Array(pos.count * 2);
+        const tw = tex[texKey].image.width, th = tex[texKey].image.height;
+        const texel = (v, n) => (0.5 + CL.clamp(v, 0, 1) * (n - 1)) / n;
         for (let i = 0; i < pos.count; i++) {
-          uv[i * 2] = pos.getX(i) / m.w + 0.5;
-          uv[i * 2 + 1] = (pos.getY(i) - art[0]) / (art[1] - art[0]);
+          // half a texel in from the edges: the path tracer samples every map with repeat wrap
+          uv[i * 2] = texel(pos.getX(i) / m.w + 0.5, tw);
+          uv[i * 2 + 1] = texel((pos.getY(i) - art[0]) / (art[1] - art[0]), th);
           pos.setXYZ(i, pos.getX(i) + nor.getX(i) * 0.02, pos.getY(i), pos.getZ(i) + nor.getZ(i) * 0.02);
         }
         g.setAttribute('uv', new T.BufferAttribute(uv, 2));
@@ -583,10 +626,18 @@
   const PRINT_YAW = -0.28, PRINT_PLAY = 0.04;
 
   async function renderHQ(design, opts = {}) {
+    // the live view's helpers (veilOf for clear fades) use the global three.js too: a Render
+    // started from the 2D view, before that copy was loaded, failed with "THREE is not defined".
+    // Loaded first, one after the other, so load() can hide its marker from the second copy.
+    await CL.loadThree();
     const { T, PT, Pass, BVH } = await load();
     // a turn of the event loop between the heavy set-up steps, so the page can draw in between
     const breathe = () => new Promise((r) => setTimeout(r, 0));
     const W = opts.width || 1080, H = opts.height || 1350, total = opts.samples || 256;
+    // only tile counts whose grid fills the frame: an uneven grid leaves the last tile a negative
+    // scissor in the path tracer, and the image turned dark and speckled
+    const fits = (n) => (n - 1) * Math.ceil(W / n) < W && (n - 1) * Math.ceil(H / n) < H;
+    const fitTiles = (n) => { while (n > 1 && !fits(n)) n--; return n; };
 
     const canvas = document.createElement('canvas');
     canvas.width = W; canvas.height = H;
@@ -643,7 +694,7 @@
     const pt = new PT.WebGLPathTracer(renderer);
     // phones and other small GPUs: smaller textures and fewer light bounces
     const weak = weakDevice();
-    let tiles = weak ? 16 : 12, lost = false; // starts in tiny pieces, then sized by measured speed (see the loop)
+    let tiles = fitTiles(weak ? 16 : 12), lost = false; // starts in tiny pieces, then sized by measured speed (see the loop)
     canvas.addEventListener('webglcontextlost', () => { lost = true; });
     pt.tiles.set(tiles, tiles);
     pt.bounces = weak ? 5 : 6;
@@ -732,7 +783,10 @@
         }
         const passDone = traced && Number.isInteger(pt.samples);
         if (passDone) {
-          if (slow > 2 && tiles < 32) { tiles = Math.min(32, tiles * 2); pt.tiles.set(tiles, tiles); batch = 1; }
+          if (slow > 2 && tiles < 32) {
+            const next = fitTiles(Math.min(32, tiles * 2));
+            if (next > tiles) { tiles = next; pt.tiles.set(tiles, tiles); batch = 1; }
+          }
           slow = 0;
         }
         if (passDone || now() - shown > (light ? 1500 : 350)) { denoise(); shown = now(); }
@@ -773,8 +827,8 @@
     // AI: a quick 3D picture from this device, finished (light, reflections, clean-up) by the render worker
     ...(aiUrl() ? [['ai', 'AI', 1024, 1280, 1]] : []),
     ...(weakDevice()
-      ? [['draft', t('ui.draft'), 480, 600, 48], ['good', t('ui.good'), 800, 1000, 160], ['studio', 'Studio', 1280, 1600, 320]]
-      : [['draft', t('ui.draft'), 640, 800, 64], ['good', t('ui.good'), 1080, 1350, 256], ['studio', 'Studio', 2160, 2700, 512]]),
+      ? [['draft', t('ui.draft'), 480, 600, 48], ['good', t('ui.good'), 800, 1000, 160], ['studio', t('ui.qualityStudio'), 1280, 1600, 320]]
+      : [['draft', t('ui.draft'), 640, 800, 64], ['good', t('ui.good'), 1080, 1350, 256], ['studio', t('ui.qualityStudio'), 2160, 2700, 512]]),
   ];
   let job = null; // { design, cam, q, ctrl, W, H, canvas, result, n, all, t0, state: 'running' | 'done' | 'failed' }
   let mode = null; // 'dialog' | 'dock' | null
@@ -799,6 +853,12 @@
     return t('ui.pass', { n: job.n, all: job.all }) + (left != null ? ' · ' + t('ui.left', { s: left }) : '');
   }
   const progress = () => (!job ? 0 : job.state === 'done' ? 100 : job.q === 'ai' ? (job.canvas ? 60 : 15) : (job.n / job.all) * 100);
+  // glide over about one pass so the bar creeps instead of hopping; jumps (first pass, AI, done) stay quick
+  const passMs = () => (job && job.state === 'running' && job.q !== 'ai' && job.n > 1 ? Math.min(4000, (performance.now() - job.t0) / job.n) : 300);
+  const paintBar = (bar) => {
+    bar.style.setProperty('--hq-pass', `${Math.round(passMs())}ms`);
+    bar.style.transform = `scaleX(${progress() / 100})`;
+  };
 
   /** A quick picture of the design from the ordinary (not path traced) 3D view, at the given camera angle. */
   async function snapshot(design, cam, W, H) {
@@ -974,6 +1034,7 @@
         setTimeout(() => gone.remove(), MORPH_MS);
         dialogEl = null;
         window.removeEventListener('hashchange', toDock);
+        if (gone._release) gone._release(false);
         if (dialogOpener && dialogOpener.isConnected) dialogOpener.focus();
       }
       if (mode === 'dialog') mode = null;
@@ -1011,16 +1072,15 @@
         status,
         CL.h('div.modal-actions', null, stopBtn, bgBtn, saveBtn)));
     const bd = CL.h('div.modal-backdrop', { onclick: (e) => { if (e.target === bd) toDock(); } }, modal);
-    bd.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); toDock(); } });
     bd._sync = () => {
       if (!job) return;
       note.textContent = t(job.q === 'ai' ? 'ui.aiNote' : 'ui.renderNote');
       pick.querySelectorAll('button').forEach((b) => { const on = b.dataset.id === job.q; b.classList.toggle('is-active', on); b.setAttribute('aria-checked', String(on)); });
       if (job.canvas && job.canvas.parentNode !== stage) stage.replaceChildren(job.canvas);
       if (!job.canvas) stage.replaceChildren();
-      bar.style.width = `${progress()}%`;
+      paintBar(bar);
       // which studio lit this picture (one is picked at random for every render)
-      status.textContent = statusText() + (job.look && job.q !== 'ai' ? ' · ' + job.look.replace('studio', 'Studio ') : '');
+      status.textContent = statusText() + (job.look && job.q !== 'ai' ? ' · ' + job.look.replace('studio', t('ui.qualityStudio') + ' ') : '');
       saveBtn.hidden = job.state !== 'done'; // running: Cancel + Run in background; done: Close + Save
       bgBtn.hidden = job.state !== 'running';
       stopBtn.textContent = job.state === 'running' ? t('common.cancel') : t('common.close');
@@ -1029,6 +1089,8 @@
     views.add(bd._sync);
     window.addEventListener('hashchange', toDock);
     host.replaceChildren(bd);
+    // keys stay in the dialog: Tab loops, Escape docks, Studio shortcuts wait (focus goes back above)
+    bd._release = CL.trapModal(modal, toDock);
     bd._sync();
     (job && job.state === 'done' ? saveBtn : bgBtn).focus();
   }
@@ -1064,7 +1126,7 @@
     el._sync = () => {
       if (!job) return;
       if (job.canvas && job.canvas.parentNode !== thumb) thumb.replaceChildren(job.canvas);
-      bar.style.width = `${progress()}%`;
+      paintBar(bar);
       status.textContent = statusText();
       saveBtn.hidden = job.state !== 'done';
       const stopLabel = job.state === 'running' ? t('common.cancel') : t('common.close');

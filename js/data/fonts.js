@@ -11,8 +11,11 @@
     { id: 'korean', en: 'Korean', vi: 'Hàn', fonts: ['Noto Sans KR', 'Nanum Myeongjo', 'Gowun Dodum', 'Jua', 'Black Han Sans', 'Nanum Pen Script', 'Nanum Gothic', 'Gowun Batang', 'Do Hyeon', 'Gaegu', 'Song Myung', 'Hi Melody'] },
   ];
 
-  // Fonts not already loaded by index.html
+  // Lettering fonts, loaded only where lettering is shown (Studio, Saved): index.html loads just the UI
+  // faces, so other pages don't pay for ~900 @font-face rules they never use
   const EXTRA = [
+    'Cinzel:wght@400;600', 'Italiana', 'Instrument+Serif:ital@0;1', 'Playfair+Display:ital,wght@0,400;0,600;1,400',
+    'Montserrat:wght@500;700', 'Cormorant+Garamond:wght@400;600', 'Bebas+Neue', 'Dancing+Script:wght@400;700',
     'Be+Vietnam+Pro:wght@400;600;700', 'Raleway:wght@400;600;700', 'Josefin+Sans:wght@400;600;700', 'Quicksand:wght@400;600;700',
     'Bodoni+Moda:wght@400;600;700', 'Lora:wght@400;600;700', 'Prata', 'Great+Vibes', 'Style+Script', 'Charm:wght@400;700', 'Pacifico', 'Lobster',
     'Oswald:wght@400;600;700', 'Anton', 'Abril+Fatface', 'Righteous', 'Paytone+One',
@@ -24,21 +27,26 @@
     'Nanum+Myeongjo:wght@400;700', 'Gowun+Dodum', 'Jua', 'Black+Han+Sans', 'Nanum+Pen+Script',
   ];
 
-  let sheet = null;
-  /** Add the extra font styles once (the font files themselves load only when a glyph is drawn). */
-  function load() {
-    if (!sheet) {
-      sheet = new Promise((resolve) => {
+  // Korean, Chinese, Japanese and Arabic faces: the UI needs them only in those languages, lettering always
+  const INTL = ['Noto+Sans+KR:wght@400;500;700', 'Noto+Sans+SC:wght@400;700', 'Noto+Sans+JP:wght@400;700', 'Noto+Naskh+Arabic:wght@400;700'];
+
+  const sheets = {};
+  /** Add a font stylesheet once (the font files themselves load only when a glyph is drawn). */
+  function addSheet(id, families) {
+    if (!sheets[id]) {
+      sheets[id] = new Promise((resolve) => {
         const el = document.createElement('link');
         el.rel = 'stylesheet';
-        el.href = 'https://fonts.googleapis.com/css2?family=' + EXTRA.join('&family=') + '&display=swap';
+        el.href = 'https://fonts.googleapis.com/css2?family=' + families.join('&family=') + '&display=swap';
         el.onload = resolve;
-        el.onerror = () => { sheet = null; el.remove(); resolve(); };
+        el.onerror = () => { delete sheets[id]; el.remove(); resolve(); };
         document.head.append(el);
       });
     }
-    return sheet;
+    return sheets[id];
   }
+  const loadIntl = () => addSheet('intl', INTL);
+  const load = () => Promise.all([addSheet('extra', EXTRA), loadIntl()]);
 
   /** Resolves when `tx.font` can be measured (or could not be loaded). */
   async function ready(tx) {
@@ -48,5 +56,5 @@
     } catch (e) { /* fallback font is used */ }
   }
 
-  CL.fonts = { GROUPS, load, ready };
+  CL.fonts = { GROUPS, load, loadIntl, ready };
 })(window.CL);

@@ -154,9 +154,20 @@
     return nearest(colorOrFill, opts);
   }
 
-  // Materials read as their name ("Clear acrylic"), inks as "Opaque White (ink)", the rest as Pantone codes
-  // On screen just the code ("7416 C"); `full` adds the word PANTONE for documents sent to the factory
-  const label = (p, full = false) => (!p ? '—' : p.material ? p.name : p.special ? `${p.code} (ink)` : full ? `PANTONE ${p.code}` : p.code);
+  /** A colour's name in the page language (the dictionary's `colours`, keyed by code), English when it has none. */
+  const name = (p) => {
+    if (!p) return '';
+    const key = 'colours.' + p.code, v = typeof t === 'function' ? t(key) : key;
+    return v === key ? p.name : v;
+  };
+
+  // Materials read as their name ("Transparent"), inks as "Opaque White (ink)", the rest as Pantone codes
+  // On screen just the code ("7416 C"), with names and the ink word in the page language;
+  // `full` keeps the English words and adds PANTONE, for documents sent to the factory
+  const label = (p, full = false) => (!p ? '—'
+    : p.material ? (full ? p.name : name(p))
+    : p.special ? (full ? `${p.code} (ink)` : t('ui.inkCode', { code: p.code }))
+    : full ? `PANTONE ${p.code}` : p.code);
 
   /** Human label for a part fill, e.g. "PANTONE 4995 C" or "PANTONE 7416 C → PANTONE 186 C". */
   function describeFill(fill, full = false) {
@@ -211,5 +222,5 @@
   const oneColour = (f) => !!(f && f.stops && f.stops.every((s) => s.c === f.stops[0].c));
   const surfaceKey = (part) => part && part.surface === 'clear-gradient' && oneColour(part.fill) ? 'surface.clearSolid' : SURFACE_KEYS[(part && part.surface) || "solid"] || "surface.solid";
 
-  CL.pantone = { LIST, byCode, nearest, closest, of, label, describeFill, fillFor, normalizeDesign, surfaceKey };
+  CL.pantone = { LIST, byCode, nearest, closest, of, name, label, describeFill, fillFor, normalizeDesign, surfaceKey };
 })(window.CL);

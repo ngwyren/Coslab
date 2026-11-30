@@ -1,6 +1,33 @@
 /* Tiếng Việt — Tối giản chuẩn K-Beauty White Atelier */
 (function () {
   I18N.register('vi', {
+    // Pantone colour names on screen (factory documents keep the English names in pantone.js)
+    colours: {
+      "Opaque White": "Mực trắng đục",
+      "186 C": "Đỏ cổ điển",
+      "1945 C": "Anh đào",
+      "7622 C": "Đỏ gạch",
+      "7427 C": "Quả mọng",
+      "7418 C": "Hồng rosé",
+      "7416 C": "San hô",
+      "7625 C": "Đỏ ớt",
+      "4995 C": "Hồng đất",
+      "7430 C": "Cánh hoa",
+      "4985 C": "Sung",
+      "5125 C": "Mận",
+      "Clear": "Trong suốt",
+      "White": "Trắng đặc",
+      "4685 C": "Nude",
+      "7521 C": "Quế",
+      "7506 C": "Kem",
+      "7527 C": "Ngà",
+      "7541 C": "Sứ",
+      "Cool Gray 1 C": "Sương",
+      "Cool Gray 11 C": "Than chì",
+      "Black 6 C": "Đen",
+      "871 C": "Vàng (ánh kim)",
+      "877 C": "Bạc (ánh kim)",
+    },
     common: {
       skip: 'Bỏ qua', confirm: 'Xác nhận', cancel: 'Hủy', delete: 'Xóa', edit: 'Sửa',
       save: 'Lưu', download: 'Tải về', copy: 'Nhân bản', close: 'Đóng', back: 'Quay lại',
@@ -10,12 +37,18 @@
       home: 'CosLab', design: 'Thiết kế', gallery: 'Mẫu', myDesigns: 'Đã lưu', settings: 'Cài đặt', start: 'Let’s Create',
     },
     footer: {
+      address: "Địa chỉ: {v}", bizNo: "Mã số doanh nghiệp: {v}",
       tagline: 'Lab Son Tint Hàn Quốc · OEM / ODM',
       explore: 'Nền tảng', studio: 'Studio', mfg: 'Lab', rights: 'COSLAB KOREA.',
       status: 'SEOUL · INCHEON LIP LAB',
       backToTop: 'TOP ↑',
     },
     home: {
+      alt1: "Hũ son bóng trên bàn cà phê trong phòng khách ngập nắng",
+      alt2: "Hai bảng phấn mắt trong hộp trong suốt",
+      alt3: "Hũ son bóng cỡ lớn trong căn phòng ấm áp đầy nắng",
+      alt4: "Hũ son bóng lơ lửng giữa hai khối đá",
+      worksLabel: "Studio COSLAB",
       eyebrow: 'SEOUL BESPOKE LIPTINT',
       manifesto1: 'Lab nghiên cứu & chế tác son tint chuẩn Hàn.',
       launchStudio: 'Start Design →',
@@ -55,7 +88,7 @@
       std1Title: 'R&D Công Thức', std1Desc: 'Velvet · Glow · Water · Mousse', std1Tag: '01 · R&D',
       std2Title: 'CGMP & ISO 22716', std2Desc: 'Phòng sạch chuẩn MFDS Incheon', std2Tag: '02 · LAB',
       std3Title: 'Khuôn 3D Bespoke', std3Desc: 'Round · Square · Slim · Pot', std3Tag: '03 · MOLD',
-      std4Title: 'Mẫu Thử 72h', std4Desc: 'Từ bản vẽ 3D ra mẫu vật lý', std34Tag: '04 · SAMPLE', std4Tag: '04 · 72H',
+      std4Title: 'Mẫu Thử 72h', std4Desc: 'Từ bản vẽ 3D ra mẫu vật lý', std4Tag: '04 · 72H',
       std5Title: 'Dung Sai 0.1mm', std5Desc: 'Khớp nắp kín khí chuẩn xác', std5Tag: '05 · 0.1MM',
       std6Title: 'Trọn Gói OEM / ODM', std6Desc: 'Từ công thức đến thành phẩm', std6Tag: '06 · ODM',
       journalSectionNum: '03 / ARCHIVE NOTES',
@@ -120,7 +153,7 @@
       exportPng: 'Nền trong suốt', exportJpg: 'Nền sáng',
       exportPdf: 'Hồ sơ kỹ thuật sản xuất', exportSvg: 'Bản vẽ vector, sửa được',
       exporting: 'Đang kết xuất...', exported: 'Đã xuất file!',
-      exportFailed: 'Lỗi xuất file.', saved: 'Đã lưu vào kho!',
+      exportFailed: 'Lỗi xuất file.', saved: 'Đã lưu!',
       quotaWarning: 'Bộ nhớ trình duyệt gần đầy.',
       parts: { cap: 'Up Liptint (Nắp)', base: 'Button Liptint (Thân)', ring: 'Khớp viền' },
       partsShort: { base: 'Thân', cap: 'Nắp', ring: 'Viền' },
@@ -163,6 +196,7 @@
       title: 'Đã lưu', subtitle: 'SAVED SPECIFICATIONS',
       newDesign: 'Tạo mới', emptyTitle: 'Bạn chưa có thiết kế nào ở đây.', emptyDesc: 'Chưa có mẫu lưu trữ.',
       lastModified: '{date}', editDesign: 'Mở', deleteConfirm: 'Xóa mẫu này?',
+      copySuffix: " (bản sao)", duplicated: "Đã nhân bản", deleted: "Đã xóa",
     },
     settings: {
       title: 'Cài đặt', subtitle: 'STUDIO PREFERENCES',
@@ -180,6 +214,7 @@
     },
     // editor, colour picker and render dialog
     ui: {
+      render: "Kết xuất", qualityStudio: "Studio", inkCode: "{code} (mực)",
       lightTheme: "Giao diện sáng",
       darkTheme: "Giao diện tối",
       mainNav: "Điều hướng chính",
@@ -231,6 +266,9 @@
       top: "Màu trên",
       colourToChange: "Đổi màu nào",
       swap: "Đổi chỗ trên và dưới",
+      midpoint: "Điểm giữa của dải màu (nhấp đúp hoặc Enter: 50%)",
+      blendTopHint: "Trên (nhấp đúp hoặc Enter: 100%)", blendBottomHint: "Dưới (nhấp đúp hoặc Enter: 0%)",
+      designName: "Tên thiết kế",
       transparentLabel: "Trong suốt (Transparent)",
       transparent: "Trong suốt",
       deleteText: "Xóa chữ",
@@ -285,6 +323,7 @@
       emailCopied: "Đã chép email: {mail}",
       copyColour: "Chép mã màu",
       colourCopied: "Đã chép: {code}",
+      pasteColour: "Dán {code}",
     },
   });
 })();

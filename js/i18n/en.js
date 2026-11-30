@@ -10,12 +10,18 @@
       home: 'CosLab', design: 'Design', gallery: 'Archive', myDesigns: 'Saved', settings: 'Settings', start: 'Let’s Create',
     },
     footer: {
+      address: "Address: {v}", bizNo: "Business registration number: {v}",
       tagline: 'Korea Lip Color Lab · OEM / ODM',
       explore: 'Platform', studio: 'Studio', mfg: 'Lab', rights: 'COSLAB KOREA.',
       status: 'SEOUL · INCHEON LIP LAB',
       backToTop: 'TOP ↑',
     },
     home: {
+      alt1: "Lip gloss jars on a coffee table in a sunlit living room",
+      alt2: "Two eyeshadow palettes in clear cases",
+      alt3: "Oversized lip gloss jar in a warm, sunlit room",
+      alt4: "Lip gloss jar suspended between two rock forms",
+      worksLabel: "COSLAB studio",
       eyebrow: 'SEOUL BESPOKE LIPTINT',
       manifesto1: 'Korea’s bespoke lip tint R&D & packaging lab.',
       launchStudio: 'Start Design →',
@@ -110,6 +116,7 @@
       'fig-mauve': 'Muted Fig', 'fig-mauveDesc': 'Soft plum mauve',
       'porcelain-ivory': 'Porcelain Gold', 'porcelain-ivoryDesc': 'Warm porcelain',
       'chili-gradient': 'Glow Sunset', 'chili-gradientDesc': 'Sunset gradient',
+      // Archive names are brand names: kept in English only; other languages fall back here via i18n.js
       'cherry-jelly': 'Cherry Jelly', 'soft-bun': 'Soft Bun', 'red-cap': 'Rouge 03', 'peach-fizz': 'Peach Fizz',
       'petal-water': 'Petal Water', 'mauve-line': 'Mauve Line', 'noir-cherry': 'Noir Cherry', 'porcelain-rose': 'Maison Rosé',
       'berry-ombre': 'Berry Ombré', 'sugar-glaze': 'Sugar Glaze', 'cocoa-milk': 'Cocoa Milk', 'tangerine-pop': 'Tangerine Pop',
@@ -130,7 +137,7 @@
       exportPng: 'Transparent background', exportJpg: 'Solid background',
       exportPdf: 'Production Spec Sheet', exportSvg: 'Editable vector artwork',
       exporting: 'Rendering...', exported: 'File exported!',
-      exportFailed: 'Export failed.', saved: 'Saved to vault!',
+      exportFailed: 'Export failed.', saved: 'Saved!',
       quotaWarning: 'Storage space low.',
       parts: { cap: 'Up Liptint (Cap)', base: 'Button Liptint (Body)', ring: 'Divider Ring' },
       partsShort: { base: 'Body', cap: 'Cap', ring: 'Ring' },
@@ -173,6 +180,7 @@
       title: 'Saved', subtitle: 'SAVED SPECIFICATIONS',
       newDesign: 'New', emptyTitle: 'You don’t have any designs here yet.', emptyDesc: 'No saved specifications.',
       lastModified: '{date}', editDesign: 'Open', deleteConfirm: 'Delete this design?',
+      copySuffix: " (copy)", duplicated: "Duplicated", deleted: "Deleted",
     },
     settings: {
       title: 'Settings', subtitle: 'STUDIO PREFERENCES',
@@ -190,6 +198,7 @@
     },
     // editor, colour picker and render dialog
     ui: {
+      render: "Render", qualityStudio: "Studio", inkCode: "{code} (ink)",
       lightTheme: "Light theme",
       darkTheme: "Dark theme",
       mainNav: "Main",
@@ -241,6 +250,9 @@
       top: "Top",
       colourToChange: "Colour to change",
       swap: "Swap top and bottom",
+      midpoint: "Blend midpoint (double-click or Enter: 50%)",
+      blendTopHint: "Top (double-click or Enter: 100%)", blendBottomHint: "Bottom (double-click or Enter: 0%)",
+      designName: "Design name",
       transparentLabel: "Transparent",
       transparent: "Transparent",
       deleteText: "Delete text",
@@ -295,6 +307,7 @@
       emailCopied: "Email copied: {mail}",
       copyColour: "Copy colour code",
       colourCopied: "Copied: {code}",
+      pasteColour: "Paste {code}",
     },
   });
 })();

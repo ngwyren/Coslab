@@ -1,6 +1,33 @@
 /* Chinese (Simplified) dictionary */
 (function () {
   I18N.register('zh', {
+    // Pantone colour names on screen (factory documents keep the English names in pantone.js)
+    colours: {
+      "Opaque White": "不透明白墨",
+      "186 C": "经典红",
+      "1945 C": "樱桃红",
+      "7622 C": "砖红",
+      "7427 C": "莓果",
+      "7418 C": "玫瑰",
+      "7416 C": "珊瑚",
+      "7625 C": "辣椒红",
+      "4995 C": "灰玫瑰",
+      "7430 C": "花瓣粉",
+      "4985 C": "无花果",
+      "5125 C": "梅子",
+      "Clear": "透明",
+      "White": "实色白",
+      "4685 C": "裸色",
+      "7521 C": "肉桂",
+      "7506 C": "奶油",
+      "7527 C": "象牙",
+      "7541 C": "瓷白",
+      "Cool Gray 1 C": "雾灰",
+      "Cool Gray 11 C": "石墨",
+      "Black 6 C": "黑",
+      "871 C": "金色（金属）",
+      "877 C": "银色（金属）",
+    },
     common: {
       skip: '跳至主要内容', confirm: '确认', cancel: '取消', delete: '删除', edit: '编辑',
       save: '保存设计', download: '下载', copy: '复制', close: '关闭', back: '返回',
@@ -10,12 +37,18 @@
       home: 'CosLab', design: '定制设计', gallery: '样品库', myDesigns: '我的设计', settings: '系统设置', start: '开始设计',
     },
     footer: {
+      address: "地址：{v}", bizNo: "营业执照号：{v}",
       tagline: '专业唇釉彩妆代工厂 (OEM/ODM) 及 3D 包装定制工作室。首尔研发实验室，0.1mm 严苛公差标准。',
       explore: '平台功能', studio: '设计工坊', mfg: '生产制造', rights: '保留所有权利。',
       status: 'CGMP & ISO 22716 实验室 · 正常运行',
       backToTop: '回到顶部 ↑',
     },
     home: {
+      alt1: "阳光客厅咖啡桌上的唇彩罐",
+      alt2: "透明盒中的两盘眼影",
+      alt3: "温暖阳光房间里的超大唇彩罐",
+      alt4: "悬浮在两块岩石之间的唇彩罐",
+      worksLabel: "COSLAB 工作室",
       eyebrow: 'SEOUL BESPOKE LIPTINT',
       manifesto1: '高端韩系唇釉定制设计与打样。',
       launchStudio: 'Start Design →',
@@ -104,14 +137,6 @@
     },
     templates: {
       'blank-liptint': "纯白画布", 'blank-liptintDesc': "纯白底色",
-      blank: '极简空白画布', blankDesc: '纯净空白外观，随心自由创作。',
-      noir: 'Studio Noir 暗夜黑白', noirDesc: '极简黑白高反差排版与钢琴漆质感。',
-      ivory: '象牙白金 Ivory', ivoryDesc: '温润奶白搭配手写花体艺术字。',
-      monogram: '皇家徽章 Monogram', monogramDesc: '圆形复古徽章印花与欧洲典雅风格。',
-      sunset: '落日双色渐变 Sunset', sunsetDesc: '充满活力的暖橙粉双色渐变工艺。',
-      luxe: '帝国鎏金 Luxe', luxeDesc: '奢华电镀香槟金搭配深黑管身。',
-      blush: '微醺粉雾 Blush', blushDesc: '浪漫粉嫩少女感搭配精致心形点缀。',
-      line: '包豪斯线条 Line', lineDesc: '极简版本序号与现代工业分割线。',
     },
     editor: {
       untitled: '未命名口红', view2D: '2D 展平视图', view3D: '3D 实时视图',
@@ -123,7 +148,7 @@
       exportFailed: '导出失败，请重试。', saved: '设计已成功保存至“我的设计”！',
       quotaWarning: '浏览器存储空间紧张，建议导出 PDF/SVG 备份。',
       partsShort: { base: "瓶身", cap: "瓶盖", ring: "环" },
-      parts: { cap: '口红上盖 (Up Liptint)', base: '下部管身 (Button Liptint)', sleeve: '内置金属中束', bullet: '口红膏体' },
+      parts: { cap: '口红上盖 (Up Liptint)', base: '下部管身 (Button Liptint)' },
       tabs: { model: '管型款式', colors: '颜色与工艺', text: '文字排版', graphics: '图形与 Logo (Nano Banana)', layers: '图层与变换' },
       colors: {
         title: '颜色与渐变选择', sub: '类似 Illustrator 调色板，支持单击拾色与双色渐变。',
@@ -156,12 +181,13 @@
       title: '样品陈列室', subtitle: '下方所有产品图片均为动态模板。点击任意款式即可直接进入编辑，或快速下载图纸资产。',
       editAsTemplate: '以此模板自定设计', downloadAssets: '下载整套设计资产',
       autoUpdateNote: '系统根据 COSLAB 制造车间最新开模方案自动更新展示产品。',
-      filterAll: '全部风格', filterMinimal: '极简素雅', filterLuxury: '奢华金箔', filterGradient: '绚丽渐变', filterTypographic: '现代排版',
+      filterAll: '全部风格',
     },
     myDesigns: {
       title: '我的设计收藏', subtitle: '保存在本地工作站的个性化口红定制方案。',
       newDesign: '创建新设计', emptyTitle: '暂未保存任何设计', emptyDesc: '您可以从样品库中挑选心仪款式，或从零开启全新设计。',
       lastModified: '更新时间：{date}', editDesign: '在工作室中打开', deleteConfirm: '确定要删除该口红设计吗？',
+      copySuffix: "（副本）", duplicated: "已复制", deleted: "已删除",
     },
     settings: {
       title: '工作区设置', subtitle: '配置操作语言、界面主题以及代工生产客户信息。',
@@ -180,6 +206,7 @@
     },
     // editor, colour picker and render dialog
     ui: {
+      render: "渲染", qualityStudio: "影棚", inkCode: "{code}（油墨）",
       lightTheme: "浅色主题",
       darkTheme: "深色主题",
       mainNav: "主导航",
@@ -231,6 +258,9 @@
       top: "上方颜色",
       colourToChange: "要修改的颜色",
       swap: "上下互换",
+      midpoint: "渐变中点（双击或按 Enter：50%）",
+      blendTopHint: "顶部（双击或按 Enter：100%）", blendBottomHint: "底部（双击或按 Enter：0%）",
+      designName: "设计名称",
       transparentLabel: "透明",
       transparent: "透明",
       deleteText: "删除文字",
@@ -285,6 +315,7 @@
       emailCopied: "已复制邮箱：{mail}",
       copyColour: "复制色号",
       colourCopied: "已复制：{code}",
+      pasteColour: "粘贴 {code}",
     },
   });
 })();

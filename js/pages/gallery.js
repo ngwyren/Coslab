@@ -47,6 +47,7 @@
           const row = (label, ...value) => CL.h('div.sc-row', null,
             CL.h('span.sc-label', { text: label }), CL.h('span.sc-value', null, ...value));
 
+          let expand; // the details block, set where the card tree builds it
           const toggle = CL.h('button.sc-toggle', {
             type: 'button',
             'aria-expanded': 'false',
@@ -67,9 +68,10 @@
                 // the same photo, blurred once; opening only fades it in (blurring live each frame lagged)
                 CL.h('img.sc-blur', { src: `assets/archive/${tplId}.webp?v=26`, alt: '', 'aria-hidden': 'true', loading: 'lazy', decoding: 'async' })),
               CL.h('div.sc-glass', null,
-                CL.h('div.sc-expand', { onclick: (e) => e.stopPropagation() },
+                expand = CL.h('div.sc-expand', { onclick: (e) => e.stopPropagation() },
                   CL.h('div.sc-inner', null,
-                    row(t('pdf.model'), `${m.name} · ${CL.models.sizeLabel(m)}`),
+                    // name and size as two pieces: when the row is narrow the size drops to its own line, not cut off
+                    row(t('pdf.model'), CL.h('span.sc-nw', { text: m.name }), CL.h('span.sc-nw', { text: CL.models.sizeLabel(m) })),
                     row(t('editor.tabs.colors'), swatch('cap'), swatch('base')),
                     CL.h('div.sc-actions', null,
                       CL.h('button.btn.btn-primary.btn-sm', {
@@ -88,7 +90,7 @@
                 ),
                 CL.h('div.sc-bar', null,
                   CL.h('div.sc-title', null,
-                    CL.h('h4', { text: t('templates.' + tplId) })
+                    CL.h('h2', { text: t('templates.' + tplId) })
                   ),
                   toggle
                 )
@@ -96,9 +98,14 @@
             )
           );
 
+          // closed, the details are only faded and clipped: inert keeps their buttons out of the Tab order
+          expand.inert = true;
+
           function setOpen(open) {
             // one card open at a time
             if (open) grid.querySelectorAll('.sc-card.is-open').forEach((c) => { if (c !== card) c._close(); });
+            if (!open && expand.contains(document.activeElement)) toggle.focus({ preventScroll: true });
+            expand.inert = !open;
             card.classList.toggle('is-open', open);
             toggle.setAttribute('aria-expanded', String(open));
           }

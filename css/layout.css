@@ -115,7 +115,7 @@
   left: 0;
   background: #000;
   will-change: transform;
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform var(--dur-slide) var(--ease-out); /* same glide as the Studio's slide pills */
 }
 .nav-indicator .ni-end { border-radius: 50%; } /* as wide as it is tall: set from the script */
 .nav-indicator .ni-mid { width: 100px; transform-origin: 0 50%; }
@@ -133,7 +133,8 @@
   align-items: center;
   gap: 10px;
   height: 36px;
-  padding: 0 6px 0 14px;
+  padding-block: 0;
+  padding-inline: 14px 6px;
   border-radius: var(--r-pill);
   background: var(--surface-2);
   border: 1px solid var(--border);
@@ -302,67 +303,6 @@ body.nav-ov-open .nav-ov-foot { opacity: 1; }
   contain-intrinsic-size: 1px 400px;
 }
 
-.footer-giant-title {
-  font-size: clamp(26px, 9.6vw, 140px);
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  font-kerning: none;
-  line-height: 0.92;
-  color: var(--text);
-  margin-bottom: 48px;
-  padding-bottom: 28px;
-  white-space: nowrap;
-  text-align: center;
-  user-select: none;
-}
-
-.footer-grid {
-  display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1fr;
-  gap: 56px;
-  padding-bottom: 56px;
-}
-
-.footer-brand-col {
-  display: grid;
-  gap: 16px;
-  align-content: start;
-  padding-inline-end: 24px;
-}
-.footer-brand-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.footer-tagline {
-  font-size: 13px;
-  color: var(--muted);
-  line-height: 1.6;
-  max-width: 360px;
-  text-wrap: pretty;
-}
-.footer-status-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  color: var(--text-2);
-}
-.status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #10b981;
-  box-shadow: 0 0 10px rgba(16, 185, 129, 0.7);
-  animation: ps5Pulse 2s ease-in-out infinite;
-}
-.footer-location {
-  font-size: 10px;
-  color: var(--muted-2);
-}
-
 .footer-col {
   display: grid;
   gap: 16px;
@@ -455,6 +395,9 @@ body.nav-ov-open .nav-ov-foot { opacity: 1; }
 
 body.app-mode .site-header,
 body.app-mode .site-footer { display: none !important; }
+/* until the router fills #app (slow first load, JS off), don't let the footer stand in for the page;
+   visibility, not display, so nothing shifts when the page arrives */
+#app:empty + .site-footer { visibility: hidden; }
 body.app-mode { overflow: hidden; }
 
 /* Responsive */
@@ -467,20 +410,8 @@ body.app-mode { overflow: hidden; }
   .header-cta {
     display: none;
   }
-  .footer-grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 40px;
-  }
-  .footer-brand-col {
-    grid-column: 1 / -1;
-    padding-inline-end: 0;
-  }
 }
 @media (max-width: 580px) {
-  .footer-grid {
-    grid-template-columns: 1fr;
-    gap: 32px;
-  }
   .footer-bottom {
     flex-direction: column;
     align-items: flex-start;
@@ -506,34 +437,43 @@ body.app-mode { overflow: hidden; }
 
 /* ---------- Footer: the name across the page, a hairline, three links ---------- */
 .site-footer { padding: clamp(56px, 8vw, 120px) 0 28px; border-top: 0; overflow: clip; }
-.footer-giant { font-size: 12vw; font-weight: 700; line-height: 0.78; letter-spacing: -0.06em; text-align: center; white-space: nowrap; user-select: none; font-kerning: none; }
 .footer-split { display: grid; grid-template-columns: 1fr 1fr; margin-top: clamp(28px, 4vw, 56px); min-height: clamp(160px, 22vw, 320px); }
 .footer-rule { grid-column: 2; grid-row: 1; width: 1px; background: var(--text); opacity: 0.35; }
 .footer-links2 { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: flex-start; padding-inline-start: 14px; font-size: clamp(18px, 1.6vw, 24px); line-height: 1.25; }
 .footer-links2 a { color: var(--text); }
+/* touch screens: the brand and the footer email/phone links get a 40px tap height */
+@media (pointer: coarse) {
+  .footer-links2 a, .site-header .brand { min-height: 40px; display: inline-flex; align-items: center; }
+}
 .footer-copy { margin: 24px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
 
 /* ---------- Letters roll up on hover (menu and footer links) ---------- */
-.roll { display: inline-flex; }
+.roll { display: inline-flex; direction: ltr; unicode-bidi: isolate; } /* letters are flex items: keep them left to right on RTL pages (email, phone) */
 /* timing measured on the Framer site: each letter 0.3s, 30ms after the one before, rolls back on leave */
 .roll-ch { position: relative; display: inline-block; overflow: hidden; padding-bottom: 2px; line-height: 1.2; vertical-align: top; }
 .roll-ch > span { display: block; transition: transform 0.3s cubic-bezier(0.45, 0, 0.55, 1); transition-delay: calc(var(--i) * 30ms); }
 .roll-ch > span + span { position: absolute; inset: 0; transform: translateY(120%); }
 a:hover > .roll .roll-ch > span:first-child, a:focus-visible > .roll .roll-ch > span:first-child { transform: translateY(-120%); }
 a:hover > .roll .roll-ch > span + span, a:focus-visible > .roll .roll-ch > span + span { transform: none; }
+@media (prefers-reduced-motion: reduce) { .roll-ch > span { transition: none; } }
 
 /* ---------- Page change: the old page fades out, the new one rises in ---------- */
 #app { transition: opacity 0.28s cubic-bezier(0.33, 0, 0.67, 1), transform 0.5s cubic-bezier(0.33, 0, 0.67, 1); }
 #app.is-leaving { opacity: 0; }
 #app.is-entering { opacity: 0; transform: translateY(14px); transition: none; }
 @media (prefers-reduced-motion: reduce) { #app, #app.is-entering { transition: none; transform: none; } }
+/* entering or leaving the Studio (app-mode): the header and footer fade with #app, on its curve,
+   instead of popping in or out at the swap (app.js navigate) */
+.site-header { transition: all 0.25s var(--ease), opacity 0.28s cubic-bezier(0.33, 0, 0.67, 1); }
+.site-footer { transition: opacity 0.28s cubic-bezier(0.33, 0, 0.67, 1); }
+body.route-leaving .site-header, body.route-leaving .site-footer,
+body.route-entering .site-header, body.route-entering .site-footer { opacity: 0; }
+body.route-entering .site-header, body.route-entering .site-footer { transition: none; }
 
 /* ---------- Light / dark switch ---------- */
 .theme-btn { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: var(--text); }
 .theme-btn:hover { background: var(--surface-2); }
 .theme-btn svg { width: 17px; height: 17px; }
-.footer-giant { width: max-content; margin-inline: auto; }
-.footer-giant .footer-kern-l { letter-spacing: 0.015em; }
 /* small Contact link on the right of the header */
 .header-contact { font-size: 13px; font-weight: 500; color: var(--text); padding: 8px 6px; margin-inline-end: 6px; }
 @media (max-width: 960px) { .header-contact { padding-inline: 4px; } }
@@ -541,11 +481,14 @@ a:hover > .roll .roll-ch > span + span, a:focus-visible > .roll .roll-ch > span 
 .footer-copy { margin-top: 10px; font-size: 10px; font-weight: 600; letter-spacing: 0.02em; color: var(--text); text-transform: uppercase; }
 
 /* The name runs across the footer, endlessly (two identical halves loop seamlessly) */
-.footer-marquee { overflow: hidden; user-select: none; }
+.footer-marquee { overflow: hidden; user-select: none; direction: ltr; } /* the Latin wordmark loops left in every language; RTL must not flip its anchor */
 .mq-track { display: flex; width: max-content; animation: mqRun var(--mq-dur, 60s) linear infinite; }
 .mq-item { flex: none; font-family: 'Inter', var(--font-ui); font-size: 27.7vw; font-weight: 400; line-height: 0.8; letter-spacing: -0.07em; white-space: nowrap; }
 .mq-item .footer-kern-l { letter-spacing: 0.015em; }
 @keyframes mqRun { to { transform: translateX(-50%); } }
+/* WCAG 2.2.2: endless motion can be paused (hover/focus) and stops when the OS asks for less motion */
+.footer-marquee:hover .mq-track, .footer-marquee:focus-within .mq-track { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .mq-track { animation: none; } }
 /* footer and Contact links: a gentle grow on hover */
 
 .header-contact { transform-origin: center; }

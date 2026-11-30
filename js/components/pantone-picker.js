@@ -8,21 +8,34 @@
 
   /**
    * value: current Pantone entry · ink: print colour (text) or material
+   * materials: may pick clear / white plastic (packaging parts yes, the lip colour inside no)
    * onInput(entry): code changed while dragging · onCommit(): drag finished
    */
-  CL.PantonePicker = function ({ value, ink = false, onInput, onCommit }) {
+  let liveCopied = null; // the 'cl:colour-copied' listener of the picker on screen
+
+  CL.PantonePicker = function ({ value, ink = false, materials = !ink, onInput, onCommit }) {
     const toHex = (c) => CL.color.rgbToHex(CL.color.hsvToRgb(c));
     const hsv = last && value && last.code === value.code && last.ink === ink
       ? Object.assign({}, last.hsv)
       : CL.color.rgbToHsv(CL.color.hexToRgb(value ? value.screen : '#c8102e'));
     let code = value ? value.code : '';
+    // the code last handed to onCommit: a key or hue change that lands on the same code redraws nothing
+    let committed = code;
+    const commitNow = () => { committed = code; onCommit(); };
+    const commitIfNew = () => { if (code !== committed) commitNow(); };
 
     const dot = CL.h('i.pp-dot');
-    const area = CL.h('div.pp-area', { tabindex: '0', role: 'slider', 'aria-label': t('ui.satBright') }, dot);
+    const area = CL.h('div.pp-area', { tabindex: '0', role: 'slider', 'aria-label': t('ui.satBright'), 'aria-valuemin': '0', 'aria-valuemax': '100' }, dot);
     const hue = CL.h('input.pp-hue', { type: 'range', min: '0', max: '360', step: '1', value: String(Math.round(hsv.h)), 'aria-label': t('ui.hue') });
     const swFree = CL.h('i'), swPt = CL.h('i');
     const name = CL.h('strong');
     const near = CL.h('div.pp-near');
+    // one rule for the typed field, the paste button and the drag panel
+    function allowed(p) {
+      return !!p && p.code !== 'Clear' && !(p.special && (p.material ? ink : !ink)) && !(p.material && !materials);
+    }
+    // a few extra candidates so filtering out a material still leaves five
+    const nearest = (hex, n) => CL.pantone.closest(hex, n + 2, { ink }).filter(allowed).slice(0, n);
 
     function paint() {
       const hex = toHex(hsv);
@@ -30,19 +43,21 @@
       dot.style.left = hsv.s * 100 + '%';
       dot.style.top = (1 - hsv.v) * 100 + '%';
       dot.style.background = hex;
-      const list = CL.pantone.closest(hex, 5, { ink });
+      const list = nearest(hex, 5);
       const p = CL.pantone.byCode.get(code) && list.find((x) => x.code === code) || list[0];
       swFree.style.background = hex;
       swPt.style.background = p.screen;
       name.textContent = CL.pantone.label(p);
+      area.setAttribute('aria-valuenow', String(Math.round(hsv.s * 100))); // required on role=slider; the text says the colour
       area.setAttribute('aria-valuetext', CL.pantone.label(p));
       near.replaceChildren(...list.map((x) => CL.h('button', {
         type: 'button',
         class: x.code === p.code ? 'is-active' : '',
         title: CL.pantone.label(x),
         'aria-label': CL.pantone.label(x),
-        onclick: () => { take(x); onCommit(); },
-      }, CL.h('i', { style: { background: x.screen } }), CL.h('span', { text: x.special ? 'White' : x.code }))));
+        onclick: () => { take(x); commitNow(); },
+        // the grey families are shortened (CG 1 C) so the number still shows in a one-line label
+      }, CL.h('i', { style: { background: x.screen } }), CL.h('span', { text: x.special ? 'White' : x.code.replace(/^Cool Gray /, 'CG ').replace(/^Warm Gray /, 'WG ') }))));
     }
 
     function take(p) {
@@ -53,7 +68,7 @@
     }
 
     function change() {
-      take(CL.pantone.closest(toHex(hsv), 1, { ink })[0]);
+      take(nearest(toHex(hsv), 1)[0]);
       paint();
     }
 
@@ -72,7 +87,7 @@
         area.removeEventListener('pointermove', move);
         area.removeEventListener('pointerup', up);
         area.removeEventListener('pointercancel', up);
-        onCommit();
+        commitNow();
       };
       area.addEventListener('pointermove', move);
       area.addEventListener('pointerup', up);
@@ -88,9 +103,9 @@
       hsv.v = CL.clamp(hsv.v + d[1] / 100, 0, 1);
       change();
     });
-    area.addEventListener('keyup', (e) => { if (e.key.startsWith('Arrow')) { e.stopPropagation(); onCommit(); } });
+    area.addEventListener('keyup', (e) => { if (e.key.startsWith('Arrow')) { e.stopPropagation(); commitIfNew(); } });
     hue.addEventListener('input', () => { hsv.h = Number(hue.value); change(); });
-    hue.addEventListener('change', () => onCommit());
+    hue.addEventListener('change', () => commitIfNew());
 
     paint();
 
@@ -100,7 +115,6 @@
       placeholder: t('ui.typeColour'), 'aria-label': t('ui.typeColour'),
     });
     const typedDot = CL.h('i.pp-type-dot', { 'aria-hidden': 'true' });
-    const allowed = (p) => p && p.code !== 'Clear' && !(p.special && (p.material ? ink : !ink));
     function findCode(s) {
       const q = s.replace(/^pantone\s*/i, '').replace(/\s+/g, ' ').trim().toUpperCase();
       if (!q) return null;
@@ -138,14 +152,55 @@
       if (r.p) { take(r.p); paint(); } else change();
       typed.value = '';
       typedDot.style.background = '';
-      onCommit();
+      commitNow();
     }
     typed.addEventListener('keydown', (e) => {
       e.stopPropagation(); // typing here never reaches the editor's shortcuts
       if (e.key === 'Enter') { e.preventDefault(); applyTyped(); }
       if (e.key === 'Escape') { typed.value = ''; typedDot.style.background = ''; typed.blur(); }
     });
-    typed.addEventListener('change', applyTyped);
+    // a pasted code waits for Enter; a typed one is also taken when the field is left
+    let pasted = false;
+    typed.addEventListener('input', (e) => { if (e.isTrusted) pasted = false; });
+    typed.addEventListener('change', () => { if (!pasted) applyTyped(); });
+
+    // A colour code copied in the Studio (the copy buttons) comes back here as a paste button
+    const pasteBtn = CL.h('button.pp-paste', { type: 'button', hidden: true });
+    const showPaste = (c) => {
+      const p = c && findCode(c);
+      pasteBtn.hidden = !p;
+      if (!p) return;
+      pasteBtn.dataset.code = p.code;
+      pasteBtn.title = t('ui.pasteColour', { code: p.code });
+      pasteBtn.setAttribute('aria-label', t('ui.pasteColour', { code: p.code }));
+      pasteBtn.replaceChildren(CL.h('i', { style: { background: p.screen } }), CL.h('span', { html: CL.icon('paste') }));
+    };
+    showPaste(CL.copiedColour);
+    // keeps focus in the field: a blur would apply the typed code and rebuild the panel before the click
+    pasteBtn.addEventListener('pointerdown', (e) => e.preventDefault());
+    pasteBtn.addEventListener('click', (e) => {
+      e.preventDefault(); e.stopPropagation(); // inside the label: the field is focused below instead
+      if (!pasteBtn.dataset.code) return;
+      // the code goes into the field (its swatch shows); Enter applies it, as with a typed code
+      typed.value = pasteBtn.dataset.code;
+      typed.dispatchEvent(new Event('input'));
+      pasted = true;
+      typed.focus();
+      typed.setSelectionRange(typed.value.length, typed.value.length);
+      // used once: the button goes until another code is copied
+      pasteBtn.hidden = true;
+      CL.copiedColour = null;
+    });
+    const onCopied = (e) => {
+      if (!typed.isConnected) return;
+      showPaste(e.detail);
+      if (!pasteBtn.hidden && pasteBtn.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) pasteBtn.animate([{ opacity: 0, transform: 'scale(0.8)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' });
+    };
+    // only one picker is on screen at a time: the new one takes over the listener, so redrawn
+    // panels are not kept alive by it
+    if (liveCopied) window.removeEventListener('cl:colour-copied', liveCopied);
+    liveCopied = onCopied;
+    window.addEventListener('cl:colour-copied', onCopied);
 
     const summary = CL.h('summary', null, CL.h('i', { 'aria-hidden': 'true' }), CL.h('span', { text: t('ui.dragOwnColour') }));
     const body = CL.h('div.pp-body', null,
@@ -166,13 +221,15 @@
       e.preventDefault();
       const opening = !box.open || box.classList.contains('is-closing');
       const from = box.open ? body.getBoundingClientRect().height : 0; // a closed one still reports its height
+      // a reversed slide carries on from the opacity it had reached (read before cancel resets it)
+      const op = anim ? parseFloat(getComputedStyle(body).opacity) : (box.open ? 1 : 0);
       if (anim) anim.cancel();
       box.classList.toggle('is-closing', !opening);
       box.classList.toggle('is-opening', opening && !from);
       box.open = true;
       const to = opening ? body.scrollHeight : 0;
       anim = body.animate(
-        [{ height: from + 'px', opacity: opening ? (from ? 1 : 0) : 1 }, { height: to + 'px', opacity: opening ? 1 : 0 }],
+        [{ height: from + 'px', opacity: op }, { height: to + 'px', opacity: opening ? 1 : 0 }],
         { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
       anim.onfinish = () => {
         anim = null;
@@ -182,7 +239,7 @@
     });
 
     return CL.h('div.pp-wrap', null,
-      CL.h('label.pp-type-row', null, typedDot, typed),
+      CL.h('label.pp-type-row', null, typedDot, typed, pasteBtn),
       box);
   };
 })(window.CL);

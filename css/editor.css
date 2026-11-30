@@ -15,6 +15,8 @@
   --fg-muted: #71717a;
   --fg-accent: #0d99ff;
   --fg-accent-soft: rgba(13, 153, 255, 0.14);
+  /* a darker accent for focus rings: #0d99ff is only 2.99:1 on white, this stays above 3:1 on every panel */
+  --fg-focus: #0077d6;
   --fg-guide: #ff3b8b;
 
   display: flex;
@@ -47,6 +49,12 @@
   display: flex;
   align-items: center;
   gap: 10px;
+}
+/* centre the steps on the page like the site's nav pill; only where both side groups clear it
+   in every language (FR needs about 1285px); the side groups stay pinned by space-between */
+@media (min-width: 1300px) {
+  .editor-topbar { position: relative; }
+  .editor-topbar-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
 }
 .studio-back-link {
   display: inline-flex;
@@ -313,7 +321,7 @@
 .canvas-floating-controls {
   position: absolute;
   bottom: 20px;
-  left: 20px;
+  inset-inline-start: 20px;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -479,9 +487,13 @@
   gap: 10px;
 }
 .fg-text-input {
+  display: block;
   width: 100%;
-  height: 44px;
-  padding: 0 14px;
+  min-height: 44px; /* a textarea: grows a line at a time (height set in editor.js) */
+  padding: 10px 14px;
+  line-height: 1.4;
+  resize: none;
+  overflow: hidden;
   border-radius: 10px;
   border: 1.5px solid transparent;
   background: var(--fg-field);
@@ -629,6 +641,9 @@
 .fg-seg-btn:hover {
   color: var(--fg-text);
 }
+/* Rotation presets: four buttons fit half a row, so their edges line up with the 1fr 1fr rows around them */
+.fg-seg.is-tight { grid-auto-columns: minmax(0, 1fr); }
+.fg-seg.is-tight .fg-seg-btn { padding: 0; }
 .fg-seg-btn.is-active {
   background: var(--fg-bg);
   color: var(--fg-text);
@@ -674,6 +689,20 @@
   border: 2px solid #18181b;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
   cursor: grab;
+}
+/* keyboard focus: the track's outline: none above hid where Tab had landed */
+.fg-range:focus-visible {
+  outline: 2px solid var(--fg-accent);
+  outline-offset: 6px;
+}
+.fg-range:focus-visible::-webkit-slider-thumb {
+  border-color: var(--fg-accent);
+  box-shadow: 0 0 0 3px var(--fg-accent-soft);
+}
+/* kept apart: a selector list with an unknown pseudo-element would drop the whole rule */
+.fg-range:focus-visible::-moz-range-thumb {
+  border-color: var(--fg-accent);
+  box-shadow: 0 0 0 3px var(--fg-accent-soft);
 }
 
 /* ---------- Figma Fill Bar (Color Swatch + Hex + Opacity) ---------- */
@@ -743,6 +772,12 @@
 }
 .fg-opacity-wrap .fg-num-input {
   text-align: right;
+}
+/* the opacity field has no box of its own: ring the wrapper, like .fg-field:focus-within */
+.fg-opacity-wrap:focus-within {
+  border-radius: 6px;
+  outline: 2px solid var(--fg-accent);
+  outline-offset: 3px; /* clears the digits without moving them */
 }
 
 /* ---------- Step 02: Finish & Color Palette ---------- */
@@ -1092,6 +1127,16 @@
     padding: 0 10px;
   }
 }
+/* Studio toasts centre on the stage, not on the window, so they sit under the product
+   (the panel column is 436px, 370px at <=1020px; in RTL it sits on the left) */
+@media (min-width: 761px) {
+  body.app-mode .toast-host { left: calc((100% - 436px) / 2); }
+  [dir="rtl"] body.app-mode .toast-host { left: calc(436px + (100% - 436px) / 2); }
+}
+@media (min-width: 761px) and (max-width: 1020px) {
+  body.app-mode .toast-host { left: calc((100% - 370px) / 2); }
+  [dir="rtl"] body.app-mode .toast-host { left: calc(370px + (100% - 370px) / 2); }
+}
 @media (max-width: 760px) {
   .editor-topbar {
     padding-inline: 10px;
@@ -1133,6 +1178,7 @@
   .fg-section .easy-advanced { padding: 0; }
   .fg-seg-btn { height: 40px; }
   .fg-step-mini { width: 32px; height: 32px; }
+  .fg-field:has(.fg-stepper-btns) .fg-unit { display: none; } /* room for 3-digit values next to the steppers */
   .fg-num-input, .fg-text-input { font-size: 16px; } /* stops iOS zooming in on focus */
 }
 .fg-range { touch-action: pan-y; }
@@ -1248,10 +1294,13 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 39px; /* 22px swatch + 2 x 8px padding + 1px border: text-only rows match swatch rows */
   padding: 8px 0;
   border-bottom: 1px solid var(--fg-border);
   font-size: 13px;
 }
+/* text-only rows: the label starts where it does after a swatch (22px + 10px gap) */
+.flow-summary-row > span:first-child { margin-inline-start: 32px; }
 .flow-summary-row:last-child { border-bottom: 0; }
 .flow-summary-row i { width: 22px; height: 22px; border-radius: 6px; flex-shrink: 0; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.1); }
 .flow-summary-row span { color: var(--fg-text-2); min-width: 64px; }
@@ -1298,7 +1347,7 @@
 .easy-row { display: grid; grid-template-columns: 78px 1fr; align-items: center; gap: 12px; }
 .easy-label { font-size: 13.5px; font-weight: 600; color: var(--fg-text-2); }
 .easy-hint { margin: 0; padding: 18px 22px; font-size: 14px; line-height: 1.5; color: var(--fg-text-2); }
-.easy-advanced { padding: 0 22px; }
+.easy-advanced { padding: 0 24px; }
 .easy-advanced > summary { padding: 16px 0; font-size: 13.5px; font-weight: 600; color: var(--fg-text-2); cursor: pointer; }
 .easy-advanced > summary:hover { color: var(--fg-text); }
 .easy-advanced > * + * { margin-bottom: 12px; }
@@ -1316,7 +1365,7 @@
   .editor-topbar { gap: 8px; padding-inline: 12px; }
 }
 @media (max-width: 760px) {
-  .canvas-floating-controls { flex-direction: column; left: auto; right: 8px; bottom: 8px; padding: 2px; }
+  .canvas-floating-controls { flex-direction: column; inset-inline-start: auto; inset-inline-end: 8px; bottom: 8px; padding: 2px; }
   .canvas-floating-controls > :not(button) { display: none; }
   .preview-3d-hud .hud-hint { display: none; }
   .preview-3d-hud { padding: 4px; }
@@ -1361,7 +1410,7 @@
 
 /* ---------- Drag a colour → closest Pantone ---------- */
 .pp { border: 1px solid var(--fg-border); border-radius: 22px; } /* round: a pill while folded (44px tall) */
-.pp > summary { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; list-style: none; }
+.pp > summary { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; list-style: none; }
 .pp > summary::-webkit-details-marker { display: none; }
 .pp > summary i { width: 22px; height: 22px; border-radius: 50%; background: conic-gradient(#e4002b, #ffcd00, #00b140, #00a3e0, #753bbd, #e4002b); }
 .pp > summary:focus-visible { outline: 2px solid var(--fg-text); outline-offset: -2px; border-radius: 22px; }
@@ -1381,9 +1430,42 @@
 .pp-type-row:focus-within { border-color: var(--fg-text); box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.06); }
 .pp-type-dot { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--fg-field); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); transition: background-color 0.25s, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
 .pp-type-dot[style*="background"] { transform: scale(1.08); }
-.pp-type { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--fg-text); }
+.pp-type { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--fg-text); text-overflow: ellipsis; } /* a long placeholder beside the paste button ends in … */
 .pp-type::placeholder { font-weight: 500; color: var(--fg-text-2); }
+/* the paste button takes ~70px: a slightly smaller hint keeps its example code whole (JA, ES) */
+.pp-type-row:has(.pp-paste:not([hidden])) .pp-type::placeholder { font-size: 12.5px; }
 .pp-type.is-wrong { animation: pp-shake 0.36s ease; color: #e0352b; }
+/* colour tip over the colour dots: a dark pill like the toasts, with the code, the name and a copy button */
+.colour-tip { position: fixed; z-index: 210; display: flex; align-items: center; gap: 8px; padding-block: 4px; padding-inline: 10px 4px; border-radius: 999px; background: var(--text); color: var(--on-accent); font-size: 12px; line-height: 1; white-space: nowrap; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18); opacity: 0; transform: translateY(4px) scale(0.96); pointer-events: none; transition: opacity 0.16s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+.colour-tip.is-below { transform: translateY(-4px) scale(0.96); }
+/* the same height with or without the copy button; without it the pill closes evenly round the text */
+.colour-tip { min-height: 34px; box-sizing: border-box; }
+.colour-tip:not(:has(.copy-colour)) { padding-inline: 10px 14px; }
+.colour-tip.is-on { opacity: 1; transform: none; pointer-events: auto; }
+.colour-tip::after { content: ''; position: absolute; top: 100%; left: var(--ax, 50%); margin-left: -5px; border: 5px solid transparent; border-top-color: var(--text); }
+.colour-tip.is-below::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: var(--text); }
+.colour-tip i { flex: none; width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4); }
+.colour-tip strong { font-weight: 600; letter-spacing: 0.01em; }
+.colour-tip span { opacity: 0.65; font-weight: 500; }
+.colour-tip .icon-btn.copy-colour { width: 26px; height: 26px; margin-inline-start: 2px; border-radius: 50%; background: rgba(255, 255, 255, 0.12); color: inherit; }
+.colour-tip .icon-btn.copy-colour:hover { background: rgba(255, 255, 255, 0.24); color: inherit; transform: none; }
+.colour-tip .icon-btn.copy-colour svg { width: 13px; height: 13px; }
+.colour-tip .icon-btn.copy-colour.is-copied { color: #4ade80; }
+[data-theme="dark"] .colour-tip i { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15); }
+[data-theme="dark"] .colour-tip .icon-btn.copy-colour { background: rgba(0, 0, 0, 0.08); }
+[data-theme="dark"] .colour-tip .icon-btn.copy-colour:hover { background: rgba(0, 0, 0, 0.16); }
+[data-theme="dark"] .colour-tip .icon-btn.copy-colour.is-copied { color: #0a7a3c; }
+@media (prefers-reduced-motion: reduce) { .colour-tip { transition: opacity 0.1s; transform: none !important; } }
+
+/* paste a code copied in the Studio: its swatch + a clipboard */
+.pp-paste { flex: none; display: inline-flex; align-items: center; gap: 2px; height: 30px; margin-inline-end: -6px; padding-block: 0; padding-inline: 5px 2px; /* the clipboard glyph has ~3px of air at its end: the swatch and its ink sit 5px in */ border-radius: 999px; background: var(--fg-field); color: var(--fg-text); cursor: pointer; transition: background 0.15s ease, transform 0.15s ease; }
+.pp-paste[hidden] { display: none; }
+.pp-paste:hover { background: var(--fg-field-hover); }
+.pp-paste:active { transform: scale(0.94); }
+.pp-paste i { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); }
+.pp-paste span { display: inline-flex; }
+.pp-paste svg { width: 16px; height: 16px; }
+.pp-paste:focus-visible { outline: 2px solid var(--fg-focus); outline-offset: 2px; }
 @keyframes pp-shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
 @media (prefers-reduced-motion: reduce) { .pp-inner > *, .pp-type.is-wrong { animation: none !important; } .pp > summary i { transition: none; } }
 .pp-area { position: relative; height: 140px; border-radius: 10px; cursor: crosshair; touch-action: none; background-image: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent); }
@@ -1399,10 +1481,11 @@
 .pp-text small { font-size: 12px; color: var(--fg-text-2); }
 .pp-text strong { font-size: 15px; }
 .pp-near { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-.pp-near button { display: grid; gap: 4px; padding: 3px; border: 1.5px solid transparent; border-radius: 9px; }
+.pp-near button { display: grid; align-content: start; gap: 4px; padding: 3px; border: 1.5px solid transparent; border-radius: 9px; }
 .pp-near button.is-active { border-color: var(--fg-text); }
 .pp-near i { height: 30px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1); }
-.pp-near span { font-size: 10px; font-weight: 600; line-height: 1.15; text-align: center; }
+/* one line per label so the swatches stay level; long codes (Cool Gray 1 C) are cut, the title/aria-label keep them whole */
+.pp-near span { font-size: 10px; font-weight: 600; line-height: 1.15; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
 /* Font list: always whole rows, never a cut-off one */
 .font-list { height: 282px; scroll-snap-type: y mandatory; }
@@ -1422,7 +1505,7 @@
 .dot { position: relative; aspect-ratio: 1; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); }
 .dot:hover { transform: scale(1.06); }
 .dot.is-active { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12), 0 0 0 2px var(--fg-bg), 0 0 0 4px var(--fg-text); }
-.dot:focus-visible { outline: 2px solid var(--fg-accent); outline-offset: 4px; }
+.dot:focus-visible { outline: 2px solid var(--fg-focus); outline-offset: 4px; }
 .blend .colour-slot { padding: 6px 10px; }
 
 
@@ -1472,7 +1555,21 @@
 .blend-bar { position: relative; min-height: 96px; touch-action: none; }
 .blend-handle { position: absolute; left: -4px; right: -4px; height: 10px; margin-bottom: -5px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 0 2px 6px rgba(0, 0, 0, 0.18); cursor: ns-resize; transition: transform 0.15s ease; }
 .blend-handle:hover, .blend-handle.is-drag { transform: scale(1.12); }
-.blend-handle:focus-visible { outline: 2px solid var(--fg-accent); outline-offset: 2px; }
+.blend-handle:focus-visible { outline: 2px solid var(--fg-focus); outline-offset: 2px; }
+/* the midpoint diamond between the two stops (as in Illustrator) */
+.blend-mid { position: absolute; left: 50%; width: 11px; height: 11px; margin: 0 0 -5.5px -5.5px; transform: rotate(45deg); border-radius: 2px; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 1px 4px rgba(0, 0, 0, 0.2); cursor: ns-resize; z-index: 1; transition: transform 0.15s ease; }
+.blend-mid:hover, .blend-mid.is-drag { transform: rotate(45deg) scale(1.2); }
+.blend-mid:focus-visible { outline: 2px solid var(--fg-focus); outline-offset: 2px; }
+/* Larger hit areas than the knobs show (WCAG 2.5.8); the look is unchanged */
+.blend-handle::before { content: ''; position: absolute; inset: -9px -6px; }
+.blend-mid::before { content: ''; position: absolute; inset: -8px; }
+/* where these overlap, the knob nearest the press wins (blendSlider); stops very close together win
+   over the diamond, which then moves with the keys only */
+.blend-bar.is-tight .blend-mid { pointer-events: none; }
+@media (pointer: coarse) {
+  .blend { grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .blend-bar { min-height: 120px; }
+}
 
 /* 3D bar: drag hint + reset view */
 .preview-3d-hud { padding: 4px; gap: 4px; border-radius: 999px; } /* a pill */
@@ -1548,7 +1645,14 @@
 @media (prefers-reduced-motion: reduce) { .hud-reset:not(.hud-render) span { transition: opacity 0.1s linear; transform: translate(-50%, 0); } }
 .hq-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
 .hq-bar { height: 4px; border-radius: 999px; background: var(--surface-2, #eee); overflow: hidden; }
-.hq-bar-fill { display: block; height: 100%; width: 0; background: #111; transition: width 0.3s ease; }
+.hq-bar-fill {
+  display: block; height: 100%; width: 100%; background: #111;
+  /* scaled, not resized: no layout per frame; --hq-pass (hq-render.js) is about one pass long */
+  transform: scaleX(0); transform-origin: left center; will-change: transform;
+  transition: transform var(--hq-pass, 0.3s) linear;
+}
+[dir="rtl"] .hq-bar-fill { transform-origin: right center; }
+@media (prefers-reduced-motion: reduce) { .hq-bar-fill { transition: none; } }
 [data-theme="dark"] .hq-bar-fill { background: #fff; }
 .hq-status { margin: 0; font-size: 12px; color: var(--muted); min-height: 1.5em; }
 .hq-quality button.is-active { background: #111; color: #fff; }
@@ -1559,7 +1663,7 @@
 .combo-grid { gap: 10px; }
 .blend { gap: 16px; }
 .blend-ends { gap: 10px; }
-.dots { gap: 12px; row-gap: 14px; }
+.dots { gap: 12px; } /* same pitch across and down */
 .fg-section .pp-trigger, .fg-section .color-note-mini { margin-top: 2px; }
 @media (max-width: 760px) { .fg-section { padding: 20px 16px; gap: 18px; } .dots { gap: 10px; } }
 
@@ -1603,9 +1707,22 @@
 .canvas-viewport.is-dim, .canvas-viewport.is-smooth-zoom.is-dim { opacity: 0; transition: transform 0.22s var(--ease-framer), opacity 0.16s ease; }
 .canvas-floating-controls { transition: opacity 0.3s ease, transform 0.42s var(--ease-framer); }
 .canvas-floating-controls.is-dim { opacity: 0; transform: translateY(8px); pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .preview-3d-host, .canvas-viewport, .canvas-floating-controls { transition: none; } }
+/* the state classes are listed too: the bare classes alone lose to them on specificity */
+@media (prefers-reduced-motion: reduce) {
+  .preview-3d-host, .preview-3d-host.is-hiding, .canvas-viewport, .canvas-viewport.is-smooth-zoom,
+  .canvas-viewport.is-dim, .canvas-viewport.is-smooth-zoom.is-dim,
+  .canvas-floating-controls, .canvas-floating-controls.is-dim { transition: none; }
+  .preview-3d-host.is-hiding, .canvas-floating-controls.is-dim { transform: none; }
+}
 /* three answers in the leave dialog: they wrap instead of running past the edge */
 .leave-actions { flex-wrap: wrap; }
+/* ...but a little more room keeps the longer languages (FR) on one row instead of orphaning Save */
+.modal:has(.leave-actions) { width: min(480px, 100%); }
+/* on phones three answers never fit one row: stack them full width, Save on top (DOM order and focus unchanged) */
+@media (max-width: 480px) {
+  .leave-actions { flex-direction: column-reverse; }
+  .leave-actions .btn { width: 100%; justify-content: center; }
+}
 /* the render dialog shrinks into the corner card (and back), so its backdrop fades for as long */
 .modal-backdrop.is-leaving:has(.hq-modal) { animation-duration: 0.34s; }
 
@@ -1616,6 +1733,15 @@
 .studio-color-dot:hover, .quick-color-dot:hover, .dot:hover,
 .smart-switch:hover, .footer-back-to-top:hover, .footer-links a:hover, [dir="rtl"] .footer-links a:hover,
 .campaign-cta-pill:hover, .card-choice:hover, .card-choice:hover .choice-preview-box svg { transform: none; }
+/* a mouse press is also a hover: the squeeze is restated after the reset so it still shows */
+.btn:active:not(:disabled), .footer-back-to-top:active { transform: scale(0.96); }
+.icon-btn:active:not(:disabled), .smart-switch:active { transform: scale(0.94); }
+.card-choice:active { transform: scale(0.98); }
+/* small icon buttons sit among pill-shaped controls: round them to match */
+.editor-topbar .icon-btn.sm, .ex-head .icon-btn.sm, .hq-dock-head .icon-btn.sm { border-radius: 50%; }
+/* a disabled icon button looks idle and does not react to the pointer */
+.icon-btn:disabled { opacity: 0.35; cursor: default; }
+.icon-btn:disabled:hover { background: transparent; }
 .btn-primary:hover { background: #333; box-shadow: none; }
 .btn-outline:hover { box-shadow: none; }
 [data-theme="dark"] .btn-primary:hover { background: #d9d9d9; }
@@ -1624,7 +1750,7 @@
 [data-theme="dark"] .studio-color-dot:not(.is-active):hover, [data-theme="dark"] .quick-color-dot:not(.is-active):hover, [data-theme="dark"] .dot:not(.is-active):hover { box-shadow: 0 0 0 2px #1c1c1e, 0 0 0 3.5px rgba(255, 255, 255, 0.45); }
 
 /* ---- 2D / 3D switch: larger and bolder than the other segmented controls, found at a glance ---- */
-.view-toggle { padding: 4px; }
+.view-toggle { padding: 5px; } /* same 48px height and 6px inset as the part switch beside it */
 .view-toggle button { height: 36px; min-width: 56px; padding-inline: 16px; justify-content: center; font-size: 13px; font-weight: 600; letter-spacing: 0.02em; }
 .view-toggle button svg { width: 15px; height: 15px; }
 .view-toggle button.is-active { background: #111; color: #fff; box-shadow: none; }
@@ -1707,4 +1833,56 @@
   .canvas-part-Quickbar { max-width: calc(100% - 112px); overflow-x: auto; scrollbar-width: none; }
   .canvas-part-Quickbar::-webkit-scrollbar { display: none; }
   .canvas-part-chip { flex: none; height: 32px; padding: 0 10px; gap: 6px; font-size: 12.5px; }
+}
+
+/* Chip labels stay on one line (they wrapped to 2-5 lines inside the 36px chips in FR, ES, JA, VI) */
+.canvas-part-chip { flex: none; white-space: nowrap; }
+/* Laptops and tablets: a centred bar runs into the 2D / 3D switch on a narrow stage, so it moves to the
+   start corner (as on phones) and scrolls if it must; logical insets mirror it in RTL */
+@media (max-width: 1200px) {
+  .canvas-part-Quickbar,
+  [dir="rtl"] .canvas-part-Quickbar { left: auto; right: auto; inset-inline-start: 16px; transform: none; max-width: calc(100% - 190px); overflow-x: auto; scrollbar-width: none; }
+  .canvas-part-Quickbar::-webkit-scrollbar { display: none; }
+}
+/* phones: the switch takes 8 + 109 + 8px, so the bar stops 134px short of the far edge */
+@media (max-width: 760px) {
+  .canvas-part-Quickbar,
+  [dir="rtl"] .canvas-part-Quickbar { inset-inline-start: 8px; max-width: calc(100% - 134px); }
+}
+/* a scrolling chip bar fades at the edge it cuts, so it reads as "more this way" */
+.canvas-part-Quickbar.is-clip-end { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+.canvas-part-Quickbar.is-clip-start { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
+[dir="rtl"] .canvas-part-Quickbar.is-clip-end { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
+[dir="rtl"] .canvas-part-Quickbar.is-clip-start { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+.canvas-part-Quickbar.is-clip-start.is-clip-end { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+
+/* Top bar: labels never wrap, and the title field (the only part that can give) goes before the bar
+   overflows; the long FR / ES / AR labels need it gone below about 1120px */
+.studio-back-link,
+.studio-back-link span,
+.editor-topbar-right .btn span { white-space: nowrap; }
+.studio-back-link,
+.editor-topbar-right { flex: none; }
+.editor-topbar-left { min-width: 0; }
+@media (max-width: 1120px) {
+  .editor-title-wrap { display: none; }
+}
+
+/* RTL: Pantone codes and numbers ("186 C", "-90") are left-to-right tokens; plaintext isolates each
+   one and takes its direction from its own first letter, so an Arabic material name stays RTL */
+[dir="rtl"] :is(.colour-tip strong, .colour-slot strong, [data-flip] strong, .pt-selected-code, .pp-text strong, .pp-near span) { unicode-bidi: plaintext; }
+[dir="rtl"] .fg-num-input { direction: ltr; text-align: end; }
+
+/* RTL: back and undo/redo arrows point the reading way; after the hover reset above so hover keeps the flip */
+[dir="rtl"] .studio-back-link svg, [dir="rtl"] .studio-step-footer .btn-outline svg,
+[dir="rtl"] #btnUndo svg, [dir="rtl"] #btnRedo svg { transform: scaleX(-1); }
+
+/* touch screens: small stage and field controls grow to at least 34-36px; the desktop look is unchanged */
+@media (pointer: coarse) {
+  /* the part chips grow with the 2D / 3D buttons, so the two stage bars stay one height on phones */
+  .view-toggle button, .canvas-part-chip { height: 36px; }
+  .icon-btn.sm { width: 36px; height: 36px; }
+  .pp-paste { height: 34px; }
+  /* a 22px hit band around the same 14px track: padding plus content-box keeps the bar thin */
+  .pp .pp-hue { height: 22px; padding-block: 4px; background-clip: content-box; }
 }

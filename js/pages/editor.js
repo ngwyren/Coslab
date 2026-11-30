@@ -21,6 +21,13 @@
     return t(s.key);
   }
 
+  // Sets a range slider and the value text a screen reader says with its unit ('-90°', '13 px'):
+  // the unit is in data-unit. Use it for every change made from code, so the two never disagree.
+  function setRange(el, v) {
+    el.value = String(v);
+    el.setAttribute('aria-valuetext', el.value + (el.dataset.unit || ''));
+  }
+
   /* Reusable Figma-style Scrubbable Numeric Property Box */
   function createFigmaScrubField({
     id,
@@ -137,7 +144,7 @@
 
   function createStudioPage(defaultStep) {
     return {
-      titleKey: 'nav.design',
+      titleKey: 'footer.studio',
       appMode: true,
 
       render(container, ctx = {}) {
@@ -216,6 +223,7 @@
         const titleInput = CL.h('input.editor-title-input', {
           value: design.name || t('editor.untitled'),
           placeholder: t('editor.untitled'),
+          'aria-label': t('ui.designName'), // the placeholder would name it 'Untitled' even after renaming
           onchange: () => {
             design.name = titleInput.value.trim() || t('editor.untitled');
             pushHistory();
@@ -246,6 +254,7 @@
             CL.h('button.studio-step-pill' + (idx === activeStepIdx ? '.is-active' : idx < activeStepIdx ? '.is-done' : ''), {
               type: 'button',
               'data-step-idx': idx,
+              'aria-current': idx === activeStepIdx ? 'step' : null,
               html: `<span class="step-num">${s.num}</span><span class="step-name">${stepLabel(s)}</span>`,
               onclick: () => goToStep(idx),
             })
@@ -254,10 +263,14 @@
 
         const viewToggle = CL.h('div.segmented.view-toggle', { role: 'group', 'aria-label': '2D / 3D' },
           CL.h('button#btnView2D.is-active', {
+            type: 'button',
+            'aria-pressed': 'true',
             html: '<span>2D</span>',
             onclick: () => switchView('2d'),
           }),
           CL.h('button#btnView3D', {
+            type: 'button',
+            'aria-pressed': 'false',
             html: CL.icon('cube') + '<span>3D</span>',
             onclick: () => switchView('3d'),
           })
@@ -269,7 +282,8 @@
         const NO_COLOUR = 'linear-gradient(135deg, transparent calc(50% - 1px), #e0352b calc(50% - 1px), #e0352b calc(50% + 1px), transparent calc(50% + 1px)), #fff';
         /** A small button that copies a colour's code (e.g. "7430 C") to the clipboard. */
         const copyColourBtn = (p) => {
-          if (!p || p.material) return null; // materials (Transparent) have no code to copy
+          // Transparent has nothing to copy; Solid white copies its code "White" (the code field reads it back)
+          if (!p || p.code === 'Clear') return null;
           const code = p.code; // the code alone ("7430 C"), without the word Pantone
           return CL.h('button.icon-btn.sm.copy-colour', {
             type: 'button', title: t('ui.copyColour'), 'aria-label': `${t('ui.copyColour')}: ${code}`, html: CL.icon('copy'),
@@ -278,18 +292,86 @@
               const btn = e.currentTarget;
               const done = () => {
                 CL.toast(t('ui.colourCopied', { code }));
+                // the "Type a code" field offers it back with a paste button
+                CL.copiedColour = code;
+                window.dispatchEvent(new CustomEvent('cl:colour-copied', { detail: code }));
                 btn.classList.add('is-copied'); btn.innerHTML = CL.icon('check');
                 setTimeout(() => { btn.classList.remove('is-copied'); btn.innerHTML = CL.icon('copy'); }, 1400);
               };
               const fallback = () => {
-                const ta = CL.h('textarea', { style: { position: 'fixed', opacity: '0' } });
+                const ta = CL.h('textarea', { readonly: true, style: { position: 'fixed', opacity: '0' } });
                 ta.value = code; document.body.append(ta); ta.select();
                 try { document.execCommand('copy'); } catch (err) { /* nothing more to try */ }
-                ta.remove(); done();
+                ta.remove();
+                // select() moved focus to the hidden textarea: give it back to the button
+                if (btn.isConnected) btn.focus({ preventScroll: true });
+                done();
               };
               if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(code).then(done, fallback); else fallback();
             },
           });
+        };
+
+        /* ---- Colour tip: hovering a colour dot shows its code and name in a small dark pill (like the
+           toasts) with a copy button; the pill can be reached with the pointer to copy ---- */
+        // One pill per Studio render, so its listeners use this render's timers; removed on cleanup.
+        // While hidden it is inert, so its copy button can't take focus.
+        let tipShow = 0, tipHide = 0, tipNode = null;
+        const onTipScroll = () => hideColourTip(true); // the page moves under it: let it go
+        const tipEl = () => {
+          if (!tipNode) {
+            tipNode = CL.h('div.colour-tip');
+            tipNode.inert = true;
+            tipNode.addEventListener('pointerenter', () => clearTimeout(tipHide));
+            tipNode.addEventListener('pointerleave', () => hideColourTip());
+            document.body.append(tipNode);
+            window.addEventListener('scroll', onTipScroll, { capture: true, passive: true });
+          }
+          return tipNode;
+        };
+        const tipIsOn = () => !!tipNode && tipNode.classList.contains('is-on');
+        function hideColourTip(now) {
+          clearTimeout(tipShow); clearTimeout(tipHide);
+          const go = () => { if (tipNode) { tipNode.classList.remove('is-on'); tipNode.inert = true; } };
+          if (now) go(); else tipHide = setTimeout(go, 180);
+        }
+        function showColourTip(anchor, p) {
+          // a redraw or a page change removed the dot before the show timer ran
+          if (!anchor.isConnected) return;
+          clearTimeout(tipHide);
+          const el = tipEl();
+          // the name only when it says more than the label (Solid white is its own label)
+          const name = p.name && !p.material ? CL.pantone.name(p) : '';
+          el.replaceChildren(...[
+            // Transparent shows the same slashed swatch as its dot; `tipLabel` lets that dot say "No lip colour"
+            CL.h('i', { style: { background: p.code === 'Clear' ? NO_COLOUR : p.screen } }),
+            CL.h('strong', { text: p.tipLabel || CL.pantone.label(p) }),
+            name ? CL.h('span', { text: name }) : null,
+            copyColourBtn(p),
+          ].filter(Boolean));
+          const r = anchor.getBoundingClientRect();
+          const w = el.offsetWidth, h = el.offsetHeight;
+          const left = CL.clamp(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8);
+          const below = r.top - h - 10 < 8;
+          el.classList.toggle('is-below', below);
+          el.style.left = left + 'px';
+          el.style.top = (below ? r.bottom + 10 : r.top - h - 10) + 'px';
+          el.style.setProperty('--ax', (r.left + r.width / 2 - left) + 'px');
+          el.inert = false;
+          el.classList.add('is-on');
+        }
+        const colourTip = (btn, p) => {
+          btn.addEventListener('pointerenter', (e) => {
+            if (e.pointerType === 'touch') return;
+            clearTimeout(tipShow);
+            const on = tipIsOn();
+            tipShow = setTimeout(() => showColourTip(btn, p), on ? 0 : 220); // moving along the dots: no wait
+          });
+          btn.addEventListener('pointerleave', () => { clearTimeout(tipShow); hideColourTip(); });
+          btn.addEventListener('focus', () => { if (btn.matches(':focus-visible')) showColourTip(btn, p); });
+          btn.addEventListener('blur', () => hideColourTip());
+          btn.addEventListener('pointerdown', () => hideColourTip(true));
+          return btn;
         };
 
         /* ---- Unsaved changes: leaving the Studio asks whether to save first ---- */
@@ -311,6 +393,7 @@
             design.createdAt = res.createdAt;
             persistDraft();
             savedSnap = snap(design);
+            visitSnap = null; // from now on any change from the saved copy counts as an edit
           }
           return res;
         }
@@ -318,25 +401,27 @@
         function askLeave() {
           return new Promise((resolve) => {
             const host = document.getElementById('modalHost');
+            let release = null;
             const close = (v) => {
-              document.removeEventListener('keydown', onKey, true);
+              if (!release) return;
+              release(); // focus back to the way out that asked (Stay keeps working from there)
+              release = null;
               bd.classList.add('is-leaving');
               setTimeout(() => bd.remove(), 180);
               resolve(v);
             };
-            const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close('stay'); } };
             const saveB = CL.h('button.btn.btn-primary', { type: 'button', text: t('editor.save'), onclick: () => close('save') });
-            const bd = CL.h('div.modal-backdrop', { onclick: (e) => { if (e.target === bd) close('stay'); } },
-              CL.h('div.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': t('ui.leaveTitle') },
-                CL.h('h3', { text: t('ui.leaveTitle') }),
-                CL.h('p', { text: t('ui.leaveMsg') }),
-                CL.h('div.modal-actions.leave-actions', null,
-                  CL.h('button.btn.btn-ghost', { type: 'button', text: t('ui.leaveStay'), onclick: () => close('stay') }),
-                  CL.h('button.btn.btn-outline', { type: 'button', text: t('ui.leaveDiscard'), onclick: () => close('discard') }),
-                  saveB)));
+            const modal = CL.h('div.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': t('ui.leaveTitle') },
+              CL.h('h3', { text: t('ui.leaveTitle') }),
+              CL.h('p', { text: t('ui.leaveMsg') }),
+              CL.h('div.modal-actions.leave-actions', null,
+                CL.h('button.btn.btn-ghost', { type: 'button', text: t('ui.leaveStay'), onclick: () => close('stay') }),
+                CL.h('button.btn.btn-outline', { type: 'button', text: t('ui.leaveDiscard'), onclick: () => close('discard') }),
+                saveB));
+            const bd = CL.h('div.modal-backdrop', { onclick: (e) => { if (e.target === bd) close('stay'); } }, modal);
             host.replaceChildren(bd);
-            document.addEventListener('keydown', onKey, true);
-            setTimeout(() => saveB.focus(), 30);
+            release = CL.trapModal(modal, () => close('stay'));
+            setTimeout(() => { if (bd.isConnected) saveB.focus(); }, 30);
           });
         }
         // The way back leads to the page the Studio was opened from (the shape picker when unknown).
@@ -347,15 +432,38 @@
           const ok = o && names[o.nav] && /^#\/[a-z-]*$/.test(o.hash || '');
           return ok ? { hash: o.hash, label: t(names[o.nav]) } : { hash: '#/design', label: t('nav.design') };
         })();
-        async function leaveStudio(e) {
-          if (!isDirty()) return; // nothing to lose: the link works as usual
-          e.preventDefault();
-          const answer = await askLeave();
-          if (answer === 'stay') return;
+        // Edited during this visit (or since the last save): an Archive design opened and left untouched
+        // is 'unsaved' too, but Back, the menu or a reload need not ask about it. Only the Studio's own
+        // back link asks then, as it always did. Set once the page is built (below).
+        let visitSnap = null;
+        const editedHere = () => isDirty() && (visitSnap === null || snap(design) !== visitSnap);
+        const confirmLeave = () => askLeave().then((answer) => {
+          if (answer === 'stay') return false;
           if (answer === 'save') {
-            if (!saveNow()) { CL.toast(t('editor.quotaWarning'), 'info'); return; }
+            if (!saveNow()) { CL.toast(t('editor.quotaWarning'), 'info'); return false; }
             CL.toast(t('editor.saved'));
           }
+          return true;
+        });
+        // The router asks this on every way out of the Studio (browser Back, menu, links): true goes at once,
+        // a promise answers after the dialog. The shape picker keeps the draft, so going there never asks.
+        const leaveGuard = (toHash) => {
+          if (!editedHere() || /^#\/design(\?|$)/.test(toHash || '')) return true;
+          return confirmLeave();
+        };
+        CL.leaveGuard = leaveGuard;
+        // a reload or closing the tab cannot show our dialog: let the browser ask instead, but only
+        // after edits made here (an untouched Archive design is 'unsaved' too, and needs no warning)
+        visitSnap = snap(design);
+        const onUnload = (e) => { if (editedHere()) { e.preventDefault(); e.returnValue = ''; } };
+        window.addEventListener('beforeunload', onUnload);
+        async function leaveStudio(e) {
+          // nothing to lose (the shape picker keeps the draft): the link works as usual
+          if (!isDirty() || /^#\/design(\?|$)/.test(origin.hash)) return;
+          // ask here rather than in the router, so Stay leaves no extra history entry behind
+          e.preventDefault();
+          if (!(await confirmLeave())) return;
+          CL.leaveGuardPass = true;
           location.hash = origin.hash;
         }
 
@@ -424,8 +532,9 @@
         );
 
         const canvasContainer = CL.h('div.editor-canvas-container', null,
-          viewToggle, // floats in the top corner of the stage, right next to the view it switches
+          // both float over the stage; the chips come first so Tab follows them left to right
           partQuickBar,
+          viewToggle, // floats in the top corner of the stage, right next to the view it switches
           canvasViewport,
           CL.h('div.preview-3d-host#preview3dHost', { style: { display: 'none' } },
             CL.h('div.preview-3d-hud', null,
@@ -438,7 +547,7 @@
               CL.h('button.hud-reset.hud-render', {
                 type: 'button',
                 title: t('ui.renderHint'),
-                html: CL.icon('image') + '<span>Render</span>',
+                html: CL.icon('image') + `<span>${CL.esc(t('ui.render'))}</span>`,
                 onclick: () => CL.openRender(design, preview3DInstance && preview3DInstance.camera),
               }))
           ),
@@ -615,13 +724,35 @@
             if (pId === 'lip') {
               btn.style.display = inColours ? '' : 'none';
               btn.classList.toggle('is-active', lipTarget);
+              btn.setAttribute('aria-pressed', String(lipTarget));
               const lip = design.parts.base && design.parts.base.product;
               if (dot) dot.style.background = lip && lip.color ? lip.color : NO_COLOUR;
               return;
             }
             btn.classList.toggle('is-active', pId === activePart && !lipTarget);
+            btn.setAttribute('aria-pressed', String(pId === activePart && !lipTarget));
             if (dot) dot.style.background = getPartHex(pId);
           });
+          // a narrow stage makes the bar scroll: the chosen chip is brought into view, and a fade shows the cut edge
+          const bar = partQuickBar;
+          if (!bar.dataset.edges) {
+            bar.dataset.edges = '1';
+            bar.addEventListener('scroll', () => chipEdges(), { passive: true });
+          }
+          const act = bar.querySelector('.canvas-part-chip.is-active');
+          if (act && bar.scrollWidth > bar.clientWidth + 1) {
+            const br = bar.getBoundingClientRect(), ar = act.getBoundingClientRect();
+            if (ar.left < br.left + 4) bar.scrollLeft -= br.left - ar.left + 12;
+            else if (ar.right > br.right - 4) bar.scrollLeft += ar.right - br.right + 12;
+          }
+          chipEdges();
+        }
+        function chipEdges() {
+          const bar = partQuickBar;
+          const max = bar.scrollWidth - bar.clientWidth;
+          const x = Math.abs(bar.scrollLeft);
+          bar.classList.toggle('is-clip-end', max > 1 && x < max - 1);
+          bar.classList.toggle('is-clip-start', max > 1 && x > 1);
         }
 
         function goToStep(idx) {
@@ -630,6 +761,7 @@
           stepperBar.querySelectorAll('.studio-step-pill[data-step-idx]').forEach((b, i) => {
             b.classList.toggle('is-active', i === activeStepIdx);
             b.classList.toggle('is-done', i < activeStepIdx);
+            if (i === activeStepIdx) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
           });
           syncPartChips();
           render2DCanvas();
@@ -641,6 +773,12 @@
           const btn3d = document.getElementById('btnView3D'), sw = btn3d && btn3d.parentElement;
           if (!sw || !sw.isConnected || sw.offsetParent === null || activeView === '3d') return;
           if (document.querySelector('.modal-backdrop, .tip-veil')) return; // something else has the stage: next visit
+          const app = document.getElementById('app');
+          if (app && (app.classList.contains('is-entering') || app.getAnimations().some((a) => a.playState === 'running'))) {
+            // the page is still rising in (translateY): measure once it has come to rest
+            requestAnimationFrame(() => setTimeout(introduce3D, 120));
+            return;
+          }
           CL.store.saveSettings({ seen3dTip: true }); // shown once, whatever the visitor does with it
           const r = sw.getBoundingClientRect(), pad = 6;
           const hole = CL.h('div.tip-hole', { style: { left: `${r.left - pad}px`, top: `${r.top - pad}px`, width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px` } });
@@ -686,8 +824,11 @@
         async function switchView(view) {
           const prev = activeView, seq = ++viewSeq;
           activeView = view;
-          document.getElementById('btnView2D').classList.toggle('is-active', view === '2d');
-          document.getElementById('btnView3D').classList.toggle('is-active', view === '3d');
+          ['2d', '3d'].forEach((v) => {
+            const b = document.getElementById(v === '2d' ? 'btnView2D' : 'btnView3D');
+            b.classList.toggle('is-active', view === v);
+            b.setAttribute('aria-pressed', String(view === v));
+          });
           // the two views cross-fade: the 3D view lies over the 2D one and fades (and settles) in or
           // out while the 2D one dims under it. CSS transitions, so switching back half-way turns
           // smoothly instead of jumping; the hidden view is only taken away once the fade is over.
@@ -760,11 +901,22 @@
         function show3D(fade) {
           const view = preview3DInstance;
           if (!view) return;
+          // one build at a time, the latest wins: a knob drag asks for a tube on every move, and
+          // builds that overlapped each other were thrown away after costing their full price
+          if (view._building) { view._queued = { fade: fade || !!(view._queued && view._queued.fade) }; return; }
           const key = JSON.stringify(design);
           if (view._shownKey === key) return;
           view._shownKey = key;
-          // not shown after all (the model did not load): the next call tries again
-          Promise.resolve(view.setDesign(design, { fade })).then((ok) => { if (!ok && view._shownKey === key) view._shownKey = null; });
+          view._building = true;
+          const done = (ok) => {
+            // not shown after all (the model did not load): the next call tries again
+            if (!ok && view._shownKey === key) view._shownKey = null;
+            view._building = false;
+            const q = view._queued;
+            view._queued = null;
+            if (q && view === preview3DInstance) show3D(q.fade);
+          };
+          Promise.resolve(view.setDesign(design, { fade })).then(done, () => done(false));
         }
 
         function updateUndoRedoUI() {
@@ -827,6 +979,10 @@
           return Math.min(along / box.w, across / box.h);
         }
 
+        // An image's own height/width, kept on the layer: recomputing it from rounded sizes on every
+        // resize let the logo drift out of shape. Older designs take it once from their current size.
+        const imgRatio = (img) => img.ratio || (img.ratio = (img.h || 1) / (img.w || 1));
+
         function applyLevel(lyr, level) {
           lyr.fit = level;
           delete lyr.free; // a size level fits the safe zone again
@@ -835,24 +991,37 @@
             lyr.text.size = Math.max(8, Math.floor(k));
           } else {
             const box = lyr[lyr.type];
+            const ratio = lyr.type === 'image' ? imgRatio(box) : 0;
             box.w = Math.max(4, Math.round(box.w * k));
-            box.h = Math.max(1, Math.round(box.h * k));
+            box.h = ratio ? box.w * ratio : Math.max(1, Math.round(box.h * k));
           }
           keepInside(lyr);
+        }
+
+        /** The layer's width and height on the tube, in the part's SVG units (unrotated). */
+        function layerSize(lyr) {
+          if (lyr.type === 'text') {
+            const u = textUnit(lyr.text);
+            return { w: u.w * lyr.text.size + u.gaps * (lyr.text.spacing || 0), h: u.h * lyr.text.size };
+          }
+          return lyr[lyr.type];
         }
 
         /** Half of the layer's height on the tube, as a share of the part's height. */
         function halfHeight(lyr) {
           const rect = CL.models.layout(design.model)[lyr.part];
-          let w, h;
-          if (lyr.type === 'text') {
-            const u = textUnit(lyr.text);
-            w = u.w * lyr.text.size + u.gaps * (lyr.text.spacing || 0);
-            h = u.h * lyr.text.size;
-          } else ({ w, h } = lyr[lyr.type]);
+          const { w, h } = layerSize(lyr);
           return (isVertical(lyr) ? w : h) / 2 / rect.h;
         }
 
+        /** Half of the layer's width on the tube, as a share of the part's width. */
+        function halfWidth(lyr) {
+          const rect = CL.models.layout(design.model)[lyr.part];
+          const { w, h } = layerSize(lyr);
+          return (isVertical(lyr) ? h : w) / 2 / rect.w;
+        }
+
+        // Centre limits that keep the whole layer inside the print area, not only its centre
         function yRange(lyr) {
           const safe = CL.models.layout(design.model)[lyr.part].safe;
           const half = halfHeight(lyr);
@@ -860,6 +1029,29 @@
           const bottom = safe.maxY - half;
           return top > bottom ? [0.5, 0.5] : [top, bottom];
         }
+
+        function xRange(lyr) {
+          const safe = CL.models.layout(design.model)[lyr.part].safe;
+          const half = halfWidth(lyr);
+          const left = safe.minX + half;
+          const right = safe.maxX - half;
+          return left > right ? [0.5, 0.5] : [left, right];
+        }
+
+        // X/Y fields show where the layer really is once a typed value was pulled back inside
+        function showPos(lyr) {
+          const inX = document.getElementById('fgInputX');
+          const inY = document.getElementById('fgInputY');
+          if (inX) inX.value = String(Math.round((lyr.x ?? 0.5) * 100));
+          if (inY) inY.value = String(Math.round((lyr.y ?? 0.5) * 100));
+        }
+
+        // preventDefault on a canvas press blocks the native focus change, so a panel field would
+        // keep the keys (Delete, arrows) meant for the layer; blurring also commits its edit
+        const releasePanelField = () => {
+          const ae = document.activeElement;
+          if (ae && ae.matches && ae.matches('input, textarea, select, [contenteditable="true"]')) ae.blur();
+        };
 
         function keepInside(lyr) {
           const [top, bottom] = yRange(lyr);
@@ -934,6 +1126,29 @@
         // RENDER 2D LIPSTICK + FIGMA BLUE SELECTION GIZMO
         // ======================================================
         let fadeNext = false; // the next 2D drawing fades in from the one before (render2DCanvas)
+        // An uploaded logo is a data URL of up to a few MB: written into every redraw of the stage it
+        // made each tap cost ~100 ms. The stage points at one blob: URL per logo instead (revoked on leave).
+        const logoURLs = new Map();
+        const logoURL = (src) => {
+          if (!src || !src.startsWith('data:') || src.length < 4096) return src;
+          let url = logoURLs.get(src);
+          if (!url) {
+            try {
+              const comma = src.indexOf(',');
+              const head = src.slice(5, comma);
+              const type = head.split(';')[0] || 'application/octet-stream';
+              let bytes;
+              if (/;base64$/i.test(head)) {
+                const bin = atob(src.slice(comma + 1));
+                bytes = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+              } else bytes = decodeURIComponent(src.slice(comma + 1));
+              url = URL.createObjectURL(new Blob([bytes], { type }));
+            } catch (err) { return src; }
+            logoURLs.set(src, url);
+          }
+          return url;
+        };
         function render2DCanvas() {
           const holder = document.getElementById('canvasSvgHolder');
           if (!holder) return;
@@ -942,6 +1157,7 @@
 
           const svg = CL.render.renderSVG(design, {
             interactive: true,
+            imageSrc: logoURL,
             width: 440,
             height: 600,
             shading: true,
@@ -952,25 +1168,28 @@
           // a colour change the customer made in one tap: the old picture stays on top and fades
           // away, so the tube turns into its new colours instead of jumping
           const fadeThis = fadeNext;
-          const oldSvg = fadeNext && !matchMedia('(prefers-reduced-motion: reduce)').matches && holder.querySelector('svg.canvas-svg-root');
+          const oldRoot = holder.querySelector('svg.canvas-svg-root:not(.canvas-ghost)');
+          const oldSvg = fadeNext && !matchMedia('(prefers-reduced-motion: reduce)').matches && oldRoot;
           fadeNext = false;
-          let ghost = null;
-          if (oldSvg) {
-            // its own ids, so the new picture's gradients don't change the fading one (and back)
-            const html = oldSvg.outerHTML
-              .replace(/\bid="([^"]+)"/g, 'id="$1__was"')
-              .replace(/url\(#([^)]+)\)/g, 'url(#$1__was)')
-              .replace(/href="#([^"]+)"/g, 'href="#$1__was"');
-            ghost = new DOMParser().parseFromString(html, 'image/svg+xml').documentElement;
-          }
-          holder.innerHTML = svg;
-          const svgEl = holder.querySelector('svg');
+          // a plain copy is enough: every renderSVG has its own uid in its ids, so the new picture's
+          // gradients never change the fading one (serialising and reparsing cost ~90 ms with a big logo)
+          const ghost = oldSvg ? oldSvg.cloneNode(true) : null;
+          // only the root is swapped: ghosts still fading from a quick earlier change stay on top and
+          // finish, so the picture never jumps back to fully opaque old colours
+          const tmp = document.createElement('div');
+          tmp.innerHTML = svg;
+          const svgEl = tmp.querySelector('svg');
           svgEl.classList.add('canvas-svg-root');
-          if (ghost && ghost.nodeName === 'svg') {
+          if (oldRoot) oldRoot.replaceWith(svgEl);
+          else holder.replaceChildren(svgEl);
+          if (ghost) {
             ghost.classList.add('canvas-ghost');
             ghost.setAttribute('aria-hidden', 'true');
-            holder.append(document.importNode(ghost, true));
-            const g = holder.lastElementChild;
+            // under the older ghosts (they hold what was on screen before this picture), at most two
+            const older = [...holder.querySelectorAll('svg.canvas-ghost')];
+            svgEl.after(ghost);
+            if (older.length >= 2) older[older.length - 1].remove();
+            const g = ghost;
             g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 480, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' }).onfinish = () => g.remove();
           }
 
@@ -1126,6 +1345,7 @@
                   if (targetLayer.locked || isSpaceDown || e.button === 1) return;
                   e.stopPropagation();
                   e.preventDefault();
+                  releasePanelField();
                   selectedLayerId = targetLayer.id;
                   activePart = targetLayer.part;
 
@@ -1135,6 +1355,8 @@
                   const scaleY = ctm ? ctm.d : 1;
                   const startX = e.clientX, startY = e.clientY;
                   const origX = targetLayer.x ?? 0.5, origY = targetLayer.y ?? 0.5;
+                  const [x0, x1] = xRange(targetLayer);
+                  const [y0, y1] = yRange(targetLayer);
                   let moved = false;
 
                   const onMove = (ev) => {
@@ -1142,8 +1364,8 @@
                     moved = true;
                     const dx = (ev.clientX - startX) / scaleX;
                     const dy = (ev.clientY - startY) / scaleY;
-                    let nx = CL.clamp(origX + dx / partRect.w, safe.minX, safe.maxX);
-                    let ny = CL.clamp(origY + dy / partRect.h, safe.minY, safe.maxY);
+                    let nx = CL.clamp(origX + dx / partRect.w, x0, x1);
+                    let ny = CL.clamp(origY + dy / partRect.h, y0, y1);
 
                     // Smart snap to center (50%)
                     const snapV = Math.abs(nx - 0.5) < 0.02;
@@ -1205,6 +1427,7 @@
                   if (targetLayer.locked) return;
                   e.stopPropagation();
                   e.preventDefault();
+                  releasePanelField();
                   selectedLayerId = targetLayer.id;
 
                   rotHandle.style.cursor = 'grabbing';
@@ -1241,7 +1464,7 @@
                     const rotInput = document.getElementById('fgInputRot');
                     const rotSlider = document.getElementById('studioLayerRotSlider');
                     if (rotInput) rotInput.value = String(rounded);
-                    if (rotSlider) rotSlider.value = String(rounded);
+                    if (rotSlider) setRange(rotSlider, rounded);
 
                     document.querySelectorAll('[data-preset-deg]').forEach((btn) => {
                       const pDeg = parseInt(btn.dataset.presetDeg, 10);
@@ -1274,6 +1497,7 @@
                   if (targetLayer.locked) return;
                   e.stopPropagation();
                   e.preventDefault();
+                  releasePanelField();
                   selectedLayerId = targetLayer.id;
 
                   const [screenCx, screenCy] = svgToScreen(cx, cy);
@@ -1285,7 +1509,7 @@
                       ? (targetLayer.image.w || 40)
                       : (targetLayer.shape.w || 24);
                   const origRatio = targetLayer.type === 'image'
-                    ? ((targetLayer.image.h || origSize) / (targetLayer.image.w || origSize))
+                    ? imgRatio(targetLayer.image)
                     : 1;
 
                   const onScaleMove = (ev) => {
@@ -1312,7 +1536,7 @@
                         targetLayer.image.w = nextW;
                         delete targetLayer.fit;
                         targetLayer.free = true; // sized by hand: no auto-fit, may fill the print band
-                        targetLayer.image.h = Math.round(nextW * origRatio);
+                        targetLayer.image.h = nextW * origRatio;
                         const wIn = document.getElementById('fgInputGraphicW');
                         if (wIn) wIn.value = String(nextW);
                         render2DCanvas();
@@ -1384,6 +1608,7 @@
               if (!lyr) return;
               e.preventDefault();
               e.stopPropagation();
+              releasePanelField();
               const other = lid !== selectedLayerId;
               deselected = false;
               selectedLayerId = lid;
@@ -1407,8 +1632,34 @@
         // ======================================================
         // RENDER RIGHT PANEL: FIGMA UI3 DESIGN INSPECTOR
         // ======================================================
+        // A choice redraws the panel; the focused control is found again in the new one by what it is
+        // (tag, role, label), not by its on/off state, so keyboard users keep their place
+        const FOCUSABLE = 'button, a[href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])';
+        const focusKey = (el) => [el.tagName, el.getAttribute('role') || '', el.type || '',
+          el.getAttribute('aria-label') || el.title || el.textContent.trim().slice(0, 40)].join('|');
+        const focusables = () => [...stepBody.querySelectorAll(FOCUSABLE)].filter((x) => !x.disabled && !x.closest('[hidden], [inert]'));
+        function focusMark() {
+          const ae = document.activeElement;
+          if (!ae || ae === stepBody || !stepBody.contains(ae)) return null;
+          const all = focusables(), key = focusKey(ae);
+          return { key, nth: all.filter((x) => focusKey(x) === key).indexOf(ae), pos: all.indexOf(ae), text: ae.matches('input[type="text"], input:not([type]), textarea') };
+        }
+        function focusBack(m) {
+          const all = focusables();
+          const same = all.filter((x) => focusKey(x) === m.key);
+          const el = same[Math.max(m.nth, 0)] || same[0] || all[Math.min(Math.max(m.pos, 0), all.length - 1)];
+          if (!el) return;
+          el.focus({ preventScroll: true });
+          if (m.text && el.setSelectionRange) el.setSelectionRange(el.value.length, el.value.length);
+        }
+
         function renderStepPanel() {
           const step = STEPS[activeStepIdx];
+          // the dots are about to be replaced: their tip (and a pending show) goes with them
+          hideColourTip(true);
+          // a glide cut short by a step / part switch lands home and is kept as one undo step
+          // (after Undo/Redo the knob's part is no longer in the design, so nothing is written)
+          if (settleGlide) { const settle = settleGlide; settleGlide = null; if (settle()) pushHistory(); }
 
           const TITLES = {
             model: t('ui.chooseModel'),
@@ -1425,11 +1676,13 @@
           const keepScroll = same ? stepBody.scrollTop : 0;
           shownStep = step.id;
           stepBody.classList.toggle('is-still', same);
+          const keepFocus = same ? focusMark() : null;
           stepBody.innerHTML = '';
           if (step.id === 'colors') buildColorStep();
           else if (step.id === 'text') buildTextStep();
           else if (step.id === 'graphics') buildLogoStep();
           stepBody.scrollTop = keepScroll;
+          if (keepFocus) focusBack(keepFocus);
 
           // Clean Footer Navigation
           stepFooter.innerHTML = '';
@@ -1466,6 +1719,10 @@
         // ======================================================
         // Which colour of a 2-colour surface the palette edits (kept across panel re-renders)
         let colorSlot = 0;
+        // last tap on a knob of the blend bar, for a double tap (see knobEl in blendSlider)
+        let lastKnobTap = { k: -1, t: 0 };
+        // the blend bar's settle(): puts any knob still gliding home at its target (see blendSlider)
+        let settleGlide = null;
         // the six looks people pick most: clear tint, classic red, black luxe, nude, cocoa nude, all white
         const COMBOS = ['cherry-jelly', 'red-cap', 'noir-cherry', 'soft-bun', 'cocoa-milk', 'porcelain-rose'];
         const isGradientSurface = (s) => s === 'solid-gradient' || s === 'clear-gradient';
@@ -1516,10 +1773,20 @@
           const current = productMode ? (product || CL.pantone.byCode.get('Clear')) : colours[colorSlot] || colours[0];
 
           const toSolid = (p) => CL.pantone.fillFor(p);
-          // keeps the blend range the slider set when the colours change
-          const range = stops ? [+stops[0].o || 0, stops[stops.length - 1].o == null ? 1 : +stops[stops.length - 1].o] : [0, 1];
-          const toLinear = (a, b) => ({ type: 'linear', angle: 180, stops: [{ o: range[0], c: a.screen, pantone: a.code }, { o: range[1], c: b.screen, pantone: b.code }] });
-          const commit = () => { pushHistory(); syncPartChips(); fadeNext = true; render2DCanvas(); renderStepPanel(); };
+          // keeps the blend range the slider set when the colours change, read live: keys and glides
+          // move the stops without drawing the panel again
+          const liveRange = () => {
+            const st = curPart.fill && curPart.fill.type === 'linear' && curPart.fill.stops;
+            return st ? [+st[0].o || 0, st[st.length - 1].o == null ? 1 : +st[st.length - 1].o] : [0, 1];
+          };
+          // ... and the midpoint (the diamond between the stops; 0.5 = half way, not stored)
+          const toLinear = (a, b, mid = CL.render.midOf(curPart.fill)) => {
+            const range = liveRange();
+            return Object.assign({ type: 'linear', angle: 180, stops: [{ o: range[0], c: a.screen, pantone: a.code }, { o: range[1], c: b.screen, pantone: b.code }] }, Math.abs(mid - 0.5) > 0.004 ? { mid } : null);
+          };
+          // a knob still gliding home lands there before any other edit, so the edit starts from it
+          const settle = () => (settleGlide ? settleGlide() : false);
+          const commit = () => { settle(); pushHistory(); syncPartChips(); fadeNext = true; render2DCanvas(); renderStepPanel(); };
 
           // 0. Ready-made colour pairings (cap + body in one tap), taken from the Archive designs
           const same = (a, b) => ['cap', 'base'].every((k) => (a[k].surface || 'solid') === (b[k].surface || 'solid') && CL.pantone.describeFill(a[k].fill) === CL.pantone.describeFill(b[k].fill));
@@ -1534,7 +1801,9 @@
                 'aria-label': t('templates.' + id),
                 'aria-pressed': String(on),
                 onclick: () => {
+                  settle();
                   design.parts = CL.clone(preview.parts);
+                  design.templateId = id; // the combo is that Archive look, so the spec sheet names it
                   colorSlot = 0;
                   commit();
                 },
@@ -1555,10 +1824,12 @@
               text: label,
               onclick: () => {
                 if (id === mode) return;
+                settle();
                 const snap = flipSnap(); // the panel is drawn again: what stays slides to its new place
                 if (id === 'gradient') {
                   curPart.fill = toLinear(colours[0], CL.pantone.byCode.get(colours[0].code === '7430 C' ? '186 C' : '7430 C'));
-                  curPart.surface = 'solid-gradient';
+                  // a Transparent end stays see-through (as setColour/noneDot do); two colours make solid plastic
+                  curPart.surface = colours[0].code === 'Clear' ? 'clear-gradient' : 'solid-gradient';
                 } else if (id === 'clear') {
                   // clear plastic, no colour
                   const c = CL.pantone.byCode.get('Clear');
@@ -1582,54 +1853,163 @@
           const blendSlider = () => {
             const bar = CL.h('div.blend-bar');
             const handles = [];
+            let midHandle = null;
             const paint = () => {
               const [a, b] = curPart.fill.stops.map((x) => x.o);
+              const mid = CL.render.midOf(curPart.fill);
               const clearEnd = colours.map((c) => c.code === 'Clear');
-              let stops = [`${colours[0].screen} ${a * 100}%`, `${colours[1].screen} ${b * 100}%`];
+              // a CSS colour hint between the stops: the same bend as CL.render.midWarp (shimmer)
+              let stops = [`${colours[0].screen} ${a * 100}%`, `${CL.round((a + (b - a) * mid) * 100, 2)}%`, `${colours[1].screen} ${b * 100}%`];
               if (clearEnd[0] !== clearEnd[1]) {
                 // a colour into Transparent clears up along CL.render.clearFade: the bar shows the very
                 // curve the 2D drawing, the 3D view and the studio render follow
                 const solid = colours[clearEnd[0] ? 1 : 0].screen, clear = colours[clearEnd[0] ? 0 : 1].screen;
-                stops = CL.render.FADE_STEPS.map((s) => `${CL.color.mix(clear, solid, CL.render.clearFade(clearEnd[0] ? 1 - s : s))} ${CL.round((a + (b - a) * s) * 100, 2)}%`);
+                stops = CL.render.FADE_STEPS.map((s) => { const k = CL.render.midWarp(s, curPart.fill); return `${CL.color.mix(clear, solid, CL.render.clearFade(clearEnd[0] ? 1 - k : k))} ${CL.round((a + (b - a) * s) * 100, 2)}%`; });
+              } else if (curPart.surface === 'solid-gradient') {
+                // an opaque blend bends along CL.render.solidMix in the 2D drawing, the 3D view and the
+                // studio render, so the bar is painted from it too (a plain hint ran ~9% off at ¼ and ¾)
+                stops = CL.render.FADE_STEPS.map((s) => `${CL.color.mix(colours[0].screen, colours[1].screen, CL.render.solidMix(s, curPart.fill))} ${CL.round((a + (b - a) * s) * 100, 2)}%`);
               }
               bar.style.background = `linear-gradient(to top, ${stops.join(', ')})`;
               handles.forEach((h, i) => {
                 h.style.bottom = `${curPart.fill.stops[i].o * 100}%`;
-                h.setAttribute('aria-valuenow', String(Math.round(curPart.fill.stops[i].o * 100)));
+                const n = Math.round(curPart.fill.stops[i].o * 100);
+                h.setAttribute('aria-valuenow', String(n));
+                h.setAttribute('aria-valuetext', `${n}%`);
               });
+              midHandle.style.bottom = `${(a + (b - a) * mid) * 100}%`;
+              midHandle.setAttribute('aria-valuenow', String(Math.round(mid * 100)));
+              midHandle.setAttribute('aria-valuetext', `${Math.round(mid * 100)}%`);
+              // stops under ~18px apart: the diamond steps aside so a finger reaches the stops (keys still move it)
+              bar.classList.toggle('is-tight', (b - a) * (bar.clientHeight || 100) < 18);
             };
-            const set = (i, v) => {
-              const st = curPart.fill.stops;
-              v = Math.round(CL.clamp(v, 0, 1) * 100) / 100;
-              st[i].o = i === 0 ? Math.min(v, st[1].o - 0.05) : Math.max(v, st[0].o + 0.05);
+            // The three knobs: 0 = bottom stop, 1 = top stop, 2 = the midpoint (where the two colours are
+            // mixed half and half, as a share of the way between the stops). home: where a double tap puts it.
+            const knobs = [
+              { home: 0, get: () => curPart.fill.stops[0].o, put: (v) => { const st = curPart.fill.stops; st[0].o = Math.min(CL.clamp(v, 0, 1), st[1].o - 0.05); } },
+              { home: 1, get: () => curPart.fill.stops[1].o, put: (v) => { const st = curPart.fill.stops; st[1].o = Math.max(CL.clamp(v, 0, 1), st[0].o + 0.05); } },
+              { home: 0.5, get: () => CL.render.midOf(curPart.fill), put: (v) => { v = CL.clamp(v, 0.05, 0.95); if (Math.abs(v - 0.5) < 0.005) delete curPart.fill.mid; else curPart.fill.mid = v; } },
+            ];
+            const set = (k, v) => {
+              knobs[k].put(Math.round(v * 100) / 100);
               paint(); syncPartChips(); render2DCanvas();
             };
-            [0, 1].forEach((i) => {
-              const h = CL.h('span.blend-handle', {
-                role: 'slider', tabindex: '0',
-                'aria-label': END[i], 'aria-valuemin': '0', 'aria-valuemax': '100',
-              });
-              h.addEventListener('pointerdown', (e) => {
+            // a double tap sends a knob home, gliding there (the bar and the drawing follow it).
+            // Each knob glides on its own: runs[k] cancels only that knob, pending[k] is where it is going.
+            const runs = [0, 0, 0];
+            const pending = {};
+            // put every gliding knob (but `except`) at its target at once; true when the design changed
+            const settleKnobs = (except = -1) => {
+              const ks = Object.keys(pending).map(Number).filter((k) => k !== except);
+              if (!ks.length) return false;
+              const live = curPart.fill && curPart.fill.type === 'linear' && Object.values(design.parts).includes(curPart);
+              ks.forEach((k) => { runs[k]++; if (live) knobs[k].put(pending[k]); delete pending[k]; });
+              if (live && bar.isConnected) { paint(); syncPartChips(); render2DCanvas(); }
+              return live;
+            };
+            settleGlide = () => settleKnobs();
+            const glide = (k) => {
+              const from = knobs[k].get(), to = knobs[k].home;
+              if (Math.abs(from - to) < 0.005) return;
+              if (matchMedia('(prefers-reduced-motion: reduce)').matches) { settleKnobs(k); set(k, to); commit(); return; }
+              const run = ++runs[k], t0 = performance.now(), DUR = 380;
+              pending[k] = to;
+              const step = (now) => {
+                if (run !== runs[k] || !bar.isConnected) return;
+                const x = Math.min((now - t0) / DUR, 1), e = 1 - Math.pow(1 - x, 3); // ease out
+                knobs[k].put(from + (to - from) * e);
+                paint(); render2DCanvas();
+                if (x < 1) { requestAnimationFrame(step); return; }
+                knobs[k].put(to);
+                delete pending[k];
+                // the last knob to land writes the undo step (commit draws the panel, which would end the others)
+                if (!Object.keys(pending).length) commit();
+              };
+              requestAnimationFrame(step);
+            };
+            // fromBar: a press on the bar beside a knob grabs it, but is not a tap for the double tap
+            const startDrag = (k, el, e, fromBar) => {
+              e.preventDefault();
+              const now = performance.now();
+              // another knob still gliding lands first; this knob's own glide stops only if it is dragged
+              if (settleKnobs(k)) pushHistory();
+              // the panel is drawn anew after a change, so a double tap may land on a new knob: the
+              // last tap is kept outside the panel, and the browser's own dblclick is not used
+              if (!fromBar) {
+                if (lastKnobTap.k === k && now - lastKnobTap.t < 400) { lastKnobTap.t = 0; glide(k); return; }
+                lastKnobTap = { k, t: now };
+              }
+              el.setPointerCapture(e.pointerId);
+              el.classList.add('is-drag');
+              const box = bar.getBoundingClientRect();
+              const [a, b] = curPart.fill.stops.map((x) => x.o);
+              let moved = false;
+              const move = (ev) => {
+                if (!moved && Math.abs(ev.clientY - e.clientY) < 3) return;
+                if (!moved) { runs[k]++; delete pending[k]; } // dragging stops this knob's glide
+                moved = true; lastKnobTap.t = 0;
+                const y = (box.bottom - ev.clientY) / box.height;
+                set(k, k === 2 ? (y - a) / (b - a) : y);
+              };
+              // a plain tap changes nothing, so the panel is left as it is
+              const up = () => { el.removeEventListener('pointermove', move); el.classList.remove('is-drag'); if (moved) commit(); };
+              el.addEventListener('pointermove', move);
+              el.addEventListener('pointerup', up, { once: true });
+              el.addEventListener('pointercancel', up, { once: true });
+            };
+            const knobEl = (k, el) => {
+              // Keys move this knob only (not the text / logo on the tube); a press or a held key is one
+              // undo step, written when the key is released (commit() would redraw the panel and drop focus)
+              let keyFrom = null;
+              const keyDone = () => {
+                if (keyFrom === null) return;
+                const changed = Math.abs(knobs[k].get() - keyFrom) > 0.001;
+                keyFrom = null;
+                if (changed) pushHistory();
+              };
+              // slider keys (ARIA APG): arrows step, PageUp/PageDown jump, Home/End go to the ends;
+              // Enter or Delete sends the knob home like a double tap (glide() writes its own undo step)
+              const [lo, hi] = k === 2 ? [0.05, 0.95] : [0, 1];
+              const MOVES = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05, PageUp: 0.1, PageDown: -0.1 };
+              const KEYS = ['Home', 'End', 'Enter', 'Delete', ...Object.keys(MOVES)];
+              el.addEventListener('keydown', (e) => {
+                if (!KEYS.includes(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
                 e.preventDefault();
-                h.setPointerCapture(e.pointerId);
-                h.classList.add('is-drag');
-                const box = bar.getBoundingClientRect();
-                const move = (ev) => set(i, (box.bottom - ev.clientY) / box.height);
-                const up = () => { h.removeEventListener('pointermove', move); h.classList.remove('is-drag'); commit(); };
-                h.addEventListener('pointermove', move);
-                h.addEventListener('pointerup', up, { once: true });
-                h.addEventListener('pointercancel', up, { once: true });
+                e.stopPropagation();
+                if (settleKnobs()) pushHistory(); // a glide in flight lands before the key moves on from it
+                if (e.key === 'Enter' || e.key === 'Delete') { keyDone(); glide(k); return; }
+                if (keyFrom === null) keyFrom = knobs[k].get();
+                set(k, e.key === 'Home' ? lo : e.key === 'End' ? hi : knobs[k].get() + MOVES[e.key]);
               });
-              h.addEventListener('keydown', (e) => {
-                const d = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05 }[e.key];
-                if (!d) return;
-                e.preventDefault();
-                set(i, curPart.fill.stops[i].o + d);
-                pushHistory();
+              el.addEventListener('keyup', (e) => { if (KEYS.includes(e.key)) { e.stopPropagation(); keyDone(); } });
+              el.addEventListener('blur', keyDone);
+              return el;
+            };
+            [0, 1].forEach((i) => handles.push(knobEl(i, CL.h('span.blend-handle', {
+              role: 'slider', tabindex: '0', 'aria-orientation': 'vertical',
+              title: t(i ? 'ui.blendTopHint' : 'ui.blendBottomHint'), // the stops glide home too
+              'aria-label': END[i], 'aria-valuemin': '0', 'aria-valuemax': '100',
+            }))));
+            // Illustrator's diamond between the two stops: drag it to move where the blend is half way
+            midHandle = knobEl(2, CL.h('span.blend-mid', {
+              role: 'slider', tabindex: '0', 'aria-orientation': 'vertical', title: t('ui.midpoint'),
+              'aria-label': t('ui.midpoint'), 'aria-valuemin': '5', 'aria-valuemax': '95',
+            }));
+            // top-down like the colour slots, so Tab follows the bar (handles[] keeps 0 = bottom, 1 = top)
+            bar.append(handles[1], midHandle, handles[0]);
+            // One press handler for the bar and its knobs: the knob whose centre is nearest the press wins
+            // (stops before the diamond on a tie). The hit areas are larger than the knobs and overlap
+            // when the knobs are close; a press on the bar beside a knob takes it too.
+            bar.addEventListener('pointerdown', (e) => {
+              if (e.button) return;
+              const els = bar.classList.contains('is-tight') ? handles : [...handles, midHandle];
+              let best = 0, bestD = Infinity;
+              els.forEach((el, k) => {
+                const r = el.getBoundingClientRect(), d = Math.abs(r.top + r.height / 2 - e.clientY);
+                if (d < bestD - 2) { best = k; bestD = d; }
               });
-              handles.push(h);
+              startDrag(best, els[best], e, e.target === bar);
             });
-            bar.append(...handles);
             paint();
             return bar;
           };
@@ -1654,11 +2034,22 @@
                   title: t('ui.swap'),
                   'aria-label': t('ui.swap'),
                   html: CL.icon('flipV'),
-                  onclick: () => { curPart.fill = toLinear(colours[1], colours[0]); commit(); },
+                  // the midpoint turns over with the colours, so the blend is the same one upside down
+                  // the stops mirror too (0.3-1 becomes 0-0.7), so a moved range turns over with it
+                  onclick: () => {
+                    settle();
+                    const [a, b] = liveRange();
+                    const f = toLinear(colours[1], colours[0], 1 - CL.render.midOf(curPart.fill));
+                    f.stops[0].o = CL.round(1 - b, 2);
+                    f.stops[1].o = CL.round(1 - a, 2);
+                    curPart.fill = f;
+                    commit();
+                  },
                 }))
             : null;
           // 4. Pantone palette (grouped); a chip sets the whole colour, or the active slot of a gradient
           const setColour = (p) => {
+            settle();
             if (productMode) {
               curPart.product = { color: p.screen, pantone: p.code };
             } else if (twoColour) {
@@ -1676,28 +2067,32 @@
           const pick = (p) => { setColour(p); commit(); };
           const partPicker = CL.PantonePicker({
             value: current,
+            materials: !productMode, // the lip colour is never white or clear plastic
             onInput: (p) => { setColour(p); syncPartChips(); render2DCanvas(); },
             onCommit: commit,
           });
-          const label = (p) => `${CL.pantone.label(p)}${p.name && !p.material ? ' — ' + p.name : ''}`;
+          const label = (p) => `${CL.pantone.label(p)}${p.name && !p.material ? ' — ' + CL.pantone.name(p) : ''}`;
           // "No colour" = clear plastic: on a solid part it makes the part clear,
           // on a gradient it makes that end fade into clear
           const CLEAR = CL.pantone.byCode.get('Clear');
           const noneOn = !!(current && current.code === 'Clear');
           // a solid body turned clear: the colour it had becomes the lip colour inside, unless one is chosen already
           const makeBodyClear = () => {
+            settle();
             const keep = ['White', 'Clear'].includes(visible.code) ? null : visible;
             if (keep && !curPart.product) curPart.product = { color: keep.screen, pantone: keep.code };
             CL.pantone.normalizeDesign(design);
             curPart.fill = toLinear(CLEAR, CLEAR);
             curPart.surface = 'clear-gradient';
           };
-          const noneDot = CL.h('button.dot.dot-none' + (noneOn ? '.is-active' : ''), {
+          // the same dark tip as its neighbours (not a native title), with no copy button
+          const noneEntry = Object.assign({}, CL.pantone.byCode.get('Clear'), { tipLabel: productMode ? t('ui.lipNone') : t('ui.transparentLabel') });
+          const noneDot = colourTip(CL.h('button.dot.dot-none' + (noneOn ? '.is-active' : ''), {
             type: 'button',
-            title: productMode ? t('ui.lipNone') : t('ui.transparentLabel'),
             'aria-label': productMode ? t('ui.lipNone') : t('ui.transparent'),
             'aria-pressed': String(noneOn),
             onclick: () => {
+              settle();
               if (productMode) {
                 delete curPart.product; // empty body: the wand shows
               } else if (twoColour) {
@@ -1713,15 +2108,15 @@
               }
               commit();
             },
-          });
+          }), noneEntry);
           const palette = CL.h('div.dots', null, noneDot,
             CL.pantone.LIST.filter((p) => (p.group === 'tint' || p.group === 'pack') && p.code !== 'Clear' && !(productMode && p.material)).map((p) => {
               const on = !!(current && current.code === p.code);
-              return CL.h('button.dot' + (on ? '.is-active' : ''), {
-                type: 'button', title: label(p), 'aria-label': label(p), 'aria-pressed': String(on),
+              return colourTip(CL.h('button.dot' + (on ? '.is-active' : ''), {
+                type: 'button', 'aria-label': label(p), 'aria-pressed': String(on),
                 style: { '--c': p.screen },
                 onclick: () => pick(p),
-              });
+              }), p);
             }));
 
           // One quiet line; the full text opens on tap (it is also on the last step and on the PDF)
@@ -1848,23 +2243,43 @@
             onclick: () => removeLayer(curLayer),
           });
 
-          const textInput = CL.h('input.fg-text-input', {
+          // An emptied field takes the layer off the tube but keeps it here: typing again brings back
+          // the same layer (font, colour, place, size) instead of a fresh default one.
+          let parked = null;
+          // grows with its lines, so a two-line name shows both
+          const autosize = () => { textInput.style.height = 'auto'; textInput.style.height = `${textInput.scrollHeight + 3}px`; };
+          // a textarea: Archive names hold line breaks ('cherry\njelly'), which a one-line field drops
+          const textInput = CL.h('textarea.fg-text-input', {
+            rows: 1,
             'aria-label': t('ui.text'),
-            value: curLayer ? curLayer.text.content : '',
+            text: curLayer ? curLayer.text.content : '',
             placeholder: t('ui.textPlaceholder'),
+            // Enter starts a new line; Ctrl/Cmd+Enter finishes (blur fires change, which commits)
+            onkeydown: (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); textInput.blur(); } },
             oninput: () => {
+              autosize();
               const val = textInput.value;
               if (!val.trim() && curLayer) {
+                if (curLayer.locked) return;
+                parked = { layer: curLayer, index: design.layers.indexOf(curLayer) };
                 design.layers = design.layers.filter((l) => l.id !== curLayer.id);
                 curLayer = null;
                 selectedLayerId = null;
                 render2DCanvas();
                 return;
               }
+              if (!val.trim()) return; // nothing to draw yet
+              if (!curLayer && parked) {
+                const at = Math.min(Math.max(parked.index, 0), design.layers.length);
+                design.layers.splice(at, 0, parked.layer);
+                curLayer = parked.layer;
+                selectedLayerId = curLayer.id;
+                parked = null;
+              }
               const isNew = !curLayer;
               const lyr = ensureTextLayer(val);
               lyr.text.content = val;
-              lyr.name = val;
+              lyr.name = val.replace(/\s*\n\s*/g, ' '); // layer lists stay on one line
               refit(lyr);
               render2DCanvas();
               if (isNew) {
@@ -1875,8 +2290,10 @@
                 again.setSelectionRange(again.value.length, again.value.length);
               }
             },
-            onchange: () => { pushHistory(); renderStepPanel(); },
+            // redraw once focus has moved on (Tab), so the control it moved to is the one found again
+            onchange: () => { pushHistory(); setTimeout(() => { if (root.isConnected) renderStepPanel(); }); },
           });
+          queueMicrotask(() => { if (textInput.isConnected) autosize(); }); // once the panel is in the page
 
           const contentSection = CL.h('div.fg-section', null,
             CL.h('div.fg-section-head', null,
@@ -1902,10 +2319,10 @@
             scrubScale: 0.35,
             onInput: (v) => {
               const lyr = ensureTextLayer(textInput.value || 'COSLAB');
-              lyr.x = v / 100;
+              lyr.x = CL.clamp(v / 100, ...xRange(lyr));
               render2DCanvas();
             },
-            onCommit: pushHistory,
+            onCommit: () => { showPos(ensureTextLayer(textInput.value || 'COSLAB')); pushHistory(); },
           });
 
           const yField = createFigmaScrubField({
@@ -1920,13 +2337,15 @@
             scrubScale: 0.35,
             onInput: (v) => {
               const lyr = ensureTextLayer(textInput.value || 'COSLAB');
-              lyr.y = v / 100;
+              lyr.y = CL.clamp(v / 100, ...yRange(lyr));
               render2DCanvas();
             },
-            onCommit: pushHistory,
+            onCommit: () => { showPos(ensureTextLayer(textInput.value || 'COSLAB')); pushHistory(); },
           });
 
           const rotSlider = CL.h('input.fg-range#studioLayerRotSlider', {
+            'data-unit': '°',
+            'aria-valuetext': `${curRot}°`,
             'aria-label': t('ui.rotation'),
             type: 'range',
             min: '-180',
@@ -1936,6 +2355,7 @@
             oninput: () => {
               const lyr = ensureTextLayer(textInput.value || 'COSLAB');
               const val = parseInt(rotSlider.value, 10);
+              setRange(rotSlider, val);
               lyr.rotation = val;
               rotField.input.value = String(val);
               syncPresetActive(val);
@@ -1957,7 +2377,7 @@
             onInput: (v) => {
               const lyr = ensureTextLayer(textInput.value || 'COSLAB');
               lyr.rotation = v;
-              rotSlider.value = String(v);
+              setRange(rotSlider, v);
               syncPresetActive(v);
               render2DCanvas();
             },
@@ -1971,17 +2391,19 @@
             { deg: 180, label: '180°' },
           ];
 
-          const rotSeg = CL.h('div.fg-seg', { style: { flex: '1.35' } },
+          const rotSeg = CL.h('div.fg-seg.is-tight', null,
             PRESETS.map((p) =>
               CL.h('button.fg-seg-btn' + (curRot === p.deg ? '.is-active' : ''), {
                 type: 'button',
                 'data-preset-deg': p.deg,
+                'aria-pressed': String(curRot === p.deg),
+                dir: 'ltr', // keeps '-90°' in order in RTL
                 text: p.label,
                 onclick: () => {
                   const lyr = ensureTextLayer(textInput.value || 'COSLAB');
                   lyr.rotation = p.deg;
                   rotField.input.value = String(p.deg);
-                  rotSlider.value = String(p.deg);
+                  setRange(rotSlider, p.deg);
                   syncPresetActive(p.deg);
                   fadeNext = true; // a one-tap change: the tube blends into it
                   pushHistory();
@@ -1994,6 +2416,7 @@
           function syncPresetActive(deg) {
             rotSeg.querySelectorAll('.fg-seg-btn').forEach((b) => {
               b.classList.toggle('is-active', parseInt(b.dataset.presetDeg, 10) === deg);
+              b.setAttribute('aria-pressed', String(parseInt(b.dataset.presetDeg, 10) === deg));
             });
           }
 
@@ -2098,6 +2521,8 @@
           const curSpacing = curLayer ? Math.round(curLayer.text.spacing ?? 3) : 3;
 
           const sizeSlider = CL.h('input.fg-range#studioLayerSizeSlider', {
+            'data-unit': ' px',
+            'aria-valuetext': `${curSize} px`,
             'aria-label': t('ui.fontSize'),
             type: 'range',
             min: '8',
@@ -2107,6 +2532,7 @@
             oninput: () => {
               const lyr = ensureTextLayer(textInput.value || 'COSLAB');
               const val = parseInt(sizeSlider.value, 10);
+              setRange(sizeSlider, val);
               lyr.text.size = val;
               delete lyr.fit;
               lyr.free = true;
@@ -2132,7 +2558,7 @@
               lyr.text.size = v;
               delete lyr.fit;
               lyr.free = true;
-              sizeSlider.value = String(v);
+              setRange(sizeSlider, v);
               render2DCanvas();
             },
             onCommit: pushHistory,
@@ -2167,6 +2593,7 @@
               ].map((wt) =>
                 CL.h('button.fg-seg-btn' + (curWeight === wt.w ? '.is-active' : ''), {
                   type: 'button',
+                  'aria-pressed': String(curWeight === wt.w),
                   text: wt.label,
                   onclick: () => {
                     const lyr = ensureTextLayer(textInput.value || 'COSLAB');
@@ -2216,14 +2643,27 @@
             max: '100',
             step: '5',
             value: String(curOpacity),
+            // 0 is a real entry (clamped to 10), not a missing one; an empty field mid-retype changes nothing
             oninput: () => {
-              const v = CL.clamp(parseInt(opacityInput.value, 10) || 100, 10, 100);
-              const lyr = ensureTextLayer(textInput.value || 'COSLAB');
-              lyr.opacity = v / 100;
+              const v = readOpacity();
+              if (v == null) return;
+              ensureTextLayer(textInput.value || 'COSLAB').opacity = v / 100;
               render2DCanvas();
             },
-            onchange: pushHistory,
+            // the clamped value is written back only on commit, so it never fights the typing
+            onchange: () => {
+              const lyr = ensureTextLayer(textInput.value || 'COSLAB');
+              const v = readOpacity() ?? Math.round((lyr.opacity ?? 1) * 100);
+              opacityInput.value = String(v);
+              lyr.opacity = v / 100;
+              render2DCanvas();
+              pushHistory();
+            },
           });
+          function readOpacity() {
+            const n = parseInt(opacityInput.value, 10);
+            return Number.isNaN(n) ? null : CL.clamp(n, 10, 100);
+          }
 
           const fillBar = CL.h('div.pt-selected.is-compact', null,
             CL.h('i.pt-selected-swatch', { style: { background: curTxt.screen } }),
@@ -2239,9 +2679,8 @@
 
           const txtColorRow = CL.h('div.dots', null,
             TEXT_CODES.map((code) => CL.pantone.byCode.get(code)).filter(Boolean).map((p) =>
-              CL.h('button.dot' + (curTxt.code === p.code ? '.is-active' : ''), {
+              colourTip(CL.h('button.dot' + (curTxt.code === p.code ? '.is-active' : ''), {
                 type: 'button',
-                title: `${CL.pantone.label(p)} — ${p.name}`,
                 'aria-label': CL.pantone.label(p),
                 'aria-pressed': String(curTxt.code === p.code),
                 style: { '--c': p.screen },
@@ -2254,7 +2693,7 @@
                   render2DCanvas();
                   renderStepPanel();
                 },
-              }))
+              }), p))
           );
 
           const textPicker = CL.PantonePicker({
@@ -2284,10 +2723,7 @@
           }
           stepBody.append(typoSection, layoutSection, fillSection, advancedBox(
             CL.h('div.fg-grid-2', null, xField.el, yField.el),
-            CL.h('div.fg-row', null,
-              CL.h('div', { style: { flex: '0.9', minWidth: 0 } }, rotField.el),
-              rotSeg
-            ),
+            CL.h('div.fg-grid-2', null, rotField.el, rotSeg),
             rotSlider,
             CL.h('div.fg-grid-2', null, sizeField.el, spacingField.el),
             sizeSlider,
@@ -2327,6 +2763,7 @@
                     src: res.src,
                     w: 54,
                     h: (54 * res.h) / res.w,
+                    ratio: res.h / res.w,
                   },
                 };
                 applyLevel(newLayer, 'm');
@@ -2376,9 +2813,8 @@
               delete curGraphic.fit;
               curGraphic.free = true;
               if (isImg) {
-                const ratio = (curGraphic.image.h || v) / (curGraphic.image.w || v);
+                curGraphic.image.h = v * imgRatio(curGraphic.image);
                 curGraphic.image.w = v;
-                curGraphic.image.h = Math.round(v * ratio);
               } else {
                 curGraphic.shape.w = v;
                 if (curGraphic.shape.kind !== 'line') curGraphic.shape.h = v;
@@ -2389,28 +2825,31 @@
             const gxField = createFigmaScrubField({
               id: 'fgInputX',
               prefix: 'X',
+              title: t('ui.hPos'),
               value: curPctX,
               min: 15,
               max: 85,
               unit: '%',
               scrubScale: 0.35,
-              onInput: (v) => { curGraphic.x = v / 100; render2DCanvas(); },
-              onCommit: pushHistory,
+              onInput: (v) => { curGraphic.x = CL.clamp(v / 100, ...xRange(curGraphic)); render2DCanvas(); },
+              onCommit: () => { showPos(curGraphic); pushHistory(); },
             });
             const gyField = createFigmaScrubField({
               id: 'fgInputY',
               prefix: 'Y',
+              title: t('ui.vPos'),
               value: curPctY,
               min: 12,
               max: 88,
               unit: '%',
               scrubScale: 0.35,
-              onInput: (v) => { curGraphic.y = v / 100; render2DCanvas(); },
-              onCommit: pushHistory,
+              onInput: (v) => { curGraphic.y = CL.clamp(v / 100, ...yRange(curGraphic)); render2DCanvas(); },
+              onCommit: () => { showPos(curGraphic); pushHistory(); },
             });
             const gwField = createFigmaScrubField({
               id: 'fgInputGraphicW',
               prefix: 'W',
+              title: t('ui.logoSize'),
               value: curScale,
               min: 14,
               max: 190,
@@ -2419,7 +2858,7 @@
               scrubScale: 0.4,
               showSteppers: true,
               onInput: (v) => {
-                scaleSlider.value = String(v);
+                setRange(scaleSlider, v);
                 applyScale(v);
               },
               onCommit: pushHistory,
@@ -2427,6 +2866,7 @@
             const gRotField = createFigmaScrubField({
               id: 'fgInputRot',
               prefix: '∠',
+              title: t('ui.rotationAngle'),
               value: curRot,
               min: -180,
               max: 180,
@@ -2434,13 +2874,15 @@
               scrubScale: 0.7,
               onInput: (v) => {
                 curGraphic.rotation = v;
-                gRotSlider.value = String(v);
+                setRange(gRotSlider, v);
                 render2DCanvas();
               },
               onCommit: pushHistory,
             });
 
             const scaleSlider = CL.h('input.fg-range', {
+              'data-unit': ' px',
+              'aria-valuetext': `${curScale} px`,
               'aria-label': t('ui.logoSize'),
               type: 'range',
               min: '14',
@@ -2449,6 +2891,7 @@
               value: String(curScale),
               oninput: () => {
                 const v = parseInt(scaleSlider.value, 10);
+                setRange(scaleSlider, v);
                 gwField.input.value = String(v);
                 applyScale(v);
               },
@@ -2456,6 +2899,8 @@
             });
 
             const gRotSlider = CL.h('input.fg-range#studioLayerRotSlider', {
+              'data-unit': '°',
+              'aria-valuetext': `${curRot}°`,
               'aria-label': t('ui.rotation'),
               type: 'range',
               min: '-180',
@@ -2464,6 +2909,7 @@
               value: String(curRot),
               oninput: () => {
                 const v = parseInt(gRotSlider.value, 10);
+                setRange(gRotSlider, v);
                 curGraphic.rotation = v;
                 gRotField.input.value = String(v);
                 render2DCanvas();
@@ -2526,7 +2972,8 @@
             return CL.h('div.flow-summary-row', null,
               CL.h('i', { style: { background: pt ? pt.screen : '#ccc' } }),
               CL.h('span', { text: t(part === 'cap' ? 'flow.cap' : 'flow.body') }),
-              CL.h('strong', { text: `${t(CL.pantone.surfaceKey(p))} · ${CL.pantone.describeFill(p.fill)}` })
+              // the codes read left to right in every language, so 'A → B' keeps its order in RTL
+              CL.h('strong', null, `${t(CL.pantone.surfaceKey(p))} · `, CL.h('bdi', { dir: 'ltr', text: CL.pantone.describeFill(p.fill) }))
             );
           };
           const textLayers = (design.layers || []).filter((l) => l.type === 'text' && l.visible !== false);
@@ -2554,6 +3001,8 @@
         }
 
         function refreshAll() {
+          // undo/redo swap the design: keep the name field in step
+          titleInput.value = design.name || t('editor.untitled');
           syncPartChips();
           render2DCanvas();
           renderStepPanel();
@@ -2568,6 +3017,7 @@
         // Figma Workspace Keyboard Shortcuts (Undo/Redo, Zoom +/-/0, Space Pan, Arrow Nudge)
         let nudgePending = false;
         const onKeyDown = (e) => {
+          if (e.key === 'Escape' && tipIsOn()) hideColourTip(true); // dismissable without moving (WCAG 1.4.13)
           const ae = document.activeElement;
           const isEditingInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(ae?.tagName) || !!ae?.isContentEditable;
 
@@ -2603,6 +3053,20 @@
 
           if (isEditingInput) return;
 
+          // Plain +/- zoom too, as the zoom button tooltips say (not on a slider knob, whose own keys win)
+          if (!e.ctrlKey && !e.metaKey && !e.altKey && !ae?.closest?.('[role="slider"]')) {
+            if (e.key === '+' || e.key === '=') {
+              setZoom(zoomLevel * 1.2, { smooth: true });
+              e.preventDefault();
+              return;
+            }
+            if (e.key === '-') {
+              setZoom(zoomLevel / 1.2, { smooth: true });
+              e.preventDefault();
+              return;
+            }
+          }
+
           // Space on a focused button or link presses it; only elsewhere does it start panning
           const onControl = !!ae?.closest?.('button, a[href], summary, [role="slider"], [role="radio"]');
           if (e.code === 'Space' && !isSpaceDown && !onControl) {
@@ -2622,17 +3086,18 @@
             return;
           }
 
-          // Arrow nudge active layer
-          if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+          // Arrow nudge active layer (not in the colour step: no layer is shown selected there, so the
+          // arrows belong to the panel's dots, radios and knobs)
+          if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key) && STEPS[activeStepIdx].id !== 'colors') {
             const lyr = getActiveTargetLayer();
             if (lyr && !lyr.locked) {
               const step = e.shiftKey ? 0.04 : 0.01;
-              const layout = CL.models.layout(design.model);
-              const safe = layout[lyr.part]?.safe || { minX: 0.16, maxX: 0.84, minY: 0.14, maxY: 0.86 };
-              if (e.key === 'ArrowLeft') lyr.x = CL.clamp((lyr.x ?? 0.5) - step, safe.minX, safe.maxX);
-              if (e.key === 'ArrowRight') lyr.x = CL.clamp((lyr.x ?? 0.5) + step, safe.minX, safe.maxX);
-              if (e.key === 'ArrowUp') lyr.y = CL.clamp((lyr.y ?? 0.5) - step, safe.minY, safe.maxY);
-              if (e.key === 'ArrowDown') lyr.y = CL.clamp((lyr.y ?? 0.5) + step, safe.minY, safe.maxY);
+              const [x0, x1] = xRange(lyr);
+              const [y0, y1] = yRange(lyr);
+              if (e.key === 'ArrowLeft') lyr.x = CL.clamp((lyr.x ?? 0.5) - step, x0, x1);
+              if (e.key === 'ArrowRight') lyr.x = CL.clamp((lyr.x ?? 0.5) + step, x0, x1);
+              if (e.key === 'ArrowUp') lyr.y = CL.clamp((lyr.y ?? 0.5) - step, y0, y1);
+              if (e.key === 'ArrowDown') lyr.y = CL.clamp((lyr.y ?? 0.5) + step, y0, y1);
               e.preventDefault();
               nudgePending = true;
               render2DCanvas();
@@ -2659,10 +3124,22 @@
         window.addEventListener('keydown', onKeyDown);
         window.addEventListener('keyup', onKeyUp);
 
+        // the pill lives on body: hide it with the old page instead of through the leave fade
+        const onTipRoute = () => hideColourTip(true);
+        window.addEventListener('hashchange', onTipRoute);
+
         return () => {
           window.removeEventListener('keydown', onKeyDown);
           window.removeEventListener('keyup', onKeyUp);
+          window.removeEventListener('hashchange', onTipRoute);
+          window.removeEventListener('beforeunload', onUnload);
+          if (CL.leaveGuard === leaveGuard) CL.leaveGuard = null;
+          hideColourTip(true);
+          window.removeEventListener('scroll', onTipScroll, true);
+          if (tipNode) { tipNode.remove(); tipNode = null; }
           if (preview3DInstance) preview3DInstance.dispose();
+          logoURLs.forEach((url) => URL.revokeObjectURL(url));
+          logoURLs.clear();
         };
       },
     };

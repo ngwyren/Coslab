@@ -1,6 +1,33 @@
 /* Korean dictionary */
 (function () {
   I18N.register('ko', {
+    // Pantone colour names on screen (factory documents keep the English names in pantone.js)
+    colours: {
+      "Opaque White": "불투명 화이트 잉크",
+      "186 C": "클래식 레드",
+      "1945 C": "체리",
+      "7622 C": "브릭",
+      "7427 C": "베리",
+      "7418 C": "로제",
+      "7416 C": "코랄",
+      "7625 C": "칠리",
+      "4995 C": "더스티 로즈",
+      "7430 C": "페탈",
+      "4985 C": "피그",
+      "5125 C": "플럼",
+      "Clear": "투명",
+      "White": "솔리드 화이트",
+      "4685 C": "누드",
+      "7521 C": "시나몬",
+      "7506 C": "크림",
+      "7527 C": "아이보리",
+      "7541 C": "포슬린",
+      "Cool Gray 1 C": "미스트",
+      "Cool Gray 11 C": "그라파이트",
+      "Black 6 C": "누아르",
+      "871 C": "골드 (메탈릭)",
+      "877 C": "실버 (메탈릭)",
+    },
     common: {
       skip: '본문으로 바로가기', confirm: '확인', cancel: '취소', delete: '삭제', edit: '편집',
       save: '디자인 저장', download: '다운로드', copy: '복제', close: '닫기', back: '뒤로가기',
@@ -10,12 +37,18 @@
       home: 'CosLab', design: '디자인', gallery: '갤러리', myDesigns: '내 디자인', settings: '설정', start: '디자인 시작하기',
     },
     footer: {
+      address: "주소: {v}", bizNo: "사업자등록번호: {v}",
       tagline: 'Of the lips by the people for the beauty. 한국 유일의 립 컬러 전문 연구소 (OEM / ODM).',
       explore: '플랫폼', studio: '스튜디오', mfg: '연구소 & 제조공장', rights: 'All rights reserved.',
       status: '한국 유일의 립 컬러 전문 연구소',
       backToTop: '맨 위로 이동 ↑',
     },
     home: {
+      alt1: "햇살 가득한 거실 커피 테이블 위의 립글로스 용기",
+      alt2: "투명 케이스에 담긴 아이섀도 팔레트 두 개",
+      alt3: "따뜻한 햇살이 드는 방 안의 대형 립글로스 용기",
+      alt4: "두 개의 암석 사이에 떠 있는 립글로스 용기",
+      worksLabel: "COSLAB 스튜디오",
       eyebrow: 'SEOUL BESPOKE LIPTINT',
       manifesto1: 'Of the lips by the people for the beauty. 한국 유일의 립 컬러 전문 연구소.',
       launchStudio: 'Start Design →',
@@ -104,14 +137,6 @@
     },
     templates: {
       'blank-liptint': "클린 캔버스", 'blank-liptintDesc': "순백 베이스",
-      blank: '클린 캔버스', blankDesc: '자유롭게 디자인을 시작할 수 있는 순백의 캔버스.',
-      noir: '스튜디오 느와르', noirDesc: '선명한 흑백 대비 타이포그래피와 고광택 에나멜 마감.',
-      ivory: '아이보리 & 골드', ivoryDesc: '따뜻한 아이보리와 우아한 필기체 영문 레터링.',
-      monogram: '로열 모노그램', monogramDesc: '원형 엠블럼과 클래식 유러피안 타이포그래피.',
-      sunset: '듀오톤 선셋', sunsetDesc: '활기찬 코랄 핑크 선셋 그라데이션과 시그니처 폰트.',
-      luxe: '길디드 임페리얼', luxeDesc: '전기도금 샴페인 골드와 딥 블랙의 럭셔리 매칭.',
-      blush: '블러쉬 벨벳', blushDesc: '로맨틱 파스텔 핑크와 감각적인 하트 엠블럼.',
-      line: '바우하우스 라인', lineDesc: '버전 넘버링과 미니멀한 그래픽 분할선.',
     },
     editor: {
       untitled: '제목 없는 립스틱', view2D: '2D 평면 뷰', view3D: '실시간 3D 뷰',
@@ -120,10 +145,10 @@
       exportPng: '투명 배경', exportJpg: '단색 배경',
       exportPdf: '생산 사양서', exportSvg: '편집 가능한 벡터',
       exporting: '제작용 에셋 생성 중...', exported: '파일이 성공적으로 내보내졌습니다!',
-      exportFailed: '내보내기에 실패했습니다. 다시 시도해주세요.', saved: '내 디자인 보관함에 저장되었습니다!',
+      exportFailed: '내보내기에 실패했습니다. 다시 시도해주세요.', saved: '내 디자인에 저장되었습니다!',
       quotaWarning: '브라우저 저장공간이 부족합니다. PDF/SVG로 백업하세요.',
       partsShort: { base: "몸체", cap: "캡", ring: "링" },
-      parts: { cap: '립스틱 캡 (Up Liptint)', base: '하단 바디 (Button Liptint)', sleeve: '내부 금속 슬리브', bullet: '립스틱 제형' },
+      parts: { cap: '립스틱 캡 (Up Liptint)', base: '하단 바디 (Button Liptint)' },
       tabs: { model: '모델 형태', colors: '컬러 & 피니시', text: '타이포그래피', graphics: '그래픽 & 로고 (Nano Banana)', layers: '레이어 & 변형' },
       colors: {
         title: '색상 및 그라데이션', sub: '일러스트레이터처럼 직관적인 클릭형 팔레트와 선형 그라데이션을 지원합니다.',
@@ -156,12 +181,13 @@
       title: '패키징 쇼케이스 갤러리', subtitle: '아래의 모든 제품 이미지는 템플릿입니다. 원하는 이미지를 클릭하여 즉시 수정하거나 고해상도 자산을 다운로드하세요.',
       editAsTemplate: '이 디자인 커스텀하기', downloadAssets: '패키지 자산 다운로드',
       autoUpdateNote: 'COSLAB R&D 및 제조 공장에서 생산된 최신 샘플 배치가 자동으로 업데이트됩니다.',
-      filterAll: '전체 스타일', filterMinimal: '미니멀', filterLuxury: '럭셔리 / 골드', filterGradient: '그라데이션', filterTypographic: '타이포그래피',
+      filterAll: '전체 스타일',
     },
     myDesigns: {
       title: '내 립스틱 디자인 컬렉션', subtitle: '현재 브라우저에 안전하게 보관된 맞춤형 립스틱 패키지 목록입니다.',
       newDesign: '새 립스틱 만들기', emptyTitle: '저장된 디자인이 없습니다', emptyDesc: '샘플 갤러리를 둘러보거나 스튜디오에서 새 립스틱을 직접 디자인해보세요.',
       lastModified: '수정일: {date}', editDesign: '에디터에서 열기', deleteConfirm: '정말로 이 디자인을 삭제하시겠습니까?',
+      copySuffix: " (사본)", duplicated: "복제되었습니다", deleted: "삭제되었습니다",
     },
     settings: {
       title: '스튜디오 환경 설정', subtitle: '작업 언어, 디스플레이 테마 및 생산 의뢰자 정보를 설정합니다.',
@@ -180,6 +206,7 @@
     },
     // editor, colour picker and render dialog
     ui: {
+      render: "렌더", qualityStudio: "스튜디오", inkCode: "{code} (잉크)",
       lightTheme: "라이트 테마",
       darkTheme: "다크 테마",
       mainNav: "주요 메뉴",
@@ -231,6 +258,9 @@
       top: "위 색",
       colourToChange: "바꿀 색",
       swap: "위아래 바꾸기",
+      midpoint: "그라데이션 중간점 (더블클릭 또는 Enter: 50%)",
+      blendTopHint: "위 (더블클릭 또는 Enter: 100%)", blendBottomHint: "아래 (더블클릭 또는 Enter: 0%)",
+      designName: "디자인 이름",
       transparentLabel: "투명",
       transparent: "투명",
       deleteText: "텍스트 삭제",
@@ -285,6 +315,7 @@
       emailCopied: "이메일을 복사했습니다: {mail}",
       copyColour: "색상 코드 복사",
       colourCopied: "복사했습니다: {code}",
+      pasteColour: "{code} 붙여넣기",
     },
   });
 })();

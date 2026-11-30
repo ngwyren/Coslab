@@ -143,35 +143,55 @@
     return c;
   }
 
-  /** Still picture of the 3D container (front view, slightly turned). */
-  async function renderCanvas3D(design, { background = null, pixelRatio = 2 } = {}) {
+  /** An off-screen 3D view for stills. Several stills can share one (a new WebGL context, environment
+   *  and shaders for each picture cost ~200 ms); close() frees it. */
+  async function openShotView({ pixelRatio = 2 } = {}) {
     await CL.loadThree();
     const host = CL.h('div', { 'aria-hidden': 'true', style: { position: 'fixed', left: '-5000px', top: '0', width: '1000px', height: '1400px', pointerEvents: 'none' } });
     document.body.append(host);
     let view = null;
     try {
       view = new CL.Preview3D(host, { autoRotate: false, interactive: false });
+      if (!view.ok) throw new Error('3D unavailable');
       view.renderer.setPixelRatio(pixelRatio);
       view._resize();
-      if (!(await view.setDesign(design))) throw new Error('3D model missing');
-      view.rotY = view.targetRotY = -0.3;
-      view.rotX = view.targetRotX = 0.08;
-      cancelAnimationFrame(view._raf); // draw this frame now, even in a background tab
-      view._loop(performance.now());
-      const src = view.renderer.domElement;
-      const c = document.createElement('canvas');
-      c.width = src.width;
-      c.height = src.height;
-      const ctx = c.getContext('2d');
-      if (background) {
-        ctx.fillStyle = background;
-        ctx.fillRect(0, 0, c.width, c.height);
-      }
-      ctx.drawImage(src, 0, 0);
-      return c;
-    } finally {
-      if (view) view.dispose();
+    } catch (e) {
+      if (view && view.ok) view.dispose();
       host.remove();
+      throw e;
+    }
+    return { view, close() { view.dispose(); host.remove(); } };
+  }
+
+  /** One still from a shot view (front view, slightly turned). */
+  async function shotFrom(view, design, background = null) {
+    if (!(await view.setDesign(design))) throw new Error('3D model missing');
+    view._goHome(); // the same framing as a fresh view, whatever the view showed before
+    view.rotY = view.targetRotY = -0.3;
+    view.rotX = view.targetRotX = 0.08;
+    cancelAnimationFrame(view._raf); // draw this frame now, even in a background tab
+    view._loop(performance.now());
+    cancelAnimationFrame(view._raf); // _loop queued its next frame: an idle shot view draws nothing
+    const src = view.renderer.domElement;
+    const c = document.createElement('canvas');
+    c.width = src.width;
+    c.height = src.height;
+    const ctx = c.getContext('2d');
+    if (background) {
+      ctx.fillStyle = background;
+      ctx.fillRect(0, 0, c.width, c.height);
+    }
+    ctx.drawImage(src, 0, 0);
+    return c;
+  }
+
+  /** Still picture of the 3D container (front view, slightly turned). */
+  async function renderCanvas3D(design, { background = null, pixelRatio = 2 } = {}) {
+    const shot = await openShotView({ pixelRatio });
+    try {
+      return await shotFrom(shot.view, design, background);
+    } finally {
+      shot.close();
     }
   }
 
@@ -222,6 +242,9 @@
     if (fill && fill.type === 'linear') {
       const g = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
       fill.stops.forEach((s) => g.addColorStop(s.o, s.c));
+      // the blend's midpoint (the diamond on the blend bar): half and half there
+      const st = fill.stops, a = st[0], b = st[st.length - 1];
+      if (fill.mid && st.length === 2) g.addColorStop(CL.clamp(a.o + (b.o - a.o) * CL.render.midOf(fill), 0, 1), CL.color.mix(a.c, b.c, 0.5));
       ctx.fillStyle = g;
     } else {
       ctx.fillStyle = (fill && fill.color) || '#ccc';
@@ -271,7 +294,8 @@
     ctx.font = `500 40px ${UI}`;
     ctx.fillStyle = '#736e65';
     ctx.textAlign = 'right';
-    ctx.fillText('LIPTINT MANUFACTURING SPECIFICATION SHEET', W - 160, 210);
+    // headings in the sheet's language, like its rows; maxWidth keeps a long one off 'COSLAB KOREA'
+    ctx.fillText(t('pdf.title'), W - 160, 210, W - 320 - 600);
     ctx.textAlign = 'left';
 
     ctx.fillStyle = '#e5dfd5';
@@ -295,7 +319,7 @@
     y += 76;
     ctx.font = `400 36px ${UI}`;
     ctx.fillStyle = '#736e65';
-    ctx.fillText(`Batch Ref: COSLAB-${CL.models.getModel(design.model).name} · ${CL.formatDate(Date.now())}`, x, y);
+    ctx.fillText(`COSLAB-${CL.models.getModel(design.model).name} · ${CL.formatDate(Date.now())}`, x, y);
 
     const model = CL.models.getModel(design.model);
     const rows = [
@@ -324,7 +348,7 @@
 
     ctx.fillStyle = '#171615';
     ctx.font = `700 44px ${UI}`;
-    ctx.fillText('Liptint Components & Finishes', x, y);
+    ctx.fillText(t('pdf.parts'), x, y, W - 160 - x);
     y += 76;
 
     const partsList = [
@@ -350,14 +374,14 @@
 
     ctx.fillStyle = '#171615';
     ctx.font = `700 44px ${UI}`;
-    ctx.fillText('Typography & Vector Artwork Layers', x, y);
+    ctx.fillText(t('pdf.layers'), x, y, W - 160 - x);
     y += 72;
 
     const layers = (design.layers || []).filter((l) => l.visible);
     if (!layers.length) {
       ctx.fillStyle = '#8a8479';
       ctx.font = `400 34px ${UI}`;
-      ctx.fillText('— No surface artwork applied —', x, y);
+      ctx.fillText(`— ${t('editor.layers.empty')} —`, x, y, W - 160 - x);
     }
     layers.slice(0, 7).forEach((l, i) => {
       ctx.fillStyle = '#9c9589';
@@ -368,7 +392,7 @@
       ctx.font = `400 34px ${UI}`;
       let label = l.type === 'text'
         ? `“${l.text.content}” · ${l.text.font} ${l.text.size}pt · ${CL.pantone.label(CL.pantone.of({ color: l.text.color, pantone: l.text.pantone }, { ink: true }), true)}`
-        : l.type === 'image' ? 'Logo Graphic (Nano Banana Model Cleaned)' : `${t('editor.shapes.' + l.shape.kind)} shape`;
+        : l.type === 'image' ? t('landing.step4') + (l.name ? ` · ${l.name}` : '') : t('editor.shapes.' + l.shape.kind);
 
       if (label.length > 74) label = label.slice(0, 72) + '…';
       ctx.fillText(label, x + 80, y);
@@ -401,7 +425,7 @@
     g.font = `500 40px ${UI}`;
     g.fillStyle = '#736e65';
     g.textAlign = 'right';
-    g.fillText('LIPTINT PRINT ARTWORK · FRONT AREA', W - 160, 210);
+    g.fillText(t('pdf.artwork'), W - 160, 210, W - 320 - 600);
     g.textAlign = 'left';
 
     g.fillStyle = '#e5dfd5';
@@ -502,6 +526,8 @@
     rasterize,
     renderCanvas,
     renderCanvas3D,
+    openShotView,
+    shotFrom,
     renderFlatCanvas,
     renderArtCanvas,
     buildSpecPages,

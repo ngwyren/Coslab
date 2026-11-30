@@ -141,9 +141,15 @@
     return L;
   }
 
+  /** Number in the page language (decimal comma in FR/ES/VI, grouping for the MOQ). */
+  function num(v) {
+    try { return new Intl.NumberFormat(I18N.meta.locale).format(v); } catch (e) { return String(v); }
+  }
+
   /** e.g. "Ø26.7 × 60.5 mm" or "20 × 20 × 71 mm" */
   function sizeLabel(m) {
-    return m.shape === 'round' ? `Ø${m.w} × ${m.h} mm` : `${m.w} × ${m.w} × ${m.h} mm`;
+    const w = num(m.w), h = num(m.h);
+    return m.shape === 'round' ? `Ø${w} × ${h} mm` : `${w} × ${w} × ${h} mm`;
   }
 
   function materialLabel(m) {
@@ -156,11 +162,11 @@
   /** `brief`: only what helps a customer choose (the PDF lists everything). */
   function specRows(m, brief = false) {
     const rows = [
-      [t('models.capacity'), m.capacity],
+      [t('models.capacity'), String(m.capacity).replace(/\d+(?:\.\d+)?/, (v) => num(+v))], // '4.5 ml' → '4,5 ml' in FR
       [t('models.size'), sizeLabel(m)],
       [t('models.structure'), `${t('models.single')} · ${t('models.' + m.shape)}`],
       [t('models.material'), materialLabel(m)],
-      [t('models.moq'), `${m.moq.toLocaleString('en-US')} ${t('models.ea')}`],
+      [t('models.moq'), `${num(m.moq)} ${t('models.ea')}`],
     ];
     return brief ? rows.slice(0, 2) : rows;
   }

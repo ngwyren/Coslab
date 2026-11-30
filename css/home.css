@@ -60,6 +60,11 @@
   font-weight: 700;
   line-height: 0.86;
   letter-spacing: -0.06em;
+  /* give back the space between the words that the tight tracking takes away */
+  word-spacing: 0.12em;
+  /* the trailing tracking after R and the C's side bearing push the ink ~0.046em right of the box
+     centre; em-based, so it follows the size fitTitle sets (phones reset it below) */
+  translate: -0.046em 0;
   font-kerning: none; /* spacing below is measured without kerning */
   white-space: nowrap;
   width: max-content;
@@ -87,7 +92,7 @@
 
 /* Phones: stack the two words and put a smaller action in the middle */
 @media (max-width: 640px) {
-  .lp-title { text-align: center; line-height: 0.9; }
+  .lp-title { text-align: center; line-height: 0.9; translate: none; }
   .lp-title-word { display: block; }
   .lp-hero-note { justify-content: center; margin-top: 28px; }
   .lp-hero-cta { height: 46px; padding-inline: 22px; font-size: 15px; gap: 8px; }
@@ -223,6 +228,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .lp-title, .lp-hero-note { animation: none !important; }
+  /* the active name changes colour only, it does not slide in */
+  .lp-ss-name { transition: color 0.45s var(--ease); }
+  .lp-ss-name.is-active, [dir="rtl"] .lp-ss-name.is-active { transform: none; }
 }
 
 /* ---------- Design route: static silhouette picker ---------- */
@@ -235,6 +243,8 @@
   outline: none;
 }
 .lp-ss-stage.is-static .lp-ss-head h2 { font-size: 15px; }
+/* same title scale as Archive / Saved (.page-head h1) */
+.design-pick .lp-ss-head h1 { font-size: clamp(28px, 3.8vw, 44px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; color: var(--text); }
 .lp-ss-stage.is-static .lp-ss-name { cursor: pointer; }
 /* tube entrance replays every time a visual becomes active */
 .lp-ss-visual.is-active .lp-ss-tube { animation: lpSsIn 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
@@ -278,6 +288,8 @@
 .lp-ss-name:hover .lp-ss-thumb { opacity: 1; filter: none; }
 
 /* ---------- 2. Works grid: edge to edge, tight gutters, images only ---------- */
+/* #/works, #/about, #/media land below the sticky header, with a little air */
+#worksSection, #about, #media { scroll-margin-top: calc(var(--header-h) + 16px); }
 .lp-works {
   display: flex;
   flex-direction: column;
@@ -322,7 +334,7 @@
 .lp-ct-side { gap: 20px; min-height: 0; justify-content: flex-start; }
 .lp-ct-list { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: clamp(12px, 2vw, 32px); }
 .lp-ct-group { display: flex; flex-direction: column; min-height: 0; }
-.lp-ct-group h3 { font-size: 13px; font-weight: 500; color: var(--muted); padding: 0 14px 8px; }
+.lp-ct-group h3 { font-size: 13px; font-weight: 500; color: var(--muted); padding: 0 6px 8px; } /* on the thumbnails' edge (the row's 6px padding) */
 .lp-ct {
   flex: 1 1 0;
   min-height: 56px;
@@ -364,6 +376,7 @@
 @media (max-width: 900px) {
   .lp-ct-text small { display: none; }
   .lp-ct { padding: 6px 8px; gap: 8px; }
+  .lp-ct-group h3 { padding-inline: 8px; }
 }
 @media (max-width: 640px) {
   .lp-ss-stage.is-static.is-static { height: auto; min-height: 0; grid-template-rows: auto auto; }
@@ -391,3 +404,6 @@
 .lp-ct-specs { display: flex; gap: 20px; font-size: 16px; }
 .lp-ct-specs > div { display: block; }
 .lp-ct-name { margin-bottom: 4px; }
+
+/* RTL: "4.5 ml" and "Ø22.3 × 75 mm" keep their reading order, like the other specs */
+[dir="rtl"] .lp-ct-specs dd { unicode-bidi: plaintext; }

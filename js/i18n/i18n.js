@@ -31,7 +31,9 @@
     if (s === undefined) s = lookup(dicts.en, key);
     if (s === undefined) return key;
     if (vars && typeof s === 'string') {
-      s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? vars[k] : m));
+      // in RTL a code like "186 C" would be reordered by the sentence around it: isolate it (FSI…PDI)
+      const rtl = document.documentElement.dir === 'rtl';
+      s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] === undefined ? m : rtl ? '\u2068' + vars[k] + '\u2069' : vars[k]));
     }
     return s;
   }

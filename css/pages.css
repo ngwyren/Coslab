@@ -13,7 +13,7 @@
 }
 .page-head-row {
   display: flex;
-  align-items: baseline;
+  align-items: center; /* the button centres on the title, not on its text baseline */
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
@@ -30,479 +30,6 @@
   color: var(--muted);
   max-width: 480px;
   line-height: 1.4;
-}
-
-/* ---------- Hero Section (2-Column Swiss Architectural Grid) ---------- */
-.hero {
-  padding-block: 64px 56px;
-  position: relative;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg);
-}
-.hero-grid {
-  display: grid;
-  grid-template-columns: 1.4fr 1fr;
-  align-items: end;
-  gap: 40px;
-}
-.hero-meta-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.orchard-eyebrow {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--muted);
-  display: inline-block;
-  margin-bottom: 10px;
-}
-.hero-title-block h1 {
-  font-size: clamp(44px, 7.5vw, 96px);
-  font-weight: 800;
-  line-height: 0.92;
-  letter-spacing: -0.04em;
-  color: var(--text);
-}
-.hero-aside-block {
-  display: grid;
-  gap: 20px;
-  justify-items: start;
-  padding-bottom: 4px;
-}
-.orchard-manifesto {
-  font-size: clamp(16px, 1.6vw, 22px);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  line-height: 1.35;
-  color: var(--text-2);
-  max-width: 420px;
-}
-.hero-actions-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-/* ---------- Section Meta Header ---------- */
-.section-meta-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 24px;
-  flex-wrap: wrap;
-}
-.section-meta-head h2 {
-  font-size: clamp(24px, 3vw, 36px);
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.08;
-}
-
-/* ---------- Massive Full-Bleed Editorial Campaign Visual (Tràn Viền) ---------- */
-/* ---------- Massive Full-Bleed Editorial Campaign Visual (Tràn Viền 4K) ---------- */
-.fullbleed-campaign-section {
-  width: 100%;
-  padding: 0;
-  margin: 0;
-  border-bottom: 1px solid var(--border);
-  background: #f5f3ef;
-  overflow: hidden;
-  position: relative;
-}
-.fullbleed-campaign-carousel {
-  display: block;
-  position: relative;
-  width: 100%;
-  height: clamp(440px, 80vh, 860px);
-  overflow: hidden;
-  background: #f3f0ea;
-}
-.campaign-slide {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1), transform 1.2s cubic-bezier(0.16, 1, 0.3, 1);
-  transform: scale(1.025);
-  will-change: opacity, transform;
-}
-.campaign-slide.is-active {
-  opacity: 1;
-  pointer-events: all;
-  transform: scale(1);
-}
-.campaign-slide-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 48%;
-  display: block;
-  image-rendering: -webkit-optimize-contrast;
-  image-rendering: high-quality;
-  transition: transform 1.4s var(--ease-framer);
-  will-change: transform;
-}
-.campaign-slide:hover .campaign-slide-img {
-  transform: scale(1.03);
-}
-.campaign-nav-overlay {
-  position: absolute;
-  bottom: 28px;
-  left: 0;
-  right: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-inline: clamp(16px, 4vw, 56px);
-  pointer-events: none;
-  z-index: 10;
-}
-.campaign-nav-tabs {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  padding: 5px 8px;
-  border-radius: var(--r-pill);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  pointer-events: all;
-}
-.campaign-tab-btn {
-  border: none;
-  background: transparent;
-  padding: 6px 14px;
-  border-radius: var(--r-pill);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--muted);
-  cursor: pointer;
-  transition: all 0.25s var(--ease-framer);
-  white-space: nowrap;
-}
-.campaign-tab-btn:hover {
-  color: #111111;
-  background: rgba(0, 0, 0, 0.05);
-}
-.campaign-tab-btn.is-active {
-  background: #111111;
-  color: #ffffff;
-}
-.campaign-cta-pill {
-  pointer-events: all;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 24px;
-  border-radius: var(--r-pill);
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  color: #111111;
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  text-decoration: none;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  transition: all 0.3s var(--ease-framer);
-}
-.campaign-cta-pill:hover {
-  transform: translateY(-2px);
-  background: #ffffff;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.18);
-}
-
-/* ---------- Editorial 4K Diptych (Bespoke Duo & Macro Detail) ---------- */
-.orchard-diptych-section {
-  padding-block: 64px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-}
-.diptych-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 24px;
-  margin-top: 24px;
-}
-.diptych-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  border-radius: 18px;
-  overflow: hidden;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  text-decoration: none;
-  color: inherit;
-  transition: transform 0.4s var(--ease-framer), box-shadow 0.4s var(--ease-framer), border-color 0.3s ease;
-}
-.diptych-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.08);
-  border-color: var(--text);
-}
-.diptych-media {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  overflow: hidden;
-  background: #edeae4;
-}
-.diptych-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  image-rendering: -webkit-optimize-contrast;
-  image-rendering: high-quality;
-  display: block;
-  transition: transform 0.9s var(--ease-framer);
-  will-change: transform;
-}
-.diptych-card:hover .diptych-img {
-  transform: scale(1.04);
-}
-.diptych-badge {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  padding: 5px 12px;
-  border-radius: var(--r-pill);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: #111111;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
-}
-.diptych-info {
-  padding: 22px 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.diptych-info h3 {
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--text);
-  margin: 0;
-}
-.diptych-info p {
-  font-size: 13px;
-  color: var(--muted);
-  line-height: 1.5;
-  margin: 0;
-}
-.diptych-action {
-  margin-top: 8px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text);
-}
-@media (max-width: 820px) {
-  .diptych-grid {
-    grid-template-columns: 1fr;
-  }
-  .campaign-nav-overlay {
-    flex-direction: column;
-    gap: 12px;
-    align-items: center;
-    bottom: 20px;
-  }
-  .campaign-nav-tabs {
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-}
-
-/* ---------- 3x2 Standards Architectural Bento Grid ---------- */
-.orchard-standards-section {
-  padding-block: 56px;
-  border-bottom: 1px solid var(--border);
-  content-visibility: auto;
-  contain-intrinsic-size: 1px 320px;
-}
-.standards-bento-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-}
-.orchard-std-cell {
-  display: grid;
-  gap: 8px;
-  padding: 22px 24px;
-  border-radius: var(--r-lg);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  transition: transform 0.45s var(--ease-framer), border-color 0.3s var(--ease-in-out-framer), box-shadow 0.45s var(--ease-framer);
-}
-.orchard-std-cell:hover {
-  transform: translateY(-4px);
-  border-color: var(--text);
-  box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.07);
-}
-.orchard-std-cell .orchard-table-tag {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.orchard-std-cell h3 {
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  color: var(--text);
-}
-.orchard-std-cell p {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--muted);
-  letter-spacing: 0.02em;
-}
-
-/* ---------- 3-Column Compact Research / Journal Grid ---------- */
-.orchard-journal-section {
-  padding-block: 56px;
-  border-bottom: 1px solid var(--border);
-  content-visibility: auto;
-  contain-intrinsic-size: 1px 240px;
-}
-.orchard-journal-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-}
-.orchard-journal-card {
-  display: grid;
-  gap: 10px;
-  padding: 22px 24px;
-  border-radius: var(--r-lg);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  transition: transform 0.45s var(--ease-framer), box-shadow 0.45s var(--ease-framer), border-color 0.3s var(--ease-in-out-framer);
-  cursor: pointer;
-}
-.orchard-journal-card:hover {
-  transform: translateY(-4px);
-  border-color: var(--text);
-  box-shadow: 0 14px 30px -10px rgba(0, 0, 0, 0.08);
-}
-.journal-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.orchard-journal-date {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.journal-arrow {
-  font-size: 13px;
-  color: var(--muted);
-  transition: transform 0.3s var(--ease-framer), color 0.3s ease;
-}
-.orchard-journal-card:hover .journal-arrow {
-  transform: translate(2px, -2px);
-  color: var(--text);
-}
-.orchard-journal-card h4 {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  line-height: 1.3;
-}
-.orchard-journal-card p {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--muted);
-}
-
-/* ---------- Horizontal Split Connect Bar ---------- */
-.orchard-connect-section {
-  padding-block: 48px;
-  border-bottom: 1px solid var(--border);
-  content-visibility: auto;
-  contain-intrinsic-size: 1px 160px;
-}
-.orchard-connect-box {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 28px 36px;
-  border-radius: var(--r-lg);
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  flex-wrap: wrap;
-}
-.connect-copy {
-  display: grid;
-  gap: 4px;
-}
-.orchard-connect-box h2 {
-  font-size: clamp(20px, 2.4vw, 28px);
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.15;
-  color: var(--text);
-  margin: 0;
-}
-.orchard-connect-box p {
-  font-size: 13px;
-  color: var(--muted);
-  margin: 0;
-}
-.orchard-connect-form {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  max-width: 380px;
-}
-.orchard-connect-form .input {
-  height: 40px;
-  border-radius: var(--r-pill);
-  padding-inline: 16px;
-  font-size: 13px;
-  background: var(--surface);
-  flex: 1;
-}
-.orchard-connect-form .btn {
-  height: 40px;
-  padding-inline: 20px;
-  border-radius: var(--r-pill);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
 }
 
 /* ---------- Design Setup Page (5-Col & 4-Col Grids) ---------- */
@@ -636,6 +163,7 @@
 }
 .gallery-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* a long name ellipsizes instead of widening the card */
   gap: 4px;
   background: transparent;
   user-select: none;
@@ -643,7 +171,7 @@
 .gallery-media {
   position: relative;
   aspect-ratio: 4 / 5;
-  border-radius: var(--r-lg);
+  border-radius: 33px; /* same corners as the Archive cards (.sc-media) */
   background: var(--tint, var(--surface-2));
   overflow: hidden;
   cursor: pointer;
@@ -695,9 +223,10 @@
   gap: 8px;
 }
 .gallery-meta {
+  flex: 1 1 auto;
   min-width: 0;
 }
-.gallery-meta h4 {
+.gallery-meta h2 {
   font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -708,6 +237,13 @@
 .gallery-meta p {
   font-size: 12px;
   color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Saved cards carry four action icons; wider columns leave room for the name */
+#myDesignsContent .gallery-grid {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
 }
 
 /* ---------- Responsive Breakpoints ---------- */
@@ -725,10 +261,6 @@
   }
 }
 @media (max-width: 860px) {
-  .hero-grid {
-    grid-template-columns: 1fr;
-    gap: 20px;
-  }
   .bento-span-7,
   .bento-span-5,
   .bento-span-4 {
@@ -737,10 +269,6 @@
   }
   .bento-span-7 {
     grid-column: span 12;
-  }
-  .standards-bento-grid,
-  .orchard-journal-grid {
-    grid-template-columns: 1fr 1fr;
   }
   .settings-bento-grid {
     grid-template-columns: 1fr;
@@ -758,21 +286,12 @@
     grid-column: span 12;
     height: 300px;
   }
-  .standards-bento-grid,
-  .orchard-journal-grid,
   .setup-grid.grid-5,
   .setup-grid.grid-4,
   .gallery-grid.grid-4,
   .settings-brand-grid,
   .lang-grid-pills {
     grid-template-columns: 1fr;
-  }
-  .orchard-connect-box {
-    padding: 22px;
-  }
-  .orchard-connect-form {
-    flex-direction: column;
-    align-items: stretch;
   }
 }
 
@@ -842,7 +361,8 @@
   justify-content: space-between;
   gap: 10px;
   height: var(--pill);
-  padding: 7px 7px 7px 19px; /* the name sits clear of the round end, the + button nests in the other */
+  padding-block: 7px;
+  padding-inline: 18px 7px; /* the name sits clear of the round end on the labels' edge, the + button nests in the other */
   border-radius: 23px;
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.5),
@@ -851,7 +371,7 @@
   transition: box-shadow 0.4s ease;
 }
 .sc-title { min-width: 0; }
-.sc-title h4 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-title h2 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sc-title p { font-size: 12px; color: var(--muted); }
 
 /* + that turns into × */
@@ -883,10 +403,11 @@
 .sc-glass .sc-label { color: rgba(0, 0, 0, 0.55); }
 .sc-glass .sc-actions { padding: 12px 0 6px; }
 /* the action row keeps to the edges of the rows above it: the button runs from their left edge with
-   its name in the middle (as a pill of its own width, the name stood in from the labels above),
-   and the round download button ends on their right edge */
+   its name in the middle (as a pill of its own width, the name stood in from the labels above);
+   the round download button matches the × below and sits directly above it (both centres 23px
+   from the bar's end: the rows' 18px inset - 11px = the toggle's 7px inset) */
 .sc-glass .sc-actions .btn { flex: 1; --h: 36px; }
-.sc-glass .sc-actions .icon-btn { width: 36px; height: 36px; border-radius: 50%; color: #111; background: rgba(0, 0, 0, 0.07); }
+.sc-glass .sc-actions .icon-btn { width: 32px; height: 32px; margin-inline-end: -11px; border-radius: 50%; color: #111; background: rgba(0, 0, 0, 0.07); }
 .sc-glass .sc-actions .icon-btn:hover { background: rgba(0, 0, 0, 0.13); }
 /* open: the pill's rim gives way to a thin line between the details and the name */
 .sc-card.is-open .sc-bar { box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.06); }
@@ -908,6 +429,9 @@
 .sc-row:first-child { margin-top: 6px; }
 .sc-label { color: var(--muted); white-space: nowrap; }
 .sc-value { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; text-align: end; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the Silhouette value: name and size wrap onto two lines rather than being cut; one piece too long still ends in an ellipsis */
+.sc-value:has(> .sc-nw) { flex-wrap: wrap; justify-content: flex-end; row-gap: 2px; white-space: normal; }
+.sc-nw { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .sc-swatch { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); }
 .sc-actions {
   display: flex;
@@ -926,9 +450,8 @@
 }
 .sc-card.is-open .sc-row:nth-child(1) { transition-delay: 0.12s; }
 .sc-card.is-open .sc-row:nth-child(2) { transition-delay: 0.2s; }
-.sc-card.is-open .sc-row:nth-child(3) { transition-delay: 0.28s; }
-.sc-card.is-open .sc-row:nth-child(4) { transition-delay: 0.36s; }
-.sc-card.is-open .sc-actions { transition-delay: 0.44s; }
+/* two rows, then the actions one 0.08s step later */
+.sc-card.is-open .sc-actions { transition-delay: 0.28s; }
 
 @media (prefers-reduced-motion: reduce) {
   .sc-card, .sc-row, .sc-actions, .sc-toggle, .sc-tube, .sc-tube .sc-blur, .sc-glass, .sc-bar { transition: none !important; }
@@ -962,12 +485,16 @@
 .vault-empty { display: grid; place-items: center; min-height: 46vh; font-size: 17px; color: var(--muted); text-align: center; }
 
 /* Saved designs: 3D picture on the card, one row of actions beside the name */
-.gallery-tube.is-3d { inset: 0 0 9%; }
-.gallery-shot { height: 100%; width: auto; max-width: 100%; object-fit: contain; animation: framerFadeIn 0.35s var(--ease-framer) both; transition: transform 0.7s var(--ease-framer); }
+/* a fixed row, so the shot's height:100% fits the tube instead of growing the row (and getting cut) */
+.gallery-tube.is-3d { inset: 0 0 9%; grid-template-rows: minmax(0, 1fr); }
+.gallery-shot { height: 100%; width: auto; max-width: 100%; object-fit: contain; transition: transform 0.7s var(--ease-framer); }
+/* only a picture just made fades in; cached ones are there at once when the list is rebuilt */
+.gallery-shot.is-new { animation: framerFadeIn 0.35s var(--ease-framer) both; }
 .gallery-card:hover .gallery-shot { transform: translateY(-6px) scale(1.02); }
+@media (prefers-reduced-motion: reduce) { .gallery-shot { transition: none; } .gallery-card:hover .gallery-shot { transform: none; } }
 .gallery-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 
-/* Full-width pages: the card grid gains columns on wide screens so cards keep a sensible size */
-@media (min-width: 1500px) { .gallery-grid.grid-4 { grid-template-columns: repeat(5, 1fr); } }
+/* Full-width pages: the card grid gains columns on wide screens so cards keep a sensible size;
+   the counts (3, 4, 6, 9) all divide the 36 Archive cards, so the last row is never left part-empty */
 @media (min-width: 1900px) { .gallery-grid.grid-4 { grid-template-columns: repeat(6, 1fr); } }
-@media (min-width: 2500px) { .gallery-grid.grid-4 { grid-template-columns: repeat(8, 1fr); } }
+@media (min-width: 2500px) { .gallery-grid.grid-4 { grid-template-columns: repeat(9, 1fr); } }

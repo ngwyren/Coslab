@@ -182,7 +182,8 @@
     return `translate(${CL.round(c.x, 3)} ${CL.round(c.y, 3)}) rotate(${CL.round(layer.rotation || 0, 3)})${sx < 0 || sy < 0 ? ` scale(${sx} ${sy})` : ''}`;
   }
 
-  function layerMarkup(layer, rect, interactive) {
+  /** imageSrc: optional src -> URL mapper (the Studio swaps big data URLs for blob: URLs) */
+  function layerMarkup(layer, rect, interactive, imageSrc) {
     if (!layer.visible) return '';
     let inner = '';
     if (layer.type === 'text') inner = textMarkup(layer.text, rect, layer.rotation, !!layer.free);
@@ -192,7 +193,9 @@
       const maxW = safe.w - 4, maxH = safe.h - 4;
       const scale = layer.free ? 1 : Math.min(1, maxW / (im.w || 40), maxH / (im.h || 40));
       const w = CL.round(im.w * scale, 1), h = CL.round(im.h * scale, 1);
-      inner = `<image href="${im.src}" xlink:href="${im.src}" x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"/>`;
+      // the live Studio writes the picture once; files and the PDF keep xlink:href for older readers
+      const src = imageSrc ? imageSrc(im.src) : im.src;
+      inner = `<image href="${src}"${interactive ? '' : ` xlink:href="${src}"`} x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet"/>`;
     } else if (layer.type === 'shape') {
       inner = shapeMarkup(layer.shape);
     }
@@ -225,6 +228,32 @@
   const clearedGLSL = (t) => `((smoothstep(${(-FADE_REACH).toFixed(4)}, ${(1 + FADE_REACH).toFixed(4)}, ${t}) - ${FADE_LO.toFixed(6)}) / ${FADE_SPAN.toFixed(6)})`;
   /** Evenly spaced points along a blend, close enough for a drawn gradient to follow the curve. */
   const FADE_STEPS = Array.from({ length: 13 }, (_, i) => i / 12);
+
+  /* The blend's midpoint (the diamond between the two stops on the blend bar, as in Illustrator):
+     where along the blend the two ends are mixed half and half, 0 … 1 from the bottom stop
+     (default 0.5). The blend is bent with the same curve as a CSS colour hint, u^(ln 0.5 / ln mid),
+     so the bar (drawn with a CSS hint), the 2D drawing, the 3D view and the HQ render agree. */
+  const midOf = (fill) => {
+    const m = fill && fill.type === 'linear' ? +fill.mid : NaN;
+    return m > 0 && m < 1 ? CL.clamp(m, 0.05, 0.95) : 0.5;
+  };
+  const midPow = (fill) => Math.log(0.5) / Math.log(midOf(fill));
+  /** Position u along the blend (0 … 1, bottom stop to top stop) → how far the blend has got there. */
+  const midWarp = (u, fill) => Math.pow(CL.clamp(u, 0, 1), midPow(fill));
+
+  /* An opaque blend's own soft curve (0 … 1 of the way from the bottom colour to the top one),
+     unchanged at mid 0.5. ONE curve for the 2D drawing, the live 3D view (softGLSL, per pixel) and
+     the HQ render (a texture baked from solidMix), so all of them put the blend in the same place. */
+  const SOFT = [[0, 0], [0.04, 0], [0.28, 0.18], [0.5, 0.5], [0.72, 0.82], [0.96, 1], [1, 1]];
+  const soft = (x) => { for (let i = 1; i < SOFT.length; i++) if (x <= SOFT[i][0]) { const [x0, y0] = SOFT[i - 1], [x1, y1] = SOFT[i]; return y0 + (y1 - y0) * (x - x0) / (x1 - x0); } return 1; };
+  /** Position t along the blend (0 … 1, bottom stop to top stop) → share of the top colour. */
+  const solidMix = (t, fill) => soft(midWarp(t, fill));
+  /** soft() in GLSL, for a float expression x in 0 … 1 (piecewise linear through SOFT). */
+  const softGLSL = (x) => SOFT.slice(1).reduceRight((rest, [x1, y1], k) => {
+    const [x0, y0] = SOFT[k];
+    const seg = `(${y0.toFixed(4)} + ${((y1 - y0) / (x1 - x0)).toFixed(6)} * (${x} - ${x0.toFixed(4)}))`;
+    return rest === null ? seg : `(${x} <= ${x1.toFixed(4)} ? ${seg} : ${rest})`;
+  }, null);
 
   function fillColors(fill) {
     if (!fill) return ['#b85c66', '#b85c66'];
@@ -274,6 +303,8 @@
     const st = p.fill && p.fill.type === 'linear' && p.fill.stops ? p.fill.stops : null;
     const gA = st ? CL.clamp(+st[0].o || 0, 0, 1) : 0, gB = st ? CL.clamp(st[st.length - 1].o == null ? 1 : +st[st.length - 1].o, 0, 1) : 1;
     const at = (t) => CL.round(gA + (Math.max(gB, gA + 0.01) - gA) * t, 4);
+    // the midpoint bends the blend: stops sit evenly along it, each takes the colour of its bent place
+    const w = (t) => midWarp(t, p.fill);
     const vGrad = (gid, stops) => defs.push(`<linearGradient id="${gid}" x1="0" y1="1" x2="0" y2="0">${stops}</linearGradient>`);
 
     if (surface === 'clear') {
@@ -305,21 +336,23 @@
           // a colour into Transparent: solid colour that clears up along clearFade, the same curve as
           // the blend bar, the 3D view and the studio render; the clear end is really see-through
           // (the page behind shows), with only a faint milky backing left under the colour
-          const dens = (t) => clearFade(flip ? 1 - t : t);
+          const dens = (t) => clearFade(flip ? 1 - w(t) : w(t));
           vGrad(id, FADE_STEPS.map((t) => `<stop offset="${at(t)}" stop-color="${A}" stop-opacity="${CL.round(dens(t), 3)}"/>`).join(''));
           vGrad(id + '-w', FADE_STEPS.map((t) => `<stop offset="${at(t)}" stop-color="#ffffff" stop-opacity="${CL.round(0.04 + 0.3 * dens(t), 3)}"/>`).join(''));
           m += shape(rect, `url(#${id}-w)`);
         } else {
           // two tints in clear plastic: tinted all the way, over an even milky backing
           const ops = [0.95, 0.8, 0.5, 0.26, 0.18];
-          vGrad(id, [[0, 0], [0.3, 0.25], [0.6, 0.65], [0.85, 1], [1, 1]].map(([t, k], i) => `<stop offset="${at(t)}" stop-color="${CL.color.mix(A, B, k)}" stop-opacity="${ops[i]}"/>`).join(''));
+          const KS = [[0, 0], [0.3, 0.25], [0.6, 0.65], [0.85, 1], [1, 1]];
+          const lerpAt = (x, col) => { for (let i = 1; i < KS.length; i++) if (x <= KS[i][0]) { const f = (x - KS[i - 1][0]) / (KS[i][0] - KS[i - 1][0]); return col(i - 1) + (col(i) - col(i - 1)) * f; } return col(KS.length - 1); };
+          vGrad(id, FADE_STEPS.map((t) => { const x = w(t); return `<stop offset="${at(t)}" stop-color="${CL.color.mix(A, B, lerpAt(x, (i) => KS[i][1]))}" stop-opacity="${CL.round(lerpAt(x, (i) => ops[i]), 3)}"/>`; }).join(''));
           m += shape(rect, '#ffffff', ' fill-opacity="0.4"');
         }
         m += shape(rect, `url(#${id})`);
         m += shape(rect, 'none', ` stroke="${CL.color.mix(A, '#ffffff', 0.35)}" stroke-opacity="0.45" stroke-width="1.4"`);
       }
     } else if (surface === 'solid-gradient') {
-      vGrad(id, `<stop offset="${at(0.04)}" stop-color="${cA}"/><stop offset="${at(0.28)}" stop-color="${CL.color.mix(cA, cB, 0.18)}"/><stop offset="${at(0.5)}" stop-color="${CL.color.mix(cA, cB, 0.5)}"/><stop offset="${at(0.72)}" stop-color="${CL.color.mix(cA, cB, 0.82)}"/><stop offset="${at(0.96)}" stop-color="${cB}"/>`);
+      vGrad(id, FADE_STEPS.map((t) => `<stop offset="${at(t)}" stop-color="${CL.color.mix(cA, cB, solidMix(t, p.fill))}"/>`).join(''));
       m += shape(rect, `url(#${id})`);
     } else if (surface === 'shimmer') {
       vGrad(id, `<stop offset="0" stop-color="${cA}"/><stop offset="1" stop-color="${CL.color.mix(cB, '#ffffff', 0.18)}"/>`);
@@ -364,7 +397,7 @@
     defs.push(`<clipPath id="${u}-clip-base">${partShape(L.baseShell, '#000')}</clipPath>`);
     defs.push(`<clipPath id="${u}-safe-cap"><rect x="${L.cap.safe.x}" y="${L.cap.safe.y}" width="${L.cap.safe.w}" height="${L.cap.safe.h}" rx="4"/></clipPath>`);
     defs.push(`<clipPath id="${u}-safe-base"><rect x="${L.base.safe.x}" y="${L.base.safe.y}" width="${L.base.safe.w}" height="${L.base.safe.h}" rx="4"/></clipPath>`);
-    const layersOf = (part) => (design.layers || []).filter((l) => l.part === part).map((l) => layerMarkup(l, L[part], inter)).join('');
+    const layersOf = (part) => (design.layers || []).filter((l) => l.part === part).map((l) => layerMarkup(l, L[part], inter, opts.imageSrc)).join('');
     /** Artwork on a part is cut at the dashed safe zone, also when it was sized by hand. */
     const artwork = (part) => `<g clip-path="url(#${u}-safe-${part})"${inter ? ` data-layers="${part}"` : ''}>${layersOf(part)}</g>`;
 
@@ -425,10 +458,8 @@
       const plug = `<rect x="${n2(cx - plugW / 2)}" y="${n2(plugTop)}" width="${n2(plugW)}" height="${n2(Math.max(plugBot - plugTop, 2))}" rx="${n2(0.8 * k)}" fill="#f6f8fa" fill-opacity=".85" ${edge}/>`
         + glint(cx - plugW * 0.25, plugTop + 3, plugBot - 3, 0.8);
       // filled with lip colour, the wand is hidden in it (only its top shows in the neck)
-      // with a lip colour, or a colour on the clear body itself, the brush is left out
-      const brush = !prod && !fillColors(P.base.fill).some((c) => CL.pantone.nearest(c).code !== 'Clear');
-      if (isClear(P.base)) innerBase = cavity + neck + (brush ? rod + tip : '');
-      if (isClear(P.cap)) innerCap = neck + (brush ? rod : '') + plug;
+      if (isClear(P.base)) innerBase = prod ? rod + tip + cavity + neck : cavity + neck + rod + tip;
+      if (isClear(P.cap)) innerCap = neck + rod + plug;
     }
 
     // 1. Base (Thân son)
@@ -551,5 +582,10 @@
     clearFade,
     clearedGLSL,
     FADE_STEPS,
+    midOf,
+    midPow,
+    midWarp,
+    solidMix,
+    softGLSL,
   };
 })(window.CL);

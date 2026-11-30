@@ -52,7 +52,7 @@
     deleteDesign(id) { write(K.designs, read(K.designs, []).filter((d) => d.id !== id)); },
     duplicateDesign(id) {
       const d = this.getDesign(id); if (!d) return null;
-      const c = CL.clone(d); c.id = null; c.createdAt = null; c.name = (c.name || '') + ' (copy)';
+      const c = CL.clone(d); c.id = null; c.createdAt = null; c.name = (c.name || '') + t('myDesigns.copySuffix');
       return this.saveDesign(c);
     },
 

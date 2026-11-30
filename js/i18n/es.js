@@ -1,6 +1,33 @@
 /* Spanish dictionary */
 (function () {
   I18N.register('es', {
+    // Pantone colour names on screen (factory documents keep the English names in pantone.js)
+    colours: {
+      "Opaque White": "Tinta blanca opaca",
+      "186 C": "Rojo clásico",
+      "1945 C": "Cereza",
+      "7622 C": "Ladrillo",
+      "7427 C": "Baya",
+      "7418 C": "Rosé",
+      "7416 C": "Coral",
+      "7625 C": "Chile",
+      "4995 C": "Rosa empolvado",
+      "7430 C": "Pétalo",
+      "4985 C": "Higo",
+      "5125 C": "Ciruela",
+      "Clear": "Transparente",
+      "White": "Blanco sólido",
+      "4685 C": "Nude",
+      "7521 C": "Canela",
+      "7506 C": "Crema",
+      "7527 C": "Marfil",
+      "7541 C": "Porcelana",
+      "Cool Gray 1 C": "Niebla",
+      "Cool Gray 11 C": "Grafito",
+      "Black 6 C": "Negro",
+      "871 C": "Oro (metálico)",
+      "877 C": "Plata (metálico)",
+    },
     common: {
       skip: 'Saltar al contenido', confirm: 'Confirmar', cancel: 'Cancelar', delete: 'Eliminar', edit: 'Editar',
       save: 'Guardar diseño', download: 'Descargar', copy: 'Duplicar', close: 'Cerrar', back: 'Volver',
@@ -10,12 +37,18 @@
       home: 'CosLab', design: 'Diseño', gallery: 'Galería', myDesigns: 'Mis diseños', settings: 'Ajustes', start: 'Diseñar labial',
     },
     footer: {
+      address: "Dirección: {v}", bizNo: "Número de registro mercantil: {v}",
       tagline: 'Estudio de formulación e ingeniería OEM/ODM de liptint a medida. Laboratorio en Seúl, tolerancia de molde de 0.1mm.',
       explore: 'Plataforma', studio: 'Estudio', mfg: 'Fabricación', rights: 'Todos los derechos reservados.',
       status: 'LABORATORIO CERTIFICADO CGMP & ISO 22716 · ACTIVO',
       backToTop: 'VOLVER ARRIBA ↑',
     },
     home: {
+      alt1: "Tarros de brillo labial sobre una mesa de centro en un salón soleado",
+      alt2: "Dos paletas de sombras en estuches transparentes",
+      alt3: "Tarro de brillo labial gigante en una sala cálida y soleada",
+      alt4: "Tarro de brillo labial suspendido entre dos formas rocosas",
+      worksLabel: "Estudio COSLAB",
       eyebrow: 'SEOUL BESPOKE LIPTINT',
       manifesto1: 'Diseño y prototipado de tintes labiales coreanos.',
       launchStudio: 'Start Design →',
@@ -104,14 +137,6 @@
     },
     templates: {
       'blank-liptint': "Lienzo limpio", 'blank-liptintDesc': "Base blanca pura",
-      blank: 'Lienzo en Blanco', blankDesc: 'Superficie limpia para diseñar con total libertad.',
-      noir: 'Studio Noir', noirDesc: 'Alto contraste en blanco y negro con acabado esmaltado brillante.',
-      ivory: 'Marfil y Oro Champán', ivoryDesc: 'Elegancia serena con caligrafía cursiva refinada.',
-      monogram: 'Monograma Real', monogramDesc: 'Emblema circular e insignia de tipografía clásica europea.',
-      sunset: 'Atardecer Bicolor', sunsetDesc: 'Degradado radiante en tonos cálidos con tipografía enérgica.',
-      luxe: 'Imperial Dorado', luxeDesc: 'Tapa en baño de oro y cuerpo negro profundo.',
-      blush: 'Terciopelo Blush', blushDesc: 'Tono pastel romántico con sutil detalle de corazón.',
-      line: 'Líneas Bauhaus', lineDesc: 'Numeración moderna y líneas de división minimalistas.',
     },
     editor: {
       untitled: 'Labial sin título', view2D: 'Vista Plana 2D', view3D: 'Vista 3D en Vivo',
@@ -123,7 +148,7 @@
       exportFailed: 'Error al exportar, inténtalo de nuevo.', saved: '¡Diseño guardado en Mis diseños!',
       quotaWarning: 'Espacio del navegador limitado; por favor exporta tus archivos.',
       partsShort: { base: "Cuerpo", cap: "Tapa", ring: "Anillo" },
-      parts: { cap: 'Tapa superior (Up Liptint)', base: 'Cuerpo inferior (Button Liptint)', sleeve: 'Anillo metálico interior', bullet: 'Barra de labial' },
+      parts: { cap: 'Tapa superior (Up Liptint)', base: 'Cuerpo inferior (Button Liptint)' },
       tabs: { model: 'Modelo', colors: 'Color y Acabado', text: 'Tipografía', graphics: 'Logos e IA (Nano Banana)', layers: 'Capas y Alineación' },
       colors: {
         title: 'Colores y Degradados', sub: 'Selecciona tonos o crea degradados como en Illustrator mediante clic directo.',
@@ -156,12 +181,13 @@
       title: 'Galería de Envases', subtitle: 'Cada una de las imágenes inferiores es una plantilla interactiva viva. Haz clic para editarla directamente o descarga los archivos al instante.',
       editAsTemplate: 'Personalizar este diseño', downloadAssets: 'Descargar archivos de producción',
       autoUpdateNote: 'La galería se actualiza automáticamente con las últimas muestras producidas en COSLAB.',
-      filterAll: 'Todos los estilos', filterMinimal: 'Minimalista', filterLuxury: 'Lujo / Oro', filterGradient: 'Degradado', filterTypographic: 'Tipográfico',
+      filterAll: 'Todos los estilos',
     },
     myDesigns: {
       title: 'Mis Diseños Guardados', subtitle: 'Tus creaciones de labiales almacenadas localmente en tu navegador.',
       newDesign: 'Crear nuevo labial', emptyTitle: 'Aún no has guardado ningún diseño', emptyDesc: 'Explora nuestra galería o ingresa al estudio para crear tu primer modelo.',
       lastModified: 'Actualizado: {date}', editDesign: 'Abrir en el editor', deleteConfirm: '¿Seguro que deseas eliminar este diseño?',
+      copySuffix: " (copia)", duplicated: "Duplicado", deleted: "Eliminado",
     },
     settings: {
       title: 'Ajustes del Estudio', subtitle: 'Configuración del idioma de trabajo, aspecto visual y datos de tu marca.',
@@ -180,6 +206,7 @@
     },
     // editor, colour picker and render dialog
     ui: {
+      render: "Renderizar", qualityStudio: "Estudio", inkCode: "{code} (tinta)",
       lightTheme: "Tema claro",
       darkTheme: "Tema oscuro",
       mainNav: "Navegación principal",
@@ -231,6 +258,9 @@
       top: "Arriba",
       colourToChange: "Color a cambiar",
       swap: "Intercambiar arriba y abajo",
+      midpoint: "Punto medio del degradado (doble clic o Intro: 50 %)",
+      blendTopHint: "Arriba (doble clic o Intro: 100 %)", blendBottomHint: "Abajo (doble clic o Intro: 0 %)",
+      designName: "Nombre del diseño",
       transparentLabel: "Transparente",
       transparent: "Transparente",
       deleteText: "Eliminar texto",
@@ -285,6 +315,7 @@
       emailCopied: "Correo copiado: {mail}",
       copyColour: "Copiar código de color",
       colourCopied: "Copiado: {code}",
+      pasteColour: "Pegar {code}",
     },
   });
 })();

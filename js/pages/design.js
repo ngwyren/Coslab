@@ -40,8 +40,9 @@
           CL.h('strong', { text: m.name })
         ));
       const items = FORMS.map(item);
-      const group = (shape) => CL.h('div.lp-ct-group', null,
-        CL.h('h3', { text: t('models.' + shape) }),
+      // a listbox may hold option groups, not headings: the label stays visible but names the group
+      const group = (shape) => CL.h('div.lp-ct-group', { role: 'group', 'aria-labelledby': 'ct-g-' + shape },
+        CL.h('h3', { id: 'ct-g-' + shape, role: 'presentation', text: t('models.' + shape) }),
         FORMS.map((m, i) => (m.shape === shape ? items[i] : null)).filter(Boolean));
 
       const visual = CL.h('div.lp-ct-visual');
@@ -99,9 +100,21 @@
       /** Fetch the other containers one by one while the page is idle, so switching is instant. */
       let preloaded = false;
       async function preloadRest() {
-        if (preloaded || (navigator.connection && navigator.connection.saveData)) return;
+        const net = navigator.connection;
+        // ~0.5 MB a model: not on metered or slow links (hovering still loads the one asked for)
+        if (preloaded || (net && (net.saveData || /^(slow-2g|2g|3g)$/.test(net.effectiveType || '')))) return;
         preloaded = true;
-        for (const m of FORMS) {
+        // the active container's neighbours first, then outwards
+        const n = FORMS.length, order = [];
+        for (let d = 1; d < n && order.length < n - 1; d++) {
+          for (const i of [active + d, active - d]) {
+            const m = FORMS[((i % n) + n) % n];
+            if (!order.includes(m) && m !== FORMS[active]) order.push(m);
+          }
+        }
+        for (const m of order) {
+          // one at a time, while the page is idle, so it never competes with the visible preview
+          await new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 2000 }) : setTimeout(r, 200)));
           if (!alive) return;
           await CL.Preview3D.preload(m.id);
         }
@@ -120,12 +133,14 @@
         items.forEach((el, k) => {
           el.classList.toggle('is-active', k === active);
           el.setAttribute('aria-selected', String(k === active));
+          // one Tab stop for the whole list (roving tabindex); the arrows move inside it
+          el.tabIndex = k === active ? 0 : -1;
         });
         // phones: the list is a horizontal strip — keep the selected container in view
         const strip = items[active].closest('.lp-ct-list');
         if (strip && strip.scrollWidth > strip.clientWidth + 4) {
           const a = items[active].getBoundingClientRect(), b = strip.getBoundingClientRect();
-          strip.scrollBy({ left: a.left + a.width / 2 - (b.left + b.width / 2), behavior: shown < 0 ? 'auto' : 'smooth' });
+          strip.scrollBy({ left: a.left + a.width / 2 - (b.left + b.width / 2), behavior: shown < 0 || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
         }
         name.textContent = m.name;
         specs.replaceChildren(...CL.models.specRows(m, true).map(([k, v]) => CL.h('div', null, CL.h('dt.sr-only', { text: k }), CL.h('dd', { text: v }))));
@@ -154,9 +169,14 @@
 
       const onKey = (e) => {
         if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+        // only from the picker itself (or nothing focused): the arrows must not change the choice
+        // while focus is in the header, the language menu or the footer
+        if (e.target !== document.body && !stage.contains(e.target)) return;
         const dir = document.dir === 'rtl' ? -1 : 1;
-        if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { setActive(active + (e.key === 'ArrowRight' ? dir : 1)); e.preventDefault(); }
-        if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { setActive(active - (e.key === 'ArrowLeft' ? dir : 1)); e.preventDefault(); }
+        const inList = items.includes(document.activeElement);
+        const move = (to) => { setActive(to); if (inList) items[active].focus({ preventScroll: true }); e.preventDefault(); };
+        if (e.key === 'ArrowDown' || e.key === 'ArrowRight') move(active + (e.key === 'ArrowRight' ? dir : 1));
+        if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') move(active - (e.key === 'ArrowLeft' ? dir : 1));
         if (e.key === 'Enter' && !e.target.closest('button, a')) start();
       };
       window.addEventListener('keydown', onKey);

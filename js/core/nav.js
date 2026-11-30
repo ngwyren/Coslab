@@ -14,7 +14,7 @@
     { href: '#/my-designs', route: 'my-designs', key: 'nav.myDesigns' },
   ];
 
-  let nav, indicator, toggle, overlay, isOpen = false, lastFocus = null;
+  let nav, indicator, toggle, overlay, isOpen = false, lastFocus = null, hideT;
 
   /* ---------- Desktop sliding indicator ---------- */
   function moveIndicatorTo(el, instant) {
@@ -83,16 +83,26 @@
     toggle.setAttribute('aria-expanded', String(isOpen));
     toggle.setAttribute('aria-label', isOpen ? t('common.close') : t('ui.menu'));
     toggle.classList.toggle('is-open', isOpen);
+    const label = toggle.querySelector('.nav-toggle-label');
+    if (label) label.textContent = t('ui.menu');
+    overlay.setAttribute('aria-label', t('ui.menu'));
   }
+
+  // While the menu covers the page, what is behind it is out of reach (Tab, screen readers); the
+  // header stays live, since its toggle closes the menu
+  const BEHIND = ['.skip-link', '#app', '#siteFooter'];
+  const setBehindInert = (on) => BEHIND.forEach((sel) => { const el = document.querySelector(sel); if (el) el.inert = on; });
 
   function open() {
     if (isOpen) return;
+    clearTimeout(hideT);
     isOpen = true;
     lastFocus = document.activeElement;
     buildOverlay();
     overlay.hidden = false;
     void overlay.offsetWidth; // start transition from closed state
     document.body.classList.add('nav-ov-open');
+    setBehindInert(true);
     setToggleUI();
     setTimeout(() => overlay.querySelector('.nav-ov-link')?.focus({ preventScroll: true }), 120);
   }
@@ -101,8 +111,12 @@
     if (!isOpen) return;
     isOpen = false;
     document.body.classList.remove('nav-ov-open');
+    setBehindInert(false);
     setToggleUI();
-    setTimeout(() => { if (!isOpen) overlay.hidden = true; }, 420);
+    // wait out the 0.55s clip-path close (layout.css); a reopen clears this timer
+    clearTimeout(hideT);
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    hideT = setTimeout(() => { if (!isOpen) overlay.hidden = true; }, reduce ? 0 : 580);
     if (lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
   }
 
@@ -119,12 +133,13 @@
     });
     nav.addEventListener('focusout', (e) => { if (!nav.contains(e.relatedTarget)) sync(); });
 
-    toggle.innerHTML = '<span class="nav-toggle-label">Menu</span><span class="nav-toggle-bars"><i></i><i></i></span>';
+    toggle.innerHTML = '<span class="nav-toggle-label"></span><span class="nav-toggle-bars"><i></i><i></i></span>';
     toggle.setAttribute('aria-controls', 'navOverlay');
     toggle.addEventListener('click', () => (isOpen ? close() : open()));
 
-    overlay = CL.h('div.nav-overlay#navOverlay', { hidden: true });
+    overlay = CL.h('div.nav-overlay#navOverlay', { hidden: true, role: 'dialog' });
     document.body.appendChild(overlay);
+    setToggleUI(); // the label in the page's language
 
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen) close(); });
     window.addEventListener('resize', CL.debounce(() => {

@@ -1,6 +1,33 @@
 /* French dictionary */
 (function () {
   I18N.register('fr', {
+    // Pantone colour names on screen (factory documents keep the English names in pantone.js)
+    colours: {
+      "Opaque White": "Encre blanche opaque",
+      "186 C": "Rouge classique",
+      "1945 C": "Cerise",
+      "7622 C": "Brique",
+      "7427 C": "Baie",
+      "7418 C": "Rosé",
+      "7416 C": "Corail",
+      "7625 C": "Piment",
+      "4995 C": "Vieux rose",
+      "7430 C": "Pétale",
+      "4985 C": "Figue",
+      "5125 C": "Prune",
+      "Clear": "Transparent",
+      "White": "Blanc opaque",
+      "4685 C": "Nude",
+      "7521 C": "Cannelle",
+      "7506 C": "Crème",
+      "7527 C": "Ivoire",
+      "7541 C": "Porcelaine",
+      "Cool Gray 1 C": "Brume",
+      "Cool Gray 11 C": "Graphite",
+      "Black 6 C": "Noir",
+      "871 C": "Or (métallisé)",
+      "877 C": "Argent (métallisé)",
+    },
     common: {
       skip: 'Passer au contenu', confirm: 'Confirmer', cancel: 'Annuler', delete: 'Supprimer', edit: 'Modifier',
       save: 'Enregistrer', download: 'Télécharger', copy: 'Dupliquer', close: 'Fermer', back: 'Retour',
@@ -10,12 +37,18 @@
       home: 'CosLab', design: 'Conception', gallery: 'Galerie', myDesigns: 'Mes créations', settings: 'Paramètres', start: 'Créer un rouge',
     },
     footer: {
+      address: "Adresse : {v}", bizNo: "N° d’immatriculation : {v}",
       tagline: 'Studio d\'ingénierie et de fabrication OEM/ODM de liptint sur mesure. Laboratoire à Séoul, tolérance moule 0,1 mm.',
       explore: 'Plateforme', studio: 'Studio', mfg: 'Fabrication', rights: 'Tous droits réservés.',
       status: 'LABO CERTIFIÉ CGMP & ISO 22716 · ACTIF',
       backToTop: 'HAUT DE PAGE ↑',
     },
     home: {
+      alt1: "Pots de gloss sur une table basse dans un salon ensoleillé",
+      alt2: "Deux palettes de fards à paupières dans des boîtiers transparents",
+      alt3: "Pot de gloss géant dans une pièce chaude et ensoleillée",
+      alt4: "Pot de gloss suspendu entre deux formes rocheuses",
+      worksLabel: "Studio COSLAB",
       eyebrow: 'SEOUL BESPOKE LIPTINT',
       manifesto1: 'Conception & prototypage de lip tint coréen.',
       launchStudio: 'Start Design →',
@@ -104,14 +137,6 @@
     },
     templates: {
       'blank-liptint': "Toile vierge", 'blank-liptintDesc': "Base blanc pur",
-      blank: 'Toile Vierge', blankDesc: 'Base blanche épurée pour créer librement.',
-      noir: 'Studio Noir', noirDesc: 'Contraste noir et blanc architectural avec laque brillante.',
-      ivory: 'Ivoire & Or Pâle', ivoryDesc: 'Élégance minérale et calligraphie anglaise raffinée.',
-      monogram: 'Monogramme Royal', monogramDesc: 'Insigne circulaire et typographie éditoriale européenne.',
-      sunset: 'Dégradé Crépuscule', sunsetDesc: 'Alliance vibrante de nuances corail et typographie signature.',
-      luxe: 'Impérial Doré', luxeDesc: 'Capot or galvanisé et fourreau noir profond.',
-      blush: 'Velours Poudré', blushDesc: 'Tons pastel romantiques avec délicat motif cœur.',
-      line: 'Ligne Bauhaus', lineDesc: 'Numérotation épurée et filets graphiques architecturés.',
     },
     editor: {
       untitled: 'Rouge sans titre', view2D: 'Vue Déroulée 2D', view3D: 'Rendu 3D Temps Réel',
@@ -123,7 +148,7 @@
       exportFailed: 'Échec de l’export, veuillez réessayer.', saved: 'Création enregistrée dans Mes créations !',
       quotaWarning: 'Mémoire locale saturée ; pensez à exporter vos PDF.',
       partsShort: { base: "Corps", cap: "Capuchon", ring: "Bague" },
-      parts: { cap: 'Capot supérieur (Up Liptint)', base: 'Fourreau inférieur (Button Liptint)', sleeve: 'Bague métallique intérieure', bullet: 'Bâton de rouge' },
+      parts: { cap: 'Capot supérieur (Up Liptint)', base: 'Fourreau inférieur (Button Liptint)' },
       tabs: { model: 'Modèle', colors: 'Couleurs & Finis', text: 'Typographie', graphics: 'Logos & IA (Nano Banana)', layers: 'Calques & Alignement' },
       colors: {
         title: 'Couleurs et Dégradés', sub: 'Sélectionnez des teintes ou composez des dégradés comme dans Illustrator.',
@@ -156,12 +181,13 @@
       title: 'Galerie d’Inspirations', subtitle: 'Toutes les images ci-dessous sont des modèles interactifs. Cliquez sur un modèle pour le personnaliser ou téléchargez directement les fichiers.',
       editAsTemplate: 'Personnaliser ce modèle', downloadAssets: 'Télécharger les fichiers',
       autoUpdateNote: 'La galerie s’actualise automatiquement avec les dernières créations de l’atelier COSLAB.',
-      filterAll: 'Tous les styles', filterMinimal: 'Minimaliste', filterLuxury: 'Luxe / Or', filterGradient: 'Dégradé', filterTypographic: 'Typographique',
+      filterAll: 'Tous les styles',
     },
     myDesigns: {
       title: 'Mes Créations Personnalisées', subtitle: 'Vos modèles de rouges à lèvres enregistrés localement dans votre navigateur.',
       newDesign: 'Créer un nouveau modèle', emptyTitle: 'Aucun modèle enregistré', emptyDesc: 'Explorez la galerie ou commencez une création dans le studio.',
       lastModified: 'Dernière mise à jour : {date}', editDesign: 'Ouvrir dans l’atelier', deleteConfirm: 'Voulez-vous vraiment supprimer ce modèle ?',
+      copySuffix: " (copie)", duplicated: "Dupliqué", deleted: "Supprimé",
     },
     settings: {
       title: 'Paramètres du Studio', subtitle: 'Configuration de la langue, du thème et de vos coordonnées de marque.',
@@ -180,6 +206,7 @@
     },
     // editor, colour picker and render dialog
     ui: {
+      render: "Rendu", qualityStudio: "Studio", inkCode: "{code} (encre)",
       lightTheme: "Thème clair",
       darkTheme: "Thème sombre",
       mainNav: "Navigation principale",
@@ -231,6 +258,9 @@
       top: "Haut",
       colourToChange: "Couleur à modifier",
       swap: "Inverser haut et bas",
+      midpoint: "Milieu du dégradé (double-clic ou Entrée : 50 %)",
+      blendTopHint: "Haut (double-clic ou Entrée : 100 %)", blendBottomHint: "Bas (double-clic ou Entrée : 0 %)",
+      designName: "Nom du design",
       transparentLabel: "Transparent",
       transparent: "Transparent",
       deleteText: "Supprimer le texte",
@@ -285,6 +315,7 @@
       emailCopied: "E-mail copié : {mail}",
       copyColour: "Copier le code couleur",
       colourCopied: "Copié : {code}",
+      pasteColour: "Coller {code}",
     },
   });
 })();

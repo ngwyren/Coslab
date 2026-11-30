@@ -96,31 +96,9 @@ button { cursor: pointer; background: none; border: 0; }
   }
 }
 
-@keyframes framerRevealUp {
-  0% {
-    opacity: 0;
-    transform: translateY(32px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 @keyframes framerFadeIn {
   0% { opacity: 0; }
   100% { opacity: 1; }
-}
-
-@keyframes framerScaleUp {
-  0% {
-    opacity: 0;
-    transform: scale(0.96) translateY(14px);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
 }
 
 /* Page Mount Animation (Smooth Framer Crossfade & Glide) */
@@ -128,110 +106,17 @@ button { cursor: pointer; background: none; border: 0; }
   animation: framerPageIn 0.45s var(--ease-framer) both;
   will-change: opacity, transform;
 }
-
-/* Scroll-triggered Reveal Classes (Framer ease-in-out curve) */
-.framer-reveal {
-  opacity: 0;
-  transform: translateY(30px);
-  transition: opacity 0.85s var(--ease-in-out-framer),
-              transform 0.85s var(--ease-framer);
-  will-change: opacity, transform;
-}
-.framer-reveal.is-revealed {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.framer-fade {
-  opacity: 0;
-  transition: opacity 0.85s var(--ease-in-out-framer);
-  will-change: opacity;
-}
-.framer-fade.is-revealed {
-  opacity: 1;
-}
-
-.framer-scale {
-  opacity: 0;
-  transform: scale(0.96) translateY(16px);
-  transition: opacity 0.85s var(--ease-in-out-framer),
-              transform 0.85s var(--ease-framer);
-  will-change: opacity, transform;
-}
-.framer-scale.is-revealed {
-  opacity: 1;
-  transform: scale(1) translateY(0);
-}
-
-/* Immediate Hero & Display Reveals */
-.reveal-up {
-  animation: framerRevealUp 0.75s var(--ease-framer) both;
-  will-change: opacity, transform;
-}
-
-.reveal-fade {
-  animation: framerFadeIn 0.65s var(--ease-in-out-framer) both;
-  will-change: opacity;
-}
-
-/* Staggered Delay Hierarchy */
-.stagger-1 { transition-delay: 0.06s; animation-delay: 0.06s; }
-.stagger-2 { transition-delay: 0.12s; animation-delay: 0.12s; }
-.stagger-3 { transition-delay: 0.18s; animation-delay: 0.18s; }
-.stagger-4 { transition-delay: 0.24s; animation-delay: 0.24s; }
-.stagger-5 { transition-delay: 0.30s; animation-delay: 0.30s; }
-.stagger-6 { transition-delay: 0.36s; animation-delay: 0.36s; }
+/* first load only: route changes use #app's rise, language changes the view-transition blend */
+.is-routed .page { animation: none; will-change: auto; }
 
 /* Reduced motion preference */
 @media (prefers-reduced-motion: reduce) {
-  .page,
-  .framer-reveal,
-  .framer-fade,
-  .framer-scale,
-  .reveal-up,
-  .reveal-fade {
+  .page {
     animation: none !important;
     transition: none !important;
     opacity: 1 !important;
     transform: none !important;
   }
-}
-
-/* Continuous Marquee Ticker (Orchard / Laconic style) */
-.marquee-band {
-  width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-  padding-block: 14px;
-  background: var(--bg);
-  position: relative;
-  user-select: none;
-}
-.marquee-track {
-  display: inline-flex;
-  gap: 32px;
-  animation: marquee 28s linear infinite;
-}
-.marquee-track:hover {
-  animation-play-state: paused;
-}
-.marquee-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.marquee-item::after {
-  content: "·";
-  font-size: 16px;
-  color: var(--text);
-  margin-inline-start: 12px;
 }
 
 /* ---------- Buttons (PS5 Tactile & Smooth Feedback) ---------- */
@@ -534,11 +419,18 @@ svg.ic {
   transform: translateX(-50%);
   display: grid;
   gap: 8px;
+  /* left:50% alone would cap the width at half the window; size to the text, wrap inside a 16px gutter */
+  width: max-content;
+  max-width: calc(100vw - 32px);
   pointer-events: none;
 }
-[dir="rtl"] .toast-host { transform: translateX(50%); }
+/* phones: the Studio's step footer (70px) runs along the bottom, so toasts sit above it */
+@media (max-width: 760px) {
+  body.app-mode .toast-host { bottom: calc(70px + 16px + env(safe-area-inset-bottom, 0px)); }
+}
+/* toasts carry no actions: taps fall through to whatever sits below (the Studio footer) */
 .toast {
-  pointer-events: auto;
+  pointer-events: none;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -552,7 +444,12 @@ svg.ic {
   animation: scaleUp 0.25s var(--ease);
 }
 .toast svg { width: 14px; height: 14px; }
-.toast.out { opacity: 0; transform: translateY(6px); transition: all 0.2s; }
+.toast.out { opacity: 0; transform: translateY(6px); transition: opacity var(--dur-exit) var(--ease-out), transform var(--dur-exit) var(--ease-out); }
+/* reduced motion: anchors jump instead of scrolling, a leaving toast only fades */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .toast.out { transform: none; transition: opacity 0.1s linear; }
+}
 
 /* Modal */
 .modal-host:empty { display: none; }
@@ -651,7 +548,21 @@ svg.ic {
   transform: translateX(-20px);
 }
 
-.skip-link { position: absolute; left: -999px; top: 8px; z-index: 1000; }
+/* Skip link waits above the page, not beside it: in Arabic (RTL) overflow to the left can be
+   scrolled and widened phones to 1374px. It slides in at the start corner when focused. */
+.skip-link {
+  position: absolute; top: 8px; inset-inline-start: 8px; z-index: 1000;
+  padding: 8px 14px; border-radius: var(--r-pill);
+  background: var(--text); color: var(--on-accent); font-weight: 600;
+  transform: translateY(-200%);
+}
+.skip-link:focus { transform: none; }
+/* main is focused only by the skip link (tabindex=-1); no outline around the whole page */
+#app:focus { outline: none; }
+/* the router focuses a new page's heading only to announce it; it is not a control */
+#app h1[tabindex="-1"]:focus { outline: none; }
+/* a dialog takes focus itself (tabindex=-1) when its text is clicked, so focus never drops to <body> */
+.modal:focus { outline: none; }
 
 /* Hide scrollbars site-wide (page + inner panels); scrolling still works by wheel, keys and touch */
 html, body, * { scrollbar-width: none !important; -ms-overflow-style: none !important; }
@@ -715,7 +626,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { width: 
   .ex-modal { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); max-height: calc(100dvh - 16px); }
   .ex-preview { height: 34dvh; padding: 10px; }
   .ex-side { padding: 16px; gap: 12px; }
-  .ex-formats { grid-template-columns: 1fr 1fr; }
+  .ex-formats { grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; } /* both rows as tall as the one whose text wraps */
   .ex-formats button { padding: 8px 10px; gap: 8px; }
   .ex-side .modal-actions { position: sticky; bottom: -16px; margin-bottom: -16px; padding-block: 10px; background: var(--surface); }
 }
@@ -727,8 +638,12 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { width: 
 @keyframes leaveFade { to { opacity: 0; } }
 @keyframes leaveModal { to { opacity: 0; transform: scale(0.97); } }
 @keyframes leaveMenu { to { opacity: 0; transform: scale(0.97) translateY(-4px); } }
+/* Entrances used by .menu, .toast, .modal and .modal-backdrop (they were never defined, so these popped in) */
+@keyframes scaleUp { from { opacity: 0; transform: scale(0.97) translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .modal-backdrop.is-leaving, .modal-backdrop.is-leaving .modal, .menu.is-leaving { animation-duration: 1ms; }
+  .menu, .toast, .modal, .modal-backdrop { animation-duration: 1ms; }
 }
 
 /* Sliding highlight behind the active button of a switch (js/core/slide-pill.js): the active
@@ -741,7 +656,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { width: 
 .segmented.has-slide button.is-active { font-weight: 500; } /* same weight as the others: the label never jumps */
 .slide-pill {
   position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; opacity: 0;
-  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), width 0.36s cubic-bezier(0.22, 1, 0.36, 1), height 0.36s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, opacity 0.15s ease;
+  transition: transform var(--dur-slide) var(--ease-out), width var(--dur-slide) var(--ease-out), height var(--dur-slide) var(--ease-out), background-color 0.2s ease, opacity 0.15s ease;
   will-change: transform;
 }
 @media (prefers-reduced-motion: reduce) { .slide-pill { transition: opacity 0.1s linear; } }

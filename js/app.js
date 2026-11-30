@@ -6,6 +6,16 @@
   const app = document.getElementById('app');
   let cleanup = null;
   let current = null;
+  // Scroll position per history entry, so Back/Forward return to where the visitor was. The browser's
+  // own restoration runs before the faded-out page is rebuilt (and clamps to the old page's height).
+  const scrollPos = new Map();
+  let curId = null;
+  function entryId() {
+    if (!(history.state && history.state.id)) {
+      try { history.replaceState(Object.assign({}, history.state, { id: CL.uid('h') }), ''); } catch (e) { return null; }
+    }
+    return history.state.id;
+  }
 
   const ROUTES = {
     '': { page: 'home', nav: 'home' },
@@ -58,90 +68,107 @@
     [vt.ready, vt.finished, vt.updateCallbackDone].forEach((p) => p.catch(() => {}));
   };
 
-  CL.go = (hash) => { if (location.hash === hash) render(); else location.hash = hash; };
-
-  // Framer Scroll Reveal & Luxury Motion Engine
-  let scrollObserver = null;
-  function setupFramerMotion() {
-    try {
-      if (!('IntersectionObserver' in window)) return;
-      if (scrollObserver) {
-        scrollObserver.disconnect();
-      }
-
-      scrollObserver = new IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('is-revealed');
-            scrollObserver.unobserve(entry.target);
-          }
-        });
-      }, {
-        threshold: 0.08,
-        rootMargin: '0px 0px -40px 0px'
-      });
-
-      // Stagger child elements in editorial grids and rows
-      const groupSelectors = ['.orchard-bento-grid', '.standards-bento-grid', '.orchard-journal-grid'];
-      groupSelectors.forEach((sel) => {
-        document.querySelectorAll(sel).forEach((group) => {
-          Array.from(group.children).forEach((child, idx) => {
-            child.classList.add(`stagger-${(idx % 5) + 1}`);
-          });
-        });
-      });
-
-      // Target home editorial cards and rows for scroll reveal
-      const targets = document.querySelectorAll(
-        '.orchard-work-card, .orchard-table-row, .orchard-journal-card, .orchard-connect-box, .framer-reveal'
-      );
-
-      const winH = window.innerHeight;
-      targets.forEach((el) => {
-        el.classList.add('framer-reveal');
-        const rect = el.getBoundingClientRect();
-        if (rect.top < winH * 0.92 && rect.bottom > 0) {
-          el.classList.add('is-revealed');
-        } else {
-          scrollObserver.observe(el);
-        }
-      });
-    } catch (err) {
-      console.warn('Framer motion init:', err);
-    }
-  }
+  // the same address again is a fresh visit: open at the top, not where it was
+  CL.go = (hash) => { if (location.hash === hash) { scrollPos.delete(curId); render(); } else location.hash = hash; };
 
   // Page change: fade the old page out, then build the new one and let it rise in
   let leaving = 0;
   // The menu answers at once: its pill slides to the new page while the old one fades out, so the
   // slide is over before the work of building the new page begins (that work would stall it).
   function markNav(route) {
-    document.querySelectorAll('.main-nav a').forEach((a) => a.classList.toggle('is-active', a.dataset.route === route.nav));
+    document.querySelectorAll('.main-nav a').forEach((a) => {
+      const on = a.dataset.route === route.nav;
+      a.classList.toggle('is-active', on);
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
     if (CL.nav) { CL.nav.close(); CL.nav.sync(); }
   }
 
+  // Leaving the Studio with unsaved edits asks first, whatever the way out (browser Back, menu, links).
+  // The page registers CL.leaveGuard(toHash): true to go at once, or a promise of true/false.
+  let guarding = false;
+  function guardLeave() {
+    const next = ROUTES[parse().key] || ROUTES[''];
+    if (!current || current.route.page !== 'editor' || next.page === 'editor' || typeof CL.leaveGuard !== 'function') return false;
+    if (CL.leaveGuardPass) { CL.leaveGuardPass = false; return false; }
+    const to = location.hash;
+    // Back/Forward lands on an entry seen before (it carries an id); a link makes a new one (no state).
+    const traversed = !!(history.state && history.state.id);
+    // The Studio stays up while it asks, so its address goes back (neither call fires a hashchange).
+    // After Back/Forward the target entry must survive: push the Studio just after it instead of
+    // writing over it, so going on is one step back onto the very entry (its scroll spot included).
+    const restore = () => {
+      const st = curId ? { id: curId } : null;
+      if (traversed) history.pushState(st, '', current.hash); else history.replaceState(st, '', current.hash);
+      markNav(current.route);
+    };
+    if (guarding) { restore(); return true; } // the question is already open
+    const ok = CL.leaveGuard(to);
+    if (ok === true) return false;
+    restore();
+    guarding = true;
+    Promise.resolve(ok).then((go) => {
+      guarding = false;
+      if (!go) return;
+      CL.leaveGuardPass = true;
+      if (traversed) history.back(); else location.hash = to;
+    });
+    return true;
+  }
+
   function navigate() {
+    // keep the outgoing page's spot (curId is still its entry; scroll events can lag a frame behind)
+    if (curId) scrollPos.set(curId, window.scrollY);
+    if (guardLeave()) return;
     markNav(ROUTES[parse().key] || ROUTES['']);
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const body = document.body;
+    body.classList.remove('route-leaving', 'route-entering');
     if (reduce || !app.firstChild) { render(); return; }
     const id = ++leaving;
     app.classList.add('is-leaving');
-    setTimeout(() => {
+    // the header and footer live outside #app: when the Studio's app-mode is about to hide or show
+    // them, fade them with the page instead of letting them pop at the swap (layout.css)
+    const nextPage = CL.pages[(ROUTES[parse().key] || ROUTES['']).page];
+    const modeFlips = !!(nextPage && nextPage.appMode) !== body.classList.contains('app-mode');
+    if (modeFlips) body.classList.add('route-leaving');
+    // swap once the old page has fully faded (#app's 0.28 s opacity transition, layout.css), not
+    // on a fixed timer that cut the last ~15% to blank in one frame; 320 ms covers a missed event
+    let swapped = false, timer = 0;
+    const onEnd = (e) => { if (e.target === app && e.propertyName === 'opacity') swap(); };
+    const swap = () => {
+      if (swapped) return;
+      swapped = true;
+      clearTimeout(timer);
+      app.removeEventListener('transitionend', onEnd);
       if (id !== leaving) return;
       app.classList.remove('is-leaving');
       app.classList.add('is-entering');
+      if (body.classList.contains('route-leaving')) body.classList.replace('route-leaving', 'route-entering');
       render();
-      requestAnimationFrame(() => requestAnimationFrame(() => app.classList.remove('is-entering')));
-    }, 260);
+      requestAnimationFrame(() => requestAnimationFrame(() => { app.classList.remove('is-entering'); body.classList.remove('route-entering'); }));
+    };
+    app.addEventListener('transitionend', onEnd);
+    timer = setTimeout(swap, 320);
   }
 
   function render(opts = {}) {
     const r = parse();
+    // an unknown or removed page (old #/settings bookmarks) shows Home: make the address say so
+    // (replaceState fires no hashchange, so this does not render twice)
+    if (!ROUTES[r.key] && location.hash) {
+      try { history.replaceState(history.state, '', location.pathname + location.search + '#/'); } catch (e) { /* the page still shows Home */ }
+    }
     const route = ROUTES[r.key] || ROUTES[''];
     const page = CL.pages[route.page];
+    curId = entryId();
+    const savedY = opts.rerender ? null : scrollPos.get(curId) || 0;
     if (typeof cleanup === 'function') { try { cleanup(); } catch (e) { console.error(e); } }
     cleanup = null;
     CL.closeMenu();
+    // jump to the top while #app is empty and faded out: otherwise the footer becomes the scroll
+    // anchor, the new page is built above it, and the smooth page scroll glides through it
+    if (!opts.rerender && !route.anchor) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     app.innerHTML = '';
     document.body.classList.toggle('app-mode', !!page.appMode);
     markNav(route);
@@ -150,18 +177,42 @@
       CL.studioOrigin = { hash: ROUTES[current.r.key] ? '#/' + current.r.key : '#/', nav: current.route.nav };
       try { sessionStorage.setItem('coslab.studioOrigin', JSON.stringify(CL.studioOrigin)); } catch (e) { /* no storage: this visit's own memory is enough */ }
     }
-    current = { route, r };
+    // only the very first page rises on its own (.page animation); later pages ride #app's rise and
+    // re-renders (language) just blend, so the two rises never stack
+    const routed = !!current;
+    if (routed) document.documentElement.classList.add('is-routed');
+    current = { route, r, hash: location.hash || '#/' };
+    CL.leaveGuardPass = false;
     cleanup = page.render(app, { query: r.query, sub: r.sub, anchor: route.anchor, rerender: !!opts.rerender });
     I18N.apply(document);
     CL.rollLetters();
     // place the black pill again once the new page is laid out
     requestAnimationFrame(() => { if (CL.nav) CL.nav.sync(); if (CL.paceFooter) CL.paceFooter(); });
-    document.title = route.page === 'home' ? 'CosLab' : `${t(page.titleKey || 'nav.home')} — CosLab`;
+    document.title = route.page === 'home' ? 'COSLAB — Lip Tint Design Studio' : `${t(page.titleKey || 'nav.home')} — COSLAB`;
     if (!opts.rerender) {
-      if (route.anchor) setTimeout(() => { const el = document.getElementById(route.anchor); el && el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
-      else window.scrollTo({ top: 0 });
+      if (route.anchor) setTimeout(() => {
+        const el = document.getElementById(route.anchor);
+        if (!el) return;
+        // measured from layout (offsetTop), not the box on screen: the page is still rising in, and
+        // scrollIntoView would bake that offset in; scroll-margin-top (home.css) clears the header
+        let y = -(parseFloat(getComputedStyle(el).scrollMarginTop) || 0);
+        for (let n = el; n; n = n.offsetParent) y += n.offsetTop;
+        window.scrollTo({ top: Math.max(0, y), left: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }, 60);
+      else {
+        // after a route change, move focus to the new page's heading so screen readers announce it
+        // and Tab starts from the page, not from the nav link that was used (the first load keeps focus)
+        if (routed) {
+          const h = app.querySelector('h1');
+          if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); } else app.focus({ preventScroll: true });
+        }
+        // a new page opens at the top; Back/Forward return to the saved spot ('instant': not html's smooth scroll)
+        const to = () => window.scrollTo({ top: savedY, left: 0, behavior: 'instant' });
+        to();
+        // once more after layout settles, in case the page was still too short to reach it
+        if (savedY) { requestAnimationFrame(to); setTimeout(to, 120); }
+      }
     }
-    setTimeout(setupFramerMotion, 40);
   }
 
   /* ---------- Language switcher (Minimalist K-Beauty Style) ---------- */
@@ -188,7 +239,12 @@
     host.appendChild(btn);
   }
 
+  // Korean, Chinese, Japanese and Arabic UI text needs the Noto faces (index.html loads only Latin ones)
+  const INTL_LANGS = ['ko', 'zh', 'ja', 'ar'];
+  const intlFonts = (code) => { if (INTL_LANGS.includes(code) && CL.fonts && CL.fonts.loadIntl) CL.fonts.loadIntl(); };
+
   CL.setLang = (code) => {
+    intlFonts(code);
     CL.store.saveSettings({ lang: code });
     CL.smoothly(() => I18N.setLang(code));
   };
@@ -197,6 +253,10 @@
     document.getElementById('year').textContent = new Date().getFullYear();
     // Set the language before any change listener exists: the first page is then built once, below
     I18N.setLang(CL.store.settings.lang || 'vi');
+    intlFonts(I18N.lang);
+    // scroll is restored per history entry by render(), after the page is rebuilt
+    try { history.scrollRestoration = 'manual'; } catch (e) { /* older browsers keep their own */ }
+    window.addEventListener('scroll', () => { if (curId) scrollPos.set(curId, window.scrollY); }, { passive: true });
     CL.nav.init();
     // footer name runs at a steady ~90 px a second, whatever the screen width
     // Mail links: open the mail app if there is one, and always copy the address with a short note
@@ -212,15 +272,11 @@
     pace();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(pace);
     window.addEventListener('resize', CL.debounce(pace, 150), { passive: true });
-    const giant = document.querySelector('.footer-giant');
-    const fitGiant = () => {
-      if (!giant) return;
-      giant.style.fontSize = '100px';
-      giant.style.fontSize = `${(document.documentElement.clientWidth / (giant.scrollWidth || 1)) * 100 * 0.98}px`;
-    };
-    fitGiant();
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitGiant);
-    window.addEventListener('resize', CL.debounce(fitGiant, 100), { passive: true });
+    // footer address lines (index.html holds the English): the leading words follow the language
+    const info = [...document.querySelectorAll('.footer-info span')].map((el, i) => ({ el, key: ['footer.address', 'footer.bizNo'][i], v: el.textContent.replace(/^[^:]*:\s*/, '') }));
+    const sayInfo = () => info.forEach(({ el, key, v }) => { if (key) el.textContent = t(key, { v }); });
+    sayInfo();
+    I18N.onChange(sayInfo);
     const header = document.getElementById('siteHeader');
     window.addEventListener('scroll', () => header.classList.toggle('scrolled', window.scrollY > 4), { passive: true });
 
@@ -249,7 +305,9 @@
       render({ rerender: true });
     });
     window.addEventListener('hashchange', navigate);
-    window.addEventListener('resize', () => setTimeout(setupFramerMotion, 100), { passive: true });
+    // Skip link: move focus into the page here; following href="#app" would make the router read 'app' as a page and open Home
+    const skip = document.querySelector('.skip-link');
+    if (skip) skip.addEventListener('click', (e) => { e.preventDefault(); app.focus({ preventScroll: true }); });
 
     if (!I18N.LANGS.length) return;
     buildLangSwitch();

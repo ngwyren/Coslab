@@ -58,12 +58,48 @@
               outer: e.o, // first index of the outside skin (inner walls come first)
             };
           });
+          const m = CL.models.getModel(id);
+          liftRings(out.body, 'body', m);
+          liftRings(out.cap, 'cap', m);
           return out;
         });
       p.catch(() => modelCache.delete(id)); // allow a retry after a network error
       modelCache.set(id, p);
     }
     return modelCache.get(id);
+  }
+
+  /** The models split some flat rings of the outside skin in two: on the body's shoulder (where the
+   *  cap sits) every other triangle of the ring was filed with the inner walls, which are drawn
+   *  nearly see-through, so the ring showed as white teeth between coloured ones. The ring is found
+   *  by its place: at the seam, facing away from its part (up on the body, down on the cap) and
+   *  reaching past the bore. The cavity floor and the cap's socket ceiling are also flat but sit
+   *  well away from the seam, so they stay with the inner walls. Matching triangles are moved over
+   *  (to the start of the skin stretch). */
+  function liftRings(src, key, m) {
+    if (!src || !m) return;
+    const square = (m.shape || m.silhouette) === 'square';
+    const Y = (i) => src.q[i * 3 + 1] / 200;
+    // square models: distance to the outline is the larger axis, not the corner radius
+    const reach = (i) => (square ? Math.max(Math.abs(src.q[i * 3]), Math.abs(src.q[i * 3 + 2])) : Math.hypot(src.q[i * 3], src.q[i * 3 + 2])) / 200;
+    const bore = m.cavity[m.cavity.length - 1][1];
+    const keep = [], lift = [];
+    for (let t = 0; t < src.outer; t += 3) {
+      const v = [src.x[t], src.x[t + 1], src.x[t + 2]];
+      const ny = (src.n[v[0] * 4 + 1] + src.n[v[1] * 4 + 1] + src.n[v[2] * 4 + 1]) / 381; // int8 normals, 127 = 1
+      // 0.3 mm: one model's ring sits 0.15 mm off flat
+      const ring = v.every((i) => Math.abs(Y(i) - m.seam) <= 0.3)
+        && (key === 'body' ? ny > 0.9 : ny < -0.9)
+        && Math.max(...v.map(reach)) > bore + 0.3;
+      (ring ? lift : keep).push(...v);
+    }
+    if (!lift.length) return;
+    const x = new src.x.constructor(src.x.length);
+    x.set(keep, 0);
+    x.set(lift, keep.length);
+    x.set(src.x.subarray(src.outer), keep.length + lift.length);
+    src.x = x;
+    src.outer = keep.length;
   }
 
   function makeGeometry(raw) {
@@ -149,7 +185,7 @@
     return [a, Math.max(CL.clamp(last == null ? 1 : +last, 0, 1), a + 0.01)];
   }
 
-  /** Vertex colours for an opaque part: plain or 2-colour gradient. */
+  /** Vertex colours for an opaque part (a gradient is blended per pixel in _opaque; these stay as a fallback). */
   function paintGeometry(g, part, y0, y1) {
     const [a, b] = colorsOf(part && part.fill).map(linear);
     const surface = (part && part.surface) || 'solid';
@@ -158,7 +194,7 @@
     const mix = new THREE.Color();
     const [ra, rb] = rangeOf(part && part.fill);
     for (let i = 0; i < pos.count; i++) {
-      const u = CL.clamp(((pos.getY(i) - y0) / (y1 - y0) - ra) / (rb - ra), 0, 1);
+      const u = CL.render.midWarp(((pos.getY(i) - y0) / (y1 - y0) - ra) / (rb - ra), part && part.fill);
       mix.copy(a).lerp(b, surface === 'solid-gradient' || surface === 'shimmer' ? u : 0);
       out.set([mix.r, mix.g, mix.b, 1], i * 4);
     }
@@ -176,10 +212,11 @@
     // one end coloured, the other Transparent: towards the clear end the tint goes as well as the
     // density, so that end is colourless clear plastic (no pink left on its rims and inner walls)
     const fade = clearEnd[0] !== clearEnd[1] ? 1 : 0;
-    Object.assign(sh.uniforms, { clA: { value: a }, clB: { value: b }, clY: { value: new THREE.Vector2(y0, y1) }, clR: { value: new THREE.Vector2(...rangeOf(part.fill)) }, clFlip: { value: flip }, clFade: { value: fade }, clN: { value: linear('#e9edf1') } });
+    Object.assign(sh.uniforms, { clA: { value: a }, clB: { value: b }, clY: { value: new THREE.Vector2(y0, y1) }, clR: { value: new THREE.Vector2(...rangeOf(part.fill)) }, clP: { value: CL.render.midPow(part.fill) }, clFlip: { value: flip }, clFade: { value: fade }, clN: { value: linear('#e9edf1') } });
     sh.vertexShader = 'varying float vClY;\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vClY = position.y;\n#include <begin_vertex>');
-    sh.fragmentShader = 'varying float vClY; uniform vec3 clA; uniform vec3 clB; uniform vec2 clY; uniform vec2 clR; uniform float clFlip; uniform float clFade; uniform vec3 clN;\n' + sh.fragmentShader.replace('#include <color_fragment>', `
+    sh.fragmentShader = 'varying float vClY; uniform vec3 clA; uniform vec3 clB; uniform vec2 clY; uniform vec2 clR; uniform float clP; uniform float clFlip; uniform float clFade; uniform vec3 clN;\n' + sh.fragmentShader.replace('#include <color_fragment>', `
       float clU = clamp(((vClY - clY.x) / (clY.y - clY.x) - clR.x) / (clR.y - clR.x), 0.0, 1.0);
+      clU = pow(clU, clP); // the blend's midpoint (CL.render.midWarp)
       diffuseColor.rgb = mix(clA, clB, min(clU / 0.55, 1.0));
       float clV = mix(clU, 1.0 - clU, clFlip);
       // the coloured end is solid plastic (nothing inside shows through); over the blend it clears up
@@ -219,11 +256,11 @@
       const ends = isClear(part) ? colorsOf(part.fill).map((c) => CL.pantone.nearest(c).code === 'Clear') : [false, false];
       const [ra, rb] = rangeOf(part && part.fill);
       // on: 0 = no fade here, 1 = clears towards the top, -1 = clears towards the bottom
-      return { v: new THREE.Vector4(y0, y1, ra, rb), on: ends[0] === ends[1] ? 0 : ends[1] ? 1 : -1 };
+      return { v: new THREE.Vector4(y0, y1, ra, rb), p: CL.render.midPow(part && part.fill), on: ends[0] === ends[1] ? 0 : ends[1] ? 1 : -1 };
     };
     const a = span(P.base, 0, m.seam), b = span(P.cap, m.seam, m.h);
     if (!a.on && !b.on) return null;
-    return { clVeilA: { value: a.v }, clVeilB: { value: b.v }, clVeilOn: { value: new THREE.Vector2(a.on, b.on) }, clSeam: { value: m.seam } };
+    return { clVeilA: { value: a.v }, clVeilB: { value: b.v }, clVeilOn: { value: new THREE.Vector2(a.on, b.on) }, clVeilP: { value: new THREE.Vector2(a.p, b.p) }, clSeam: { value: m.seam } };
   }
   /** How much of something inside shows at height y (0 hidden … 1 fully there); the shader below does the same per pixel. */
   function veilAt(veil, y) {
@@ -231,25 +268,41 @@
     const body = y < veil.clSeam.value;
     const s = (body ? veil.clVeilA : veil.clVeilB).value, on = body ? veil.clVeilOn.value.x : veil.clVeilOn.value.y;
     if (!on) return 1;
-    const h = (y - s.x) / (s.y - s.x);
+    const p = body ? veil.clVeilP.value.x : veil.clVeilP.value.y;
+    let h = (y - s.x) / (s.y - s.x);
+    // the colour follows the blend's midpoint (as patchClearGradient does). In the cap x runs on past
+    // the blend to the cap's edge, so the warp is applied to the height inside the blend first.
+    if (!body) {
+      const t = Math.pow(CL.clamp((h - s.z) / (s.w - s.z), 0, 1), p);
+      if (on > 0 && h < s.w) h = s.z + (s.w - s.z) * t;
+      else if (on < 0 && h > s.z) h = s.w - (s.w - s.z) * (1 - t);
+    }
     // x: 0 at the coloured end, 1 at the clear end (in the cap: at the cap's edge on the clear side)
     const len = body ? s.w - s.z : on > 0 ? 1 - s.z : s.w;
-    const x = CL.clamp(on > 0 ? (h - s.z) / len : (s.w - h) / len, 0, 1);
+    let x = CL.clamp(on > 0 ? (h - s.z) / len : (s.w - h) / len, 0, 1);
+    if (body) x = on > 0 ? Math.pow(x, p) : 1 - Math.pow(1 - x, p);
     const range = body ? VEIL : VEIL_NECK;
     const e = CL.clamp((CL.render.clearFade(x) - range[0]) / (range[1] - range[0]), 0, 1);
     return 1 - e * e * (3 - 2 * e);
   }
   /** GLSL: the share of something inside that shows at height `y` (see veilAt), from the veil's uniforms. */
   const VEIL_GLSL = `
-    uniform vec4 clVeilA; uniform vec4 clVeilB; uniform vec2 clVeilOn; uniform float clSeam;
+    uniform vec4 clVeilA; uniform vec4 clVeilB; uniform vec2 clVeilOn; uniform vec2 clVeilP; uniform float clSeam;
     float clVeilShare(float y) {
       bool body = y < clSeam;
       vec4 s = body ? clVeilA : clVeilB;
       float on = body ? clVeilOn.x : clVeilOn.y;
       if (on == 0.0) return 1.0;
+      float p = body ? clVeilP.x : clVeilP.y;
       float h = (y - s.x) / (s.y - s.x);
+      if (!body) {
+        float t = pow(clamp((h - s.z) / (s.w - s.z), 0.0, 1.0), p);
+        if (on > 0.0 && h < s.w) h = s.z + (s.w - s.z) * t;
+        else if (on < 0.0 && h > s.z) h = s.w - (s.w - s.z) * (1.0 - t);
+      }
       float len = body ? s.w - s.z : on > 0.0 ? 1.0 - s.z : s.w;
       float x = clamp(on > 0.0 ? (h - s.z) / len : (s.w - h) / len, 0.0, 1.0);
+      if (body) x = on > 0.0 ? pow(x, p) : 1.0 - pow(1.0 - x, p);
       // the share of colour left over this height (CL.render.clearFade)
       float left = 1.0 - ${CL.render.clearedGLSL('x')};
       return 1.0 - (body ? smoothstep(${VEIL[0].toFixed(2)}, ${VEIL[1].toFixed(2)}, left) : smoothstep(${VEIL_NECK[0].toFixed(2)}, ${VEIL_NECK[1].toFixed(2)}, left));
@@ -304,7 +357,8 @@
     geo.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
     const mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, toneMapped: false });
     env.add(new THREE.Mesh(geo, mat));
-    const tex = pm.fromScene(env, 0.06).texture;
+    // at this cube size a sigma above ~0.04 needs more than three.js's 20 PMREM samples (clipped, with a warning)
+    const tex = pm.fromScene(env, 0.04).texture;
     geo.dispose();
     mat.dispose();
     pm.dispose();
@@ -363,6 +417,8 @@
     constructor(container, opts = {}) {
       this.container = container;
       this.opts = Object.assign({ autoRotate: true, interactive: true, highQuality: true, bloom: true }, opts);
+      // the OS asks for less motion: no endless spin (dragging still works)
+      this._reduceMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
       this.ok = !!window.THREE;
 
       if (!this.ok) {
@@ -445,6 +501,7 @@
       this.scene.add(this.group);
 
       this.disposables = [];
+      this._dirty = true; // draw the first frame
       this._bind();
       this._resize();
       this._loop = this._loop.bind(this);
@@ -455,6 +512,8 @@
       const el = this.renderer.domElement;
       this.ro = new ResizeObserver(() => this._resize());
       this.ro.observe(this.container);
+      // a restored context starts blank: draw again even when nothing moves
+      el.addEventListener('webglcontextrestored', () => { this._dirty = true; });
 
       if (!this.opts.interactive) return;
 
@@ -465,11 +524,13 @@
         drag = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0, ry: this.targetRotY, rx: this.targetRotX, pan: e.button === 1 ? this.targetPan.clone() : null };
         el.setPointerCapture(e.pointerId);
         this.idleAt = performance.now();
+        this._dirty = true;
         el.classList.add('grabbing');
       });
 
       el.addEventListener('pointermove', (e) => {
         if (!drag) return;
+        this._dirty = true;
         drag.moved = Math.max(drag.moved, Math.hypot(e.clientX - drag.x, e.clientY - drag.y));
         if (drag.pan) {
           // middle button: move the view freely, 1:1 with the pointer
@@ -492,6 +553,7 @@
         // a tap (no drag, short press) on the cap or the body: tell the page which part it was
         const tap = drag && !drag.pan && e && e.type === 'pointerup' && drag.moved < 6 && performance.now() - drag.t < 500;
         drag = null;
+        this._dirty = true;
         el.classList.remove('grabbing');
         if (tap && this.opts.onPick) {
           const part = this.partAt(e.clientX, e.clientY);
@@ -502,14 +564,20 @@
       // no browser autoscroll / paste on the middle button; double-click puts the view back
       el.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
       el.addEventListener('auxclick', (e) => e.preventDefault());
-      el.addEventListener('dblclick', () => this.targetPan.set(0, this._home().panY, 0));
+      el.addEventListener('dblclick', () => { this.targetPan.set(0, this._home().panY, 0); this._dirty = true; });
 
       el.addEventListener('pointerup', end);
       el.addEventListener('pointercancel', end);
 
       el.addEventListener('wheel', (e) => {
         e.preventDefault();
-        this.targetDist = CL.clamp(this.targetDist * (1 + Math.sign(e.deltaY) * 0.08), 8, 22);
+        // the start framing on a short stage can sit beyond 22: zooming out must never pull the camera in
+        const far = Math.max(22, (this._homeDist || 0) * 1.1);
+        // scale by the scroll amount so trackpads (many tiny events) and mice (big notches) zoom at
+        // similar speed: a 120px notch is about 8.8%, a 3px trackpad step about 0.2%
+        const px = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+        this.targetDist = CL.clamp(this.targetDist * Math.exp(CL.clamp(px, -150, 150) * 0.0007), 8, far);
+        this._dirty = true;
       }, { passive: false });
     }
 
@@ -539,14 +607,16 @@
       this.targetRotY += d;
       this.targetRotX = 0.08;
       const home = this._home();
-      this.targetDist = home.dist;
+      this.targetDist = this._homeDist = home.dist;
       this.targetPan.set(0, home.panY, 0);
       this.idleAt = performance.now();
+      this._dirty = true;
     }
 
     _resize() {
       const w = this.container.clientWidth || 300, h = this.container.clientHeight || 300;
       this.renderer.setSize(w, h, false);
+      this._dirty = true; // a resize clears the canvas
       this.renderer.domElement.style.width = '100%';
       this.renderer.domElement.style.height = '100%';
       this.camera.aspect = w / h;
@@ -556,39 +626,73 @@
 
     _goHome() {
       const home = this._home();
-      this.dist = this.targetDist = home.dist;
+      this.dist = this.targetDist = this._homeDist = home.dist;
       this.pan.set(0, home.panY, 0);
       this.targetPan.copy(this.pan);
+      this._dirty = true;
     }
 
     _loop(ts) {
       this._raf = requestAnimationFrame(this._loop);
       // something in front needs the GPU (the render dialog); stills made off screen still draw
-      if (Preview3D.hold && this.opts.interactive) return;
-      if (this.paused) return; // its owner has it hidden (the Studio in 2D)
-      if (this.opts.autoRotate && (!this.idleAt || ts - this.idleAt > 1800)) {
-        this.targetRotY += 0.0035;
+      if (Preview3D.hold && this.opts.interactive) { this._lastTs = null; return; }
+      if (this.paused) { this._lastTs = null; return; } // its owner has it hidden (the Studio in 2D)
+      // The steps below were tuned per 60 Hz frame; dt (in 60 Hz frames) keeps the speed and the
+      // easing the same on 120/144 Hz screens. Capped so a resumed tab does not jump.
+      const dt = this._lastTs == null || !(ts > this._lastTs) ? 1 : Math.min((ts - this._lastTs) / 16.667, 4);
+      this._lastTs = ts;
+      const f = (k) => 1 - Math.pow(1 - k, dt);
+      if (this.opts.autoRotate && !(this._reduceMQ && this._reduceMQ.matches) && (!this.idleAt || ts - this.idleAt > 1800)) {
+        this.targetRotY += 0.0035 * dt;
       }
 
       // Smooth PS5 inertia damping
-      this.rotY += (this.targetRotY - this.rotY) * 0.085;
-      this.rotX += (this.targetRotX - this.rotX) * 0.085;
-      this.dist += (this.targetDist - this.dist) * 0.1;
+      this.rotY += (this.targetRotY - this.rotY) * f(0.085);
+      this.rotX += (this.targetRotX - this.rotX) * f(0.085);
+      this.dist += (this.targetDist - this.dist) * f(0.1);
 
       const cx = Math.sin(this.rotY) * Math.cos(this.rotX) * this.dist;
       const cz = Math.cos(this.rotY) * Math.cos(this.rotX) * this.dist;
       const cy = Math.sin(this.rotX) * this.dist;
 
-      this.pan.lerp(this.targetPan, 0.25);
+      this.pan.lerp(this.targetPan, f(0.25));
       const at = this.target.clone().add(this.pan);
       this.camera.position.set(at.x + cx, at.y + cy, at.z + cz);
       this.camera.lookAt(at);
+      // An identical picture is not drawn again: the Studio view sits still most of the time, and the
+      // canvas keeps its last frame (preserveDrawingBuffer). Snapshots (not interactive) and the
+      // spinning Design page view still draw on every call.
+      const moving = Math.abs(this.targetRotY - this.rotY) > 1e-4 || Math.abs(this.targetRotX - this.rotX) > 1e-4 ||
+        Math.abs(this.targetDist - this.dist) > 1e-4 || this.pan.distanceToSquared(this.targetPan) > 1e-8;
+      if (this.opts.interactive && !this.opts.autoRotate && !moving && !this._dirty) return;
+      this._dirty = false;
       this.renderer.render(this.scene, this.camera);
     }
 
-    _opaque(part) {
-      const m = new THREE.MeshPhysicalMaterial(Object.assign({ color: 0xffffff, vertexColors: true, envMapIntensity: 0.86 }, FINISH[part && part.finish] || FINISH.gloss));
+    _opaque(part, y0, y1) {
+      const surface = (part && part.surface) || 'solid';
+      const grad = surface === 'solid-gradient' || surface === 'shimmer';
+      const m = new THREE.MeshPhysicalMaterial(Object.assign({ color: 0xffffff, vertexColors: !grad, envMapIntensity: 0.86 }, FINISH[part && part.finish] || FINISH.gloss));
       trueColor(m, 'solid', '0.24');
+      if (grad) {
+        // The outer walls have vertices only near their ends, so colours set per vertex blended over
+        // the whole wall whatever the blend bar said. The blend is worked out per pixel instead, on
+        // the 2D drawing's curve (CL.render.solidMix) and mixed in sRGB like it.
+        const lit = m.onBeforeCompile, key = m.customProgramCacheKey;
+        const [a, b] = colorsOf(part.fill).map((c) => new THREE.Color(c));
+        m.onBeforeCompile = (sh) => {
+          lit(sh);
+          Object.assign(sh.uniforms, { clA: { value: a }, clB: { value: b }, clY: { value: new THREE.Vector2(y0, y1) }, clR: { value: new THREE.Vector2(...rangeOf(part.fill)) }, clP: { value: CL.render.midPow(part.fill) } });
+          sh.vertexShader = 'varying float vClY;\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vClY = position.y;\n#include <begin_vertex>');
+          sh.fragmentShader = 'varying float vClY; uniform vec3 clA; uniform vec3 clB; uniform vec2 clY; uniform vec2 clR; uniform float clP;\n' + sh.fragmentShader.replace('#include <color_fragment>', `
+            #include <color_fragment>
+            float clU = pow(clamp(((vClY - clY.x) / (clY.y - clY.x) - clR.x) / (clR.y - clR.x), 0.0, 1.0), clP);
+            ${surface === 'shimmer' ? 'float clK = clU;' : `float clK = ${CL.render.softGLSL('clU')};`}
+            vec3 clS = mix(clA, clB, clK);
+            diffuseColor.rgb *= pow((clS + 0.055) / 1.055, vec3(2.4)); // sRGB → linear`);
+        };
+        m.customProgramCacheKey = () => key() + '-g' + (surface === 'shimmer' ? 's' : '');
+      }
       this.disposables.push(m);
       return m;
     }
@@ -792,8 +896,12 @@
       c.setAttribute('aria-hidden', 'true');
       c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1';
       if (getComputedStyle(this.container).position === 'static') this.container.style.position = 'relative';
-      this.container.querySelectorAll('.p3d-ghost').forEach((g) => g.remove());
-      this.container.append(c);
+      // ghosts still fading from a quick earlier change stay on top and finish (removing them made
+      // the view jump); the new one goes under them, and at most two are kept
+      const older = [...this.container.querySelectorAll('.p3d-ghost')];
+      if (older.length) older[0].before(c);
+      else this.container.append(c);
+      if (older.length >= 2) older[older.length - 1].remove();
       // the fade starts once the new tube has been drawn: a first look at a new kind of plastic
       // takes the GPU a moment, and that moment would otherwise eat the start of the fade
       requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -816,21 +924,35 @@
         return false;
       }
 
-      const tex = {};
+      // The artwork only changes with its own layers: a colour change or a knob drag reuses the
+      // texture (rasterising a big logo again took ~400 ms per step)
+      const cache = this._artCache || (this._artCache = new Map());
+      const cached = new Set(cache.values());
+      const tex = {}, used = new Map();
       for (const p of ['cap', 'base']) {
-        if (!(design.layers || []).some((l) => l.part === p && l.visible !== false)) continue;
-        // same clipping as the 2D view
-        const c = await CL.exporter.renderArtCanvas(design, p, { scale: 5, fonts });
-        const tx = new THREE.CanvasTexture(c);
-        tx.encoding = THREE.sRGBEncoding;
-        tx.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+        const layers = (design.layers || []).filter((l) => l.part === p && l.visible !== false);
+        if (!layers.length) continue;
+        const key = L.model.id + '|' + p + '|' + fonts.length + '|' + JSON.stringify(layers);
+        let tx = cache.get(key);
+        if (!tx) {
+          // same clipping as the 2D view
+          const c = await CL.exporter.renderArtCanvas(design, p, { scale: 5, fonts });
+          tx = new THREE.CanvasTexture(c);
+          tx.encoding = THREE.sRGBEncoding;
+          tx.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+        }
         tex[p] = tx;
+        used.set(key, tx);
       }
 
       if (token !== this._token || this._disposed) {
-        Object.values(tex).forEach((x) => x.dispose());
+        Object.values(tex).forEach((x) => { if (!cached.has(x)) x.dispose(); });
         return false;
       }
+      // keep only what this tube shows; the rest goes with the old tube below
+      const keep = new Set(used.values());
+      const drop = [...cached].filter((x) => !keep.has(x));
+      this._artCache = used;
 
       // Build the new tube first; the old one goes after the next frame, so its compiled
       // shaders are reused and the switch does not stutter
@@ -842,7 +964,9 @@
       this._buildTube(design, L, raw, tex);
       requestAnimationFrame(() => requestAnimationFrame(() => {
         old.nodes.forEach((o) => o.traverse((c) => c.geometry && c.geometry.dispose()));
-        old.mats.forEach((d) => { if (d.map) d.map.dispose(); d.dispose && d.dispose(); });
+        old.mats.forEach((d) => { if (d.map && !keep.has(d.map)) d.map.dispose(); d.dispose && d.dispose(); });
+        drop.forEach((x) => x.dispose());
+        this._dirty = true;
       }));
       return true;
     }
@@ -870,6 +994,7 @@
       tube.scale.setScalar(k);
       tube.position.y = 0.004;
       this.group.add(tube);
+      this._dirty = true;
 
       const add = (geo, mat, order, shadow) => {
         const mesh = new THREE.Mesh(geo, mat);
@@ -883,11 +1008,10 @@
       const veil = veilOf(P, m);
       // the lip colour filling the body: seen through clear plastic, and through a colour that fades
       // into Transparent where that has cleared (under the colour it sinks away like the wand).
-      // With a lip colour the brush (wand and applicator) is left out: only the colour shows.
-      // the brush is also left out when the clear body carries a colour of its own
+      // The brush (wand and applicator) is always in the tube: a lip colour fills round it and hides it.
+      // The lip is created before the brush: under a fade both are transparent and sorted by creation
+      // order, so the lip writes depth first and the brush behind it fails the depth test.
       const lip = isClear(P.base) && P.base.product && P.base.product.color;
-      const brush = !lip && !(isClear(P.base) && !isClearMaterial(P.base));
-      if (brush) add(makeGeometry(raw.wand), this._plain('#e6ebf1', 0.8, veil), 0);
       if (lip) {
         const cav = m.cavity.map(([z, r]) => new THREE.Vector2(Math.max(r - 0.08, 0.01), z));
         const top = cav[cav.length - 1], bot = cav[0];
@@ -901,7 +1025,8 @@
         this.disposables.push(pm);
         add(new THREE.LatheGeometry(prof, 96), pm, 0);
       }
-      if (brush) add(makeGeometry(raw.foot), this._plain('#f4ecdc', 0.9, veil), 0);
+      add(makeGeometry(raw.wand), this._plain('#e6ebf1', 0.8, veil), 0);
+      add(makeGeometry(raw.foot), this._plain('#f4ecdc', 0.9, veil), 0);
       add(makeGeometry(raw.wiper), this._plain('#f4f2ec', 0.45, veil), 0); // milky-white stopper (R04)
 
       const parts = [
@@ -936,7 +1061,7 @@
           add(geo, [this._glass(part, true, y0, y1, sink, key), this._glass(part, false, y0, y1, sink, key)], order).userData.part = texKey;
         } else {
           paintGeometry(geo, part, y0, y1);
-          add(geo, this._opaque(part), 0, true).userData.part = texKey; // 'base' or 'cap': what a tap on it picks
+          add(geo, this._opaque(part, y0, y1), 0, true).userData.part = texKey; // 'base' or 'cap': what a tap on it picks
           if (part && part.surface === 'shimmer') this._addGlitter(tube, src, part, skin);
         }
         if (tex[texKey]) this._addArtwork(tube, raw['art_' + key], tex[texKey], m, art);
@@ -1018,6 +1143,7 @@
       cancelAnimationFrame(this._raf);
       this.ro && this.ro.disconnect();
       this._clear();
+      if (this._artCache) { this._artCache.forEach((x) => x.dispose()); this._artCache.clear(); }
       this.scene.environment && this.scene.environment.dispose();
       this.renderer.dispose();
       this.renderer.forceContextLoss();

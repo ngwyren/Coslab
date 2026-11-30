@@ -42,18 +42,34 @@
         return el;
       }
       async function fillShots(jobs, id) {
-        for (const [dsn, el] of jobs) {
-          if (id !== pass || !el.isConnected) return;
-          try {
-            const c = await CL.exporter.renderCanvas3D(dsn, { pixelRatio: 0.6 });
-            const url = c.toDataURL('image/webp', 0.9);
-            shots.set(shotKey(dsn), url);
+        // one off-screen view for the whole queue (a new one per card cost ~200 ms of blocked page each)
+        let shot = null, broken = false;
+        try {
+          for (const [dsn, el] of jobs) {
             if (id !== pass || !el.isConnected) return;
-            el.replaceChildren(shotImg(url));
-            el.classList.add('is-3d');
-          } catch (e) {
-            // no 3D on this device: the flat drawing stays
+            if (!shot) {
+              try { shot = await CL.exporter.openShotView({ pixelRatio: 0.6 }); } catch (e) { broken = true; }
+              if (broken) return; // no 3D on this device: the flat drawings stay
+              if (id !== pass || !el.isConnected) return;
+            }
+            try {
+              const c = await CL.exporter.shotFrom(shot.view, dsn);
+              const url = c.toDataURL('image/webp', 0.9);
+              shots.set(shotKey(dsn), url);
+              if (id !== pass || !el.isConnected) return;
+              // only a picture just made fades in; cached ones (tubeOf) appear at once on every rebuild
+              const img = shotImg(url);
+              img.classList.add('is-new');
+              el.replaceChildren(img);
+              el.classList.add('is-3d');
+            } catch (e) {
+              // this one has no 3D picture: its flat drawing stays
+            }
+            // let clicks and scrolling run between cards
+            await new Promise((r) => setTimeout(r, 0));
           }
+        } finally {
+          if (shot) shot.close();
         }
       }
 
@@ -68,7 +84,7 @@
           return;
         }
 
-        const grid = CL.h('div.gallery-grid');
+        const grid = CL.h('div.gallery-grid.grid-4'); // the Archive's grid: same gap and breakpoints
         list.forEach((dsn) => {
           const card = CL.h('div.gallery-card', null,
             CL.h('div.gallery-media', {
@@ -83,7 +99,7 @@
             ),
             CL.h('div.gallery-body', null,
               CL.h('div.gallery-meta', null,
-                CL.h('h4', { text: dsn.name || t('editor.untitled') }),
+                CL.h('h2', { text: dsn.name || t('editor.untitled'), title: dsn.name || null }), // full name when cut short
                 CL.h('p', { text: t('myDesigns.lastModified', { date: CL.formatDate(dsn.updatedAt || dsn.createdAt || Date.now()) }) })
               ),
               CL.h('div.gallery-actions', null,
@@ -100,7 +116,7 @@
                   title: t('common.copy'),
                   html: CL.icon('copy'),
                   onclick: () => {
-                    if (CL.store.duplicateDesign(dsn.id)) CL.toast(t('common.copy'));
+                    if (CL.store.duplicateDesign(dsn.id)) CL.toast(t('myDesigns.duplicated'));
                     else CL.toast(t('editor.quotaWarning'), 'info');
                     renderList();
                   },
@@ -119,10 +135,12 @@
                     const ok = await CL.confirm({
                       title: t('common.delete'),
                       message: t('myDesigns.deleteConfirm'),
+                      okText: t('common.delete'),
+                      danger: true,
                     });
                     if (ok) {
                       CL.store.deleteDesign(dsn.id);
-                      CL.toast(t('common.delete'));
+                      CL.toast(t('myDesigns.deleted'));
                       renderList();
                     }
                   },

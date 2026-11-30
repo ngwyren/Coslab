@@ -10,11 +10,11 @@
   // Studio renders shown as an image-only grid (rows of 2, then full-width rows)
   const WORKS = [
     [
-      { src: 'assets/home/dmc-12', alt: 'Lip gloss jars on a coffee table in a sunlit living room' },
-      { src: 'assets/home/dmc-346', max: 2560, alt: 'Two eyeshadow palettes in clear cases' },
+      { src: 'assets/home/dmc-12', altKey: 'home.alt1' },
+      { src: 'assets/home/dmc-346', max: 2560, altKey: 'home.alt2' },
     ],
-    [{ src: 'assets/home/dmc-2355', alt: 'Oversized lip gloss jar in a warm, sunlit room' }],
-    [{ src: 'assets/home/dmc-12345', alt: 'Lip gloss jar suspended between two rock forms' }],
+    [{ src: 'assets/home/dmc-2355', altKey: 'home.alt3' }],
+    [{ src: 'assets/home/dmc-12345', altKey: 'home.alt4' }],
   ];
 
   CL.pages.home = {
@@ -52,9 +52,9 @@
           // sharp on retina: 1280 / 2560 / 3840 wide (exported from the full-size originals)
           srcset: [1280, 2560, 3840].filter((x) => x <= (w.max || 3840)).map((x) => `${w.src}-${x}.webp ${x}w`).join(', '),
           sizes: full ? '100vw' : '(max-width: 760px) 100vw, 50vw',
-          width: 2560, height: 1440, alt: w.alt, loading: 'lazy', decoding: 'async',
+          width: 2560, height: 1440, alt: t(w.altKey), loading: 'lazy', decoding: 'async',
         }));
-      const works = CL.h('section.lp-works#worksSection', { 'aria-label': 'COSLAB studio' },
+      const works = CL.h('section.lp-works#worksSection', { 'aria-label': t('home.worksLabel') },
         WORKS.map((row) => CL.h('div.lp-works-row' + (row.length === 1 ? '.is-full' : ''), null, row.map((w) => tile(w, row.length === 1)))));
 
       if ('IntersectionObserver' in window) {

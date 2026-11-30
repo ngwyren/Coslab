@@ -2,12 +2,26 @@
    Shared UI helpers: toast, confirm modal, dropdown menus
    ========================================================== */
 (function (CL) {
+  /** Add or take away a toast and let the others glide to their new places (measured before and
+   *  after), instead of the bottom-anchored stack snapping 44px in one frame. */
+  const slideStack = (host, mutate) => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { mutate(); return; }
+    const before = new Map([...host.children].map((c) => [c, c.getBoundingClientRect().top]));
+    mutate();
+    before.forEach((top, c) => {
+      if (!c.isConnected) return;
+      const dy = top - c.getBoundingClientRect().top;
+      // composite 'add': a toast still running its entrance keeps it under the slide
+      if (dy) c.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 250, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', composite: 'add' });
+    });
+  };
+
   CL.toast = function (msg, icon = 'check') {
     const host = document.getElementById('toastHost');
     const el = CL.h('div.toast', { html: CL.icon(icon) + '<span></span>' });
     el.querySelector('span').textContent = msg;
-    host.appendChild(el);
-    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 260); }, 2600);
+    slideStack(host, () => host.appendChild(el));
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => slideStack(host, () => el.remove()), 260); }, 2600);
   };
 
   /** Take an element away with its leave animation (CSS: .is-leaving) instead of at once. */
@@ -18,31 +32,65 @@
     setTimeout(() => el.remove(), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms);
   };
 
+  /** Keep the keyboard inside an open dialog: no key reaches the page behind it (the Studio has
+   *  shortcuts), Tab loops through the dialog's controls, Escape calls onEscape. The dialog itself is
+   *  focusable (tabindex -1), so a click on its text keeps focus in it instead of dropping it on <body>.
+   *  Returns release(refocus = true), which gives focus back to the control that opened the dialog. */
+  CL.trapModal = function (modal, onEscape) {
+    const opener = document.activeElement;
+    if (!modal.hasAttribute('tabindex')) modal.tabIndex = -1;
+    const focusables = () => [...modal.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+      .filter((el) => !el.disabled && !el.hidden && el.offsetParent !== null);
+    // bubble phase on document: the dialog's own controls see the key first, the window-level shortcuts never do
+    const onKey = (e) => {
+      if (!modal.isConnected) return;
+      e.stopPropagation();
+      if (e.key === 'Escape') { e.preventDefault(); onEscape(); return; }
+      if (e.key !== 'Tab') return;
+      const list = focusables(), a = document.activeElement;
+      if (!list.length) { e.preventDefault(); modal.focus({ preventScroll: true }); return; }
+      const first = list[0], last = list[list.length - 1];
+      if (!modal.contains(a) || a === modal) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+      else if (e.shiftKey && a === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    let released = false;
+    return (refocus = true) => {
+      if (released) return;
+      released = true;
+      document.removeEventListener('keydown', onKey);
+      if (refocus && opener && opener !== document.body && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  };
+
   CL.confirm = function ({ title, message, body, okText, cancelText, danger }) {
     return new Promise((resolve) => {
       const host = document.getElementById('modalHost');
-      const close = (v) => { CL.fadeOut(bd); document.removeEventListener('keydown', onKey); resolve(v); };
+      let release = null;
+      const close = (v) => { CL.fadeOut(bd); document.removeEventListener('keydown', onKey); release(); resolve(v); };
       const onKey = (e) => {
-        if (e.key === 'Escape') { e.preventDefault(); close(false); return; }
-        if (e.key === 'Enter') {
-          // A focused modal button handles Enter itself (native click) — don't override Cancel.
-          const f = document.activeElement;
-          if (f && f.tagName === 'BUTTON' && host.contains(f)) return;
-          e.preventDefault();
-          close(true);
-        }
+        if (e.key !== 'Enter' || danger) return; // a destructive question is answered with its buttons only
+        // A focused modal button handles Enter itself (native click) — don't override Cancel.
+        const f = document.activeElement;
+        if (f && f.tagName === 'BUTTON' && host.contains(f)) return;
+        e.preventDefault();
+        close(true);
       };
-      const bd = CL.h('div.modal-backdrop', { onclick: (e) => { if (e.target === bd) close(false); } },
-        CL.h('div.modal', { role: 'dialog', 'aria-modal': 'true' },
-          CL.h('h3', { text: title }),
-          message ? CL.h('p', { text: message }) : null,
-          body || null,
-          CL.h('div.modal-actions', null,
-            CL.h('button.btn.btn-ghost', { onclick: () => close(false), text: cancelText || t('common.cancel') }),
-            CL.h('button.btn.btn-primary', { onclick: () => close(true), text: okText || t('common.confirm') }))));
+      const titleId = CL.uid('dlg');
+      const cancelB = CL.h('button.btn.btn-ghost', { type: 'button', onclick: () => close(false), text: cancelText || t('common.cancel') });
+      const okB = CL.h('button.btn.btn-primary', { type: 'button', onclick: () => close(true), text: okText || t('common.confirm') });
+      const modal = CL.h('div.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': titleId },
+        CL.h('h3', { id: titleId, text: title }),
+        message ? CL.h('p', { text: message }) : null,
+        body || null,
+        CL.h('div.modal-actions', null, cancelB, okB));
+      const bd = CL.h('div.modal-backdrop', { onclick: (e) => { if (e.target === bd) close(false); } }, modal);
       host.innerHTML = ''; host.appendChild(bd);
+      release = CL.trapModal(modal, () => close(false));
       document.addEventListener('keydown', onKey);
-      setTimeout(() => bd.querySelector('.btn-primary').focus(), 30);
+      // a delete waits on a deliberate press: Cancel has the focus, so Enter does no harm
+      setTimeout(() => { if (bd.isConnected) (danger ? cancelB : okB).focus(); }, 30);
     });
   };
 
@@ -50,6 +98,8 @@
   let openMenu = null;
   let menuAnchor = null;
   CL.menu = function (anchor, items, opts = {}) {
+    // a second click on the trigger closes its menu instead of opening a fresh one
+    if (anchor && anchor === menuAnchor && openMenu) { CL.closeMenu(); return null; }
     CL.closeMenu();
     menuAnchor = anchor;
     if (anchor) {
@@ -64,12 +114,16 @@
       
       let b;
       if (isLang) {
+        // each name is read in its own language; the current one is checked
         b = CL.h('button.menu-lang-opt' + (it.active ? '.is-active' : ''), {
-          role: 'menuitem',
-          html: `<span class="lang-opt-name">${it.label}</span><span class="lang-opt-code">${it.code || ''}</span>`
+          type: 'button',
+          role: 'menuitemradio',
+          'aria-checked': it.active ? 'true' : 'false',
+          html: `<span class="lang-opt-name" lang="${(it.code || '').toLowerCase()}">${it.label}</span><span class="lang-opt-code">${it.code || ''}</span>`
         });
       } else {
         b = CL.h('button.menu-item' + (it.active ? '.is-active' : ''), {
+          type: 'button',
           role: 'menuitem',
           disabled: it.disabled,
           html: (it.icon ? `<span class="menu-icon-left">${CL.icon(it.icon)}</span>` : '') +
@@ -96,9 +150,36 @@
     if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 6);
     m.style.left = left + 'px';
     m.style.top = top + 'px';
+    // grow from the trigger, whichever side the menu landed on
+    m.style.transformOrigin = CL.clamp(r.left + r.width / 2 - left, 0, mw) + 'px ' + (top < r.top ? 'bottom' : 'top');
     openMenu = m;
+    // keyboard: focus lands in the menu, arrows/Home/End move, Escape and Tab close it from the trigger
+    const opts2 = [...m.querySelectorAll('button:not([disabled])')];
+    const first = opts2.find((b) => b.classList.contains('is-active')) || opts2[0];
+    if (first) first.focus({ preventScroll: true });
+    m.addEventListener('keydown', (e) => {
+      const n = opts2.length;
+      if (!n) return;
+      const i = opts2.indexOf(document.activeElement);
+      let to = -1;
+      if (e.key === 'ArrowDown') to = (i + 1) % n;
+      else if (e.key === 'ArrowUp') to = (i - 1 + n) % n;
+      else if (e.key === 'Home') to = 0;
+      else if (e.key === 'End') to = n - 1;
+      else if (e.key === 'Escape' || e.key === 'Tab') {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); }
+        const a = menuAnchor;
+        CL.closeMenu();
+        if (a && a.isConnected) a.focus(); // Tab then moves on from the trigger, not from the end of the page
+        return;
+      }
+      if (to < 0) return;
+      e.preventDefault();
+      opts2[to].focus();
+    });
     setTimeout(() => document.addEventListener('pointerdown', outside), 0);
-    function outside(e) { if (!m.contains(e.target)) CL.closeMenu(); }
+    // presses on the trigger are left to its click, which toggles (see the top of CL.menu)
+    function outside(e) { if (!m.contains(e.target) && !(anchor && anchor.contains(e.target))) CL.closeMenu(); }
     m._outside = outside;
     return m;
   };
@@ -127,13 +208,14 @@
     let dpi = [150, 300, 600].includes(saved.exportDPI) ? saved.exportDPI : 300;
 
     const host = document.getElementById('modalHost');
-    const opener = document.activeElement;
     let open = true;
+    let release = null;
     const close = () => {
+      if (!open) return;
       open = false;
       [...host.children].forEach((el) => CL.fadeOut(el));
       window.removeEventListener('hashchange', close);
-      if (opener && opener.isConnected) opener.focus();
+      release(); // focus back to the button that opened the dialog
     };
 
     /* ---- choices ---- */
@@ -222,18 +304,10 @@
           saveBtn))
     );
     const bd = CL.h('div.modal-backdrop', { onclick: (e) => { if (e.target === bd) close(); } }, modal);
-    // Keys stay in the dialog (the Studio behind it has its own shortcuts)
-    bd.addEventListener('keydown', (e) => {
-      e.stopPropagation();
-      if (e.key === 'Escape') { e.preventDefault(); close(); return; }
-      if (e.key !== 'Tab') return;
-      const list = [...modal.querySelectorAll('button:not(:disabled)')].filter((b) => b.offsetParent);
-      const first = list[0], last = list[list.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    });
     window.addEventListener('hashchange', close);
     host.replaceChildren(bd);
+    // Keys stay in the dialog (the Studio behind it has its own shortcuts)
+    release = CL.trapModal(modal, close);
     sync();
     saveBtn.focus();
   };

@@ -1,6 +1,33 @@
 /* Japanese dictionary */
 (function () {
   I18N.register('ja', {
+    // Pantone colour names on screen (factory documents keep the English names in pantone.js)
+    colours: {
+      "Opaque White": "不透明ホワイトインク",
+      "186 C": "クラシックレッド",
+      "1945 C": "チェリー",
+      "7622 C": "ブリック",
+      "7427 C": "ベリー",
+      "7418 C": "ロゼ",
+      "7416 C": "コーラル",
+      "7625 C": "チリ",
+      "4995 C": "ダスティローズ",
+      "7430 C": "ペタル",
+      "4985 C": "フィグ",
+      "5125 C": "プラム",
+      "Clear": "透明",
+      "White": "ソリッドホワイト",
+      "4685 C": "ヌード",
+      "7521 C": "シナモン",
+      "7506 C": "クリーム",
+      "7527 C": "アイボリー",
+      "7541 C": "ポーセリン",
+      "Cool Gray 1 C": "ミスト",
+      "Cool Gray 11 C": "グラファイト",
+      "Black 6 C": "ノワール",
+      "871 C": "ゴールド（メタリック）",
+      "877 C": "シルバー（メタリック）",
+    },
     common: {
       skip: 'コンテンツへスキップ', confirm: '確認', cancel: 'キャンセル', delete: '削除', edit: '編集',
       save: '保存', download: 'ダウンロード', copy: '複製', close: '閉じる', back: '戻る',
@@ -10,12 +37,18 @@
       home: 'CosLab', design: 'デザイン', gallery: 'ギャラリー', myDesigns: '保存作品', settings: '設定', start: 'デザイン開始',
     },
     footer: {
+      address: "住所：{v}", bizNo: "事業者登録番号：{v}",
       tagline: 'グローバルリップティントOEM/ODM製造工場および3Dパッケージングスタジオ。ソウル研究所発0.1mm公差の金型精密技術。',
       explore: 'プラットフォーム', studio: 'スタジオ', mfg: '製造基準', rights: 'All rights reserved.',
       status: 'CGMP & ISO 22716 認証ラボ · 稼働中',
       backToTop: 'トップへ戻る ↑',
     },
     home: {
+      alt1: "日差しの入るリビングのコーヒーテーブルに置かれたリップグロスのジャー",
+      alt2: "透明ケースに入ったアイシャドウパレット2つ",
+      alt3: "暖かな日差しの部屋に置かれた特大のリップグロスジャー",
+      alt4: "2つの岩の間に浮かぶリップグロスのジャー",
+      worksLabel: "COSLAB スタジオ",
       eyebrow: 'SEOUL BESPOKE LIPTINT',
       manifesto1: '韓国リップティント特注デザイン＆試作。',
       launchStudio: 'Start Design →',
@@ -104,14 +137,6 @@
     },
     templates: {
       'blank-liptint': "クリーンキャンバス", 'blank-liptintDesc': "真っ白なベース",
-      blank: 'ブランクキャンバス', blankDesc: '自由にデザインできるシンプルな無地ホワイト。',
-      noir: 'スタジオ・ノワール', noirDesc: 'シャープな白黒タイポグラフィと艶やかなエナメル質感。',
-      ivory: 'アイボリー＆ゴールド', ivoryDesc: '柔らかな乳白色と繊細なスクリプトカリグラフィ。',
-      monogram: 'ロイヤル・モノグラム', monogramDesc: 'クラシックな円形エンブレムと欧州フォント。',
-      sunset: 'サンセット・グラデーション', sunsetDesc: '華やかなコーラルオレンジの美しいツートンカラー。',
-      luxe: 'ギルデッド・インペリアル', luxeDesc: 'ゴールドメッキと深みのあるブラックの贅沢な調和。',
-      blush: 'ブラッシュ・ベルベット', blushDesc: '上品なピンクパステルと可憐なハートモチーフ。',
-      line: 'バウハウス・ライン', lineDesc: 'ミニマルなシリアルナンバーと工業的な分割ライン。',
     },
     editor: {
       untitled: '無題のリップスティック', view2D: '2D展開図', view3D: '3Dリアルタイム',
@@ -120,10 +145,10 @@
       exportPng: '透過背景', exportJpg: '単色背景',
       exportPdf: '製造仕様書', exportSvg: '編集可能なベクター',
       exporting: 'ファイルを生成中...', exported: 'エクスポートが完了しました！',
-      exportFailed: '失敗しました。もう一度お試しください。', saved: 'マイデザインに保存しました！',
+      exportFailed: '失敗しました。もう一度お試しください。', saved: '保存しました！',
       quotaWarning: 'ブラウザ容量が不足しています。PDF/SVGで保存してください。',
       partsShort: { base: "ボトル", cap: "キャップ", ring: "リング" },
-      parts: { cap: 'キャップ (Up Liptint)', base: 'ボディ (Button Liptint)', sleeve: 'インナースリーブ', bullet: '口紅膏体' },
+      parts: { cap: 'キャップ (Up Liptint)', base: 'ボディ (Button Liptint)' },
       tabs: { model: '形状', colors: 'カラー＆質感', text: 'テキスト', graphics: 'ロゴ＆AI消去 (Nano Banana)', layers: 'レイヤー' },
       colors: {
         title: 'カラー＆グラデーション', sub: 'Illustrator感覚で直感的に配色やグラデーションを設定できます。',
@@ -156,12 +181,13 @@
       title: 'サンプルギャラリー', subtitle: '表示されている製品画像はすべて編集可能なテンプレートです。画像をクリックしてデザインを始めるか、資産をダウンロードできます。',
       editAsTemplate: 'このデザインをカスタマイズ', downloadAssets: 'アセットを一括ダウンロード',
       autoUpdateNote: 'COSLAB工場で製作された最新のデザインサンプルが自動的に反映されます。',
-      filterAll: 'すべてのスタイル', filterMinimal: 'ミニマル', filterLuxury: 'ラグジュアリー', filterGradient: 'グラデーション', filterTypographic: 'タイポグラフィ',
+      filterAll: 'すべてのスタイル',
     },
     myDesigns: {
       title: 'マイデザイン一覧', subtitle: 'ブラウザにローカル保存されたあなたのオリジナル口紅デザイン。',
       newDesign: '新しくデザインする', emptyTitle: '保存されたデザインはありません', emptyDesc: 'ギャラリーからテンプレートを選ぶか、スタジオでゼロから作成してみましょう。',
       lastModified: '更新日: {date}', editDesign: 'エディターで開く', deleteConfirm: 'このデザインを削除してもよろしいですか？',
+      copySuffix: "（コピー）", duplicated: "複製しました", deleted: "削除しました",
     },
     settings: {
       title: 'システム設定', subtitle: '表示言語、インターフェーステーマ、および顧客情報の設定。',
@@ -180,6 +206,7 @@
     },
     // editor, colour picker and render dialog
     ui: {
+      render: "レンダー", qualityStudio: "スタジオ", inkCode: "{code}（インク）",
       lightTheme: "ライトテーマ",
       darkTheme: "ダークテーマ",
       mainNav: "メインメニュー",
@@ -231,6 +258,9 @@
       top: "上の色",
       colourToChange: "変更する色",
       swap: "上下を入れ替え",
+      midpoint: "グラデーションの中間点（ダブルクリックまたはEnterで50%）",
+      blendTopHint: "上（ダブルクリックまたはEnterで100%）", blendBottomHint: "下（ダブルクリックまたはEnterで0%）",
+      designName: "デザイン名",
       transparentLabel: "透明",
       transparent: "透明",
       deleteText: "テキストを削除",
@@ -285,6 +315,7 @@
       emailCopied: "メールアドレスをコピーしました: {mail}",
       copyColour: "カラーコードをコピー",
       colourCopied: "コピーしました: {code}",
+      pasteColour: "{code} を貼り付け",
     },
   });
 })();

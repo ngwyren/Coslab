@@ -30,6 +30,9 @@
 [data-theme="dark"] .is-locked .lp-ct:not(.is-active):hover { background: #161616; }
 /* Archive: the cards keep their tint colour, so their words stay dark */
 [data-theme="dark"] .sc-card { color: #111; --muted: #666; }
+/* ...and their Customize button stays the light-theme black pill, or it vanishes on the light glass */
+[data-theme="dark"] .sc-card .btn-primary { background: #111; color: #fff; }
+[data-theme="dark"] .sc-card .btn-primary:hover { background: #333; }
 
 /* Studio */
 [data-theme="dark"] .editor-layout {

@@ -1,6 +1,33 @@
 /* Arabic dictionary (RTL) */
 (function () {
   I18N.register('ar', {
+    // Pantone colour names on screen (factory documents keep the English names in pantone.js)
+    colours: {
+      "Opaque White": "حبر أبيض معتم",
+      "186 C": "أحمر كلاسيكي",
+      "1945 C": "كرزي",
+      "7622 C": "طوبي",
+      "7427 C": "توتي",
+      "7418 C": "روزيه",
+      "7416 C": "مرجاني",
+      "7625 C": "أحمر فلفلي",
+      "4995 C": "وردي مغبر",
+      "7430 C": "بتلة",
+      "4985 C": "تيني",
+      "5125 C": "برقوقي",
+      "Clear": "شفاف",
+      "White": "أبيض معتم",
+      "4685 C": "نود",
+      "7521 C": "قرفة",
+      "7506 C": "كريمي",
+      "7527 C": "عاجي",
+      "7541 C": "خزفي",
+      "Cool Gray 1 C": "ضبابي",
+      "Cool Gray 11 C": "جرافيت",
+      "Black 6 C": "أسود",
+      "871 C": "ذهبي (معدني)",
+      "877 C": "فضي (معدني)",
+    },
     common: {
       skip: 'الانتقال إلى المحتوى', confirm: 'تأكيد', cancel: 'إلغاء', delete: 'حذف', edit: 'تعديل',
       save: 'حفظ التصميم', download: 'تحميل', copy: 'تكرار', close: 'إغلاق', back: 'رجوع',
@@ -10,12 +37,18 @@
       home: 'CosLab', design: 'التصميم', gallery: 'المعرض', myDesigns: 'تصاميمي', settings: 'الإعدادات', start: 'ابدأ التصميم',
     },
     footer: {
+      address: "العنوان: {v}", bizNo: "رقم السجل التجاري: {v}",
       tagline: 'استوديو تصنيع وهندسة ملمع الشفاه OEM / ODM المخصص. تم تطويره في سيول بدقة قوالب 0.1 مم للعلامات العالمية.',
       explore: 'المنصة', studio: 'الاستوديو', mfg: 'التصنيع', rights: 'جميع الحقوق محفوظة.',
       status: 'مختبر معتمد CGMP و ISO 22716 · نشط',
       backToTop: 'إلى أعلى الصفحة ↑',
     },
     home: {
+      alt1: "علب ملمع شفاه على طاولة قهوة في غرفة معيشة مشمسة",
+      alt2: "لوحتا ظلال عيون في علبتين شفافتين",
+      alt3: "علبة ملمع شفاه ضخمة في غرفة دافئة مشمسة",
+      alt4: "علبة ملمع شفاه معلقة بين كتلتين صخريتين",
+      worksLabel: "استوديو COSLAB",
       eyebrow: 'SEOUL BESPOKE LIPTINT',
       manifesto1: 'تصميم وتصنيع ملمع الشفاه الكوري الفاخر.',
       launchStudio: 'Start Design →',
@@ -104,14 +137,6 @@
     },
     templates: {
       'blank-liptint': "لوحة نظيفة", 'blank-liptintDesc': "قاعدة بيضاء نقية",
-      blank: 'قالب فارغ نقي', blankDesc: 'مساحة بيضاء لبدء التصميم من الصفر.',
-      noir: 'ستوديو نوار الأسود', noirDesc: 'تصميم أحادي اللون فائق التباين مع طلاء لامع.',
-      ivory: 'العاج والذهب', ivoryDesc: 'أناقة طبيعية مع خط يدوي مائل وانسيابي.',
-      monogram: 'الشعار الملكي', monogramDesc: 'شارة دائرية كلاسيكية مع خطوط أوروبية راقية.',
-      sunset: 'تدرج الغروب', sunsetDesc: 'مزيج حيوي ومشرق من ألوان الغروب الدافئة.',
-      luxe: 'الإمبراطوري المذهب', luxeDesc: 'ذهب مطلي بالكهرباء مع لمسات سوداء ساحرة.',
-      blush: 'المخمل الوردي', blushDesc: 'طابع وردي رومانسي مع رمز قلب رقيق.',
-      line: 'خطوط باوهاوس', lineDesc: 'ترقيم رمزي بسيط وخطوط فاصلة دقيقة.',
     },
     editor: {
       untitled: 'أحمر شفاه بدون اسم', view2D: 'عرض ثنائي الأبعاد', view3D: 'عرض مباشر ثلاثي الأبعاد',
@@ -123,7 +148,7 @@
       exportFailed: 'فشل التصدير، يرجى المحاولة مرة أخرى.', saved: 'تم حفظ التصميم في مجلد تصاميمي!',
       quotaWarning: 'المساحة في المتصفح منخفضة، يرجى تصدير ملفاتك كنسخة احتياطية.',
       partsShort: { base: "الجسم", cap: "الغطاء", ring: "الحلقة" },
-      parts: { cap: 'غطاء أحمر الشفاه (Up Liptint)', base: 'قاعدة العبوة (Button Liptint)', sleeve: 'الحلقة المعدنية الداخلية', bullet: 'قالب أحمر الشفاه' },
+      parts: { cap: 'غطاء أحمر الشفاه (Up Liptint)', base: 'قاعدة العبوة (Button Liptint)' },
       tabs: { model: 'النموذج', colors: 'اللون والملمس', text: 'الخطوط والنصوص', graphics: 'الشعارات والذكاء الاصطناعي', layers: 'الطبقات والمحاذاة' },
       colors: {
         title: 'الألوان والتدرجات', sub: 'اختيار الألوان بنقرة واحدة وتدرجات خطية متقدمة كما في Illustrator.',
@@ -156,12 +181,13 @@
       title: 'معرض تصاميم العبوات', subtitle: 'جميع الصور أدناه عبارة عن قوالب حية. انقري على أي صورة لتعديلها مباشرة أو تنزيل ملفاتها فوراً.',
       editAsTemplate: 'تخصيص هذا التصميم', downloadAssets: 'تنزيل حزمة الملفات',
       autoUpdateNote: 'يتم تحديث المعرض تلقائياً بأحدث النماذج المنتجة في مختبرات COSLAB.',
-      filterAll: 'جميع الأنماط', filterMinimal: 'بسيط وهادئ', filterLuxury: 'فاخر ومذهب', filterGradient: 'تدرج لوني', filterTypographic: 'خطوط طباعية',
+      filterAll: 'جميع الأنماط',
     },
     myDesigns: {
       title: 'مجموعة تصاميمي', subtitle: 'ابتكاراتك الشخصية المحفوظة محلياً في متصفحك.',
       newDesign: 'تصميم جديد', emptyTitle: 'لم تقومي بحفظ أي تصميم بعد', emptyDesc: 'استكشفي المعرض أو افتحي الاستوديو لتصميم أول أحمر شفاه لعلامتك.',
       lastModified: 'آخر تحديث: {date}', editDesign: 'فتح في المحرر', deleteConfirm: 'هل أنتِ متأكدة من رغبتك في حذف هذا التصميم؟',
+      copySuffix: " (نسخة)", duplicated: "تم النسخ", deleted: "تم الحذف",
     },
     settings: {
       title: 'إعدادات الاستوديو', subtitle: 'تخصيص لغة الواجهة ومظهر الشاشة ومعلومات العلامة التجارية.',
@@ -180,6 +206,7 @@
     },
     // editor, colour picker and render dialog
     ui: {
+      render: "تصيير", qualityStudio: "استوديو", inkCode: "{code} (حبر)",
       lightTheme: "المظهر الفاتح",
       darkTheme: "المظهر الداكن",
       mainNav: "التنقل الرئيسي",
@@ -202,7 +229,7 @@
       satBright: "التشبع والسطوع",
       hue: "درجة اللون",
       dragOwnColour: "اختر لونك بحرية",
-      typeColour: "اكتب رمزًا: 7416 C أو #E5554F",
+      typeColour: "اكتب رمزًا: \u20667416 C\u2069 أو \u2066#E5554F\u2069", // LRI…PDI keep the codes in order
       closestCode: "أقرب رمز لون",
       body: "الجسم",
       cap: "الغطاء",
@@ -231,6 +258,9 @@
       top: "اللون العلوي",
       colourToChange: "اللون المراد تغييره",
       swap: "تبديل الأعلى والأسفل",
+      midpoint: "منتصف التدرج (نقر مزدوج أو Enter: 50%)",
+      blendTopHint: "الأعلى (نقر مزدوج أو Enter: 100%)", blendBottomHint: "الأسفل (نقر مزدوج أو Enter: 0%)",
+      designName: "اسم التصميم",
       transparentLabel: "شفاف",
       transparent: "شفاف",
       deleteText: "حذف النص",
@@ -285,6 +315,7 @@
       emailCopied: "تم نسخ البريد الإلكتروني: {mail}",
       copyColour: "نسخ رمز اللون",
       colourCopied: "تم النسخ: {code}",
+      pasteColour: "لصق {code}",
     },
   });
 })();
