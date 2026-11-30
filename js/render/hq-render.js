@@ -239,7 +239,7 @@
   // soft grey-cream the backdrop is shown in. PLAIN_PAPER: the light warm grey of the other looks
   // (a shade under white, so that white parts stand out from it). WHITE_PAPER: the warmer cream
   // put behind a product that is itself white.
-  const WARM_LIGHT = [1.02, 1, 0.95], WARM_PAPER = '#e6e3de', PLAIN_PAPER = '#e8e6e2', WHITE_PAPER = '#e5dfd4';
+  const WARM_LIGHT = [1.01, 1, 0.975], WARM_PAPER = '#e6e3de', PLAIN_PAPER = '#e8e6e2', WHITE_PAPER = '#e5dfd4';
 
   /** A grey map of values from 0 to 1 (u, v run 0..1), stored so the renderer reads them back as they are. */
   function greyMap(T, w, h, value) {
@@ -416,9 +416,9 @@
    *  never takes the product's own colour (a pink product on pink paper was not wanted). */
   const SETS = {
     white: { paper: '#efede9', look: 'studioA' },
-    ivory: { paper: '#ebe6de', look: 'studioB' },
-    cream: { paper: '#ede5d0', look: 'studioE' },
-    deep: { paper: '#e4dccb', look: 'studioF' },
+    ivory: { paper: '#eeece8', look: 'studioB' },
+    cream: { paper: '#edeae3', look: 'studioE' },
+    deep: { paper: '#e8e5de', look: 'studioF' },
   };
   function setOf(design) {
     if (hasWhite(design)) return SETS.deep;
