@@ -476,6 +476,11 @@
         roughness: 0.08, metalness: 0, envMapIntensity: pure ? 1.1 : 0.95,
       });
       const base = pure ? (inner ? '0.10' : '0.13') : (inner ? 'diffuseColor.a * 0.35' : 'diffuseColor.a');
+      // a colour fading into Transparent: its inner walls showed through the half-clear blend as a
+      // light outline (their rims are brighter than the colour around them). They now only appear
+      // where the plastic has cleared, and there like plain clear plastic.
+      const fades = new Set(colorsOf(part.fill).map((c) => CL.pantone.nearest(c).code === 'Clear')).size === 2;
+      const innerFade = inner && fades;
       m.onBeforeCompile = (sh) => {
         patchClearGradient(sh, part, y0, y1);
         withStrips(sh);
@@ -490,14 +495,16 @@
           ${pure ? '' : `outgoingLight = mix(outgoingLight, diffuseColor.rgb, ${TRUE_COLOR});`}
           ${pure ? 'outgoingLight *= vec3(0.74, 0.80, 0.87);' : ''}
           outgoingLight = mix(outgoingLight, diffuseColor.rgb * vec3(0.20, 0.235, 0.28), clRim * 0.85);
-          diffuseColor.a = clamp(max(${base}, clRim * ${inner ? '0.50' : '0.72'}) + clGloss * ${inner ? '0.10' : '0.16'}, 0.0, 1.0);
+          diffuseColor.a = ${innerFade
+            ? 'clamp((max(0.10, clRim * 0.50) + clGloss * 0.10) * clClear * clClear, 0.0, 1.0)'
+            : `clamp(max(${base}, clRim * ${inner ? '0.50' : '0.72'}) + clGloss * ${inner ? '0.10' : '0.16'}, 0.0, 1.0)`};
           // flat inner faces (cavity floor, cap ceiling) are seen almost edge-on: without this they
           // turn into solid patches mirroring the studio lights
           float clUp = abs(dot(normalize(normal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)));
           ${inner ? 'diffuseColor.a *= 1.0 - smoothstep(0.35, 0.8, clUp);' : ''}
           #include <output_fragment>`);
       };
-      m.customProgramCacheKey = () => `clGlass-${pure}-${inner}${STRIPS.value ? '-s' : ''}`;
+      m.customProgramCacheKey = () => `clGlass-${pure}-${inner}${innerFade ? '-f' : ''}${STRIPS.value ? '-s' : ''}`;
       this.disposables.push(m);
       return m;
     }
