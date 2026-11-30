@@ -6,20 +6,20 @@ to each other.
 
 ## Recipe
 
-- 640 × 800 px, 160 samples, WebP at quality 0.92
+- 960 × 1200 px, 320 samples, WebP at quality 0.92
 - `fill: 0.68`, `lift: 0.08`: the tallest container (107.9 mm) takes 68% of the frame height and
   every container stands on the same line, clear of the name bar on the card
 - `size`: the container's height divided by the tallest container's height
-- `look`: the six studios in turn, `seq[(i + (i >> 2)) % 6]`, so neighbours differ (A to D have
-  neutral light and a warm-white backdrop; E and F have warm light and a warm grey-cream backdrop)
-- backdrop: left to the renderer (a warm white, or the warm
-  grey-cream of the two warm studios)
+- backdrop and studio: left to the renderer, which picks one of four sets from the product's own
+  colours (`SETS` in `js/render/hq-render.js`): white for dark products, ivory for yellow and
+  orange ones and for all-clear ones, soft yellow cream for pinks, reds and purples, and a deeper
+  cream for products with white or very pale parts
 - `blank-liptint` has no card and is skipped
 
 ## How
 
 Open the site (the live one or a local copy served over http), open the browser console and paste
-the snippet. Leave the tab in front while it runs; about 30 seconds a picture. Each finished
+the snippet. Leave the tab in front while it runs; about 45 seconds a picture. Each finished
 picture is downloaded as `<templateId>.webp`. Move the files into `assets/archive/`, then raise the
 `?v=` number of the image address in `js/pages/gallery.js` and of `gallery.js` in `index.html`, and
 commit.
@@ -28,16 +28,15 @@ commit.
 // ids to render; leave empty to render every card
 const only = [];
 
-const T = CL.templates, seq = ['studioA', 'studioB', 'studioC', 'studioD', 'studioE', 'studioF'];
+const T = CL.templates;
 const tallest = Math.max(...CL.models.MODELS.map((m) => m.h));
 for (let i = 0; i < T.TEMPLATES.length; i++) {
   const tp = T.TEMPLATES[i];
   if (tp.templateId === 'blank-liptint' || (only.length && !only.includes(tp.templateId))) continue;
   const design = T.createDesign(tp.templateId, tp.model);
   const canvas = await CL.renderHQ(design, {
-    width: 640, height: 800, samples: 160, fill: 0.68, lift: 0.08,
+    width: 960, height: 1200, samples: 320, fill: 0.68, lift: 0.08,
     size: CL.models.getModel(design.model).h / tallest,
-    look: seq[(i + (i >> 2)) % 6],
   });
   const blob = await new Promise((done) => canvas.toBlob(done, 'image/webp', 0.92));
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `${tp.templateId}.webp` });
@@ -49,6 +48,4 @@ for (let i = 0; i < T.TEMPLATES.length; i++) {
 
 ## Status
 
-27 November 2026: all 36 cards follow this recipe (six studios, warm-white or warm grey-cream
-backdrop that no longer takes the product's colour, faint shadow from the light above, clear
-plastic with a slight absorption so it reads against the light backdrop).
+30 November 2026: all 36 cards follow this recipe, on the R11 container models.

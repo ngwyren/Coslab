@@ -16,7 +16,7 @@
 
 
   /** Lighting looks: real photo-studio panoramas (HDRI, CC0 from Poly Haven). Each render uses one
-   *  (opts.look, or one picked at random), so a set of pictures does not repeat the same
+   *  (opts.look, or the one that goes with the backdrop chosen for the product, see SETS), so a set of pictures does not repeat the same
    *  highlights. Four studios with neutral light, and two more turned the other way round with
    *  warm light and a cream backdrop (warm: true), all levelled to one brightness.
    *  turn: which part of the studio faces the camera (radians); level: fine trim of
@@ -28,10 +28,6 @@
     studioD: { file: 'studio_small_09', turn: 0, level: 0.95 },
     studioE: { file: 'studio_small_05', turn: Math.PI, level: 1, warm: true },
     studioF: { file: 'studio_small_08', turn: Math.PI, level: 1.08, warm: true },
-  };
-  const pickLook = (name) => {
-    const ids = Object.keys(LOOKS);
-    return LOOKS[name] ? name : ids[Math.floor(Math.random() * ids.length)];
   };
 
   /** Read a Radiance .hdr picture: { w, h, rgb: Float32Array (linear, 3 per pixel) }. */
@@ -74,6 +70,13 @@
     return hdris.get(file);
   };
 
+  // Dark flags: to the left and right, out of frame, the wall gives off much less light (as black
+  // cards do in a studio). A white part then gets a darker edge and clear plastic a darker rim,
+  // which is what lets either be read against a light backdrop. FLAG is the light the wall keeps
+  // there; between the two angles (from straight behind the product, radians) it fades down to it.
+  const FLAG = 0.25, FLAG_FROM = 0.5, FLAG_TO = 1.15;
+  const flag = (a) => { const t = CL.clamp((a - FLAG_FROM) / (FLAG_TO - FLAG_FROM), 0, 1); return 1 - (1 - FLAG) * t * t * (3 - 2 * t); };
+
   // The backdrop's wall: how far behind the product it stands and how high it is (in tube heights),
   // and how much of the circle it takes.
   const SWEEP = { rad: 5, wall: 2.5, span: Math.PI * 1.1 };
@@ -89,8 +92,10 @@
     for (let y = H >> 1; y < H; y++) {
       const up = ((y + 0.5) / H - 0.5) * Math.PI, k = Math.sin(up) * Math.cos(up);
       for (let x = 0; x < W; x++) {
-        // low and behind the product (seen from the camera): the wall is in the way
-        if (facing != null && up < top && Math.cos(((x + 0.5) / W) * Math.PI * 2 - Math.PI - front) < edge) { wall += k; continue; }
+        if (facing != null && up < top) {
+          const c = Math.cos(((x + 0.5) / W) * Math.PI * 2 - Math.PI - front);
+          if (c < edge) { wall += k * flag(Math.acos(CL.clamp(-c, -1, 1))); continue; } // the wall is in the way: it counts with its own (flagged) glow
+        }
         const i = (y * W + x) * 4;
         s[0] += data[i] * k; s[1] += data[i + 1] * k; s[2] += data[i + 2] * k;
       }
@@ -231,36 +236,37 @@
     return new T.Color(c[0] + 0.04, c[1] + 0.04, c[2] + 0.04); // the mapping takes 0.04 off first
   }
   // Warm looks: how much each colour of the light is turned (its brightness stays), and the warm,
-  // soft grey-cream the backdrop is shown in. PLAIN_PAPER: the warm white of the other looks.
-  const WARM_LIGHT = [1.02, 1, 0.95], WARM_PAPER = '#e6e3de', PLAIN_PAPER = '#f2f0ed';
+  // soft grey-cream the backdrop is shown in. PLAIN_PAPER: the light warm grey of the other looks
+  // (a shade under white, so that white parts stand out from it). WHITE_PAPER: the warmer cream
+  // put behind a product that is itself white.
+  const WARM_LIGHT = [1.02, 1, 0.95], WARM_PAPER = '#e6e3de', PLAIN_PAPER = '#e8e6e2', WHITE_PAPER = '#e5dfd4';
+
+  /** A grey map of values from 0 to 1 (u, v run 0..1), stored so the renderer reads them back as they are. */
+  function greyMap(T, w, h, value) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d'), img = ctx.createImageData(w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const lin = CL.clamp(value((x + 0.5) / w, (y + 0.5) / h), 0, 1);
+      const v = Math.round(255 * (lin <= 0.0031308 ? lin * 12.92 : 1.055 * Math.pow(lin, 1 / 2.4) - 0.055));
+      img.data.set([v, v, v, 255], (y * w + x) * 4);
+    }
+    ctx.putImageData(img, 0, 0);
+    const map = new T.CanvasTexture(c);
+    map.colorSpace = T.SRGBColorSpace;
+    return map;
+  }
 
   /** Two round maps for the floor: how much studio light it takes (all of its share near the
    *  middle, none towards the rim) and how much it glows by itself (the rest, so that open floor
    *  keeps one tone from the product out to the wall). */
   function floorMaps(T, albedo, share) {
-    const n = 256;
-    const srgb = (v) => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055));
-    const make = (value) => {
-      const c = document.createElement('canvas');
-      c.width = c.height = n;
-      const ctx = c.getContext('2d'), img = ctx.createImageData(n, n);
-      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-        const r = Math.hypot(x + 0.5 - n / 2, y + 0.5 - n / 2) / (n / 2); // 0 at the product, 1 at the rim
-        const t = CL.clamp((r - 0.25) / 0.6, 0, 1), v = srgb(value(1 - t * t * (3 - 2 * t)));
-        img.data.set([v, v, v, 255], (y * n + x) * 4);
-      }
-      ctx.putImageData(img, 0, 0);
-      const map = new T.CanvasTexture(c);
-      map.colorSpace = T.SRGBColorSpace;
-      return map;
-    };
-    return [make((lit) => albedo * lit), make((lit) => 1 - share * lit)];
+    const lit = (u, v) => { const t = CL.clamp((Math.hypot(u - 0.5, v - 0.5) * 2 - 0.25) / 0.6, 0, 1); return 1 - t * t * (3 - 2 * t); };
+    return [greyMap(T, 256, 256, (u, v) => albedo * lit(u, v)), greyMap(T, 256, 256, (u, v) => 1 - share * lit(u, v))];
   }
 
-  // Clear plastic. It soaks up a little light on the way through, so where the light has the longest
-  // way inside it, along the edges, it turns a shade darker: that edge is what lets a clear part be
-  // read against a light backdrop. (The distance is in scene units, for a container at full size.)
-  const ACRYLIC = { transmission: 1, ior: 1.49, roughness: 0.03, metalness: 0, thickness: 0.3, attenuationColor: '#c4cbd1', attenuationDistance: 2.6 };
+  // Clear plastic: clear all the way through. Its edges show because of the dark flags (see FLAG).
+  const ACRYLIC = { transmission: 1, ior: 1.49, roughness: 0.03, metalness: 0, thickness: 0.3 };
   const FINISH = {
     gloss: { roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.03 },
     satin: { roughness: 0.42, clearcoat: 0.3, clearcoatRoughness: 0.25 },
@@ -325,8 +331,7 @@
     const mat = (o) => new T.MeshPhysicalMaterial(Object.assign({ color: 0xffffff }, o));
     const add = (geo, material) => { const mesh = new T.Mesh(geo, material); tube.add(mesh); return mesh; };
 
-    const acrylic = Object.assign({}, ACRYLIC, { attenuationDistance: ACRYLIC.attenuationDistance * size }); // the same look at any drawn size
-    add(geometry(T, raw.wand), mat(Object.assign({}, acrylic, { color: 0xf2f5f9 })));
+    add(geometry(T, raw.wand), mat(Object.assign({}, ACRYLIC, { color: 0xf2f5f9 })));
     add(geometry(T, raw.foot), mat({ color: new T.Color('#efe5d2'), roughness: 0.95, sheen: 1, sheenRoughness: 0.6, sheenColor: new T.Color('#ffffff') }));
     add(geometry(T, raw.wiper), mat({ color: new T.Color('#f6f4ee'), roughness: 0.42, sheen: 0.3, sheenColor: new T.Color('#ffffff') })); // milky-white stopper (R04)
 
@@ -340,7 +345,7 @@
       const geo = geometry(T, raw[key]);
       const clear = I.isClear(part);
       paint(T, geo, part, y0, y1, clear);
-      const f = clear ? acrylic : FINISH[(part && part.finish) || 'gloss'] || FINISH.gloss;
+      const f = clear ? ACRYLIC : FINISH[(part && part.finish) || 'gloss'] || FINISH.gloss;
       add(geo, mat(Object.assign({ vertexColors: true }, f)));
       if (tex[texKey]) {
         const src = raw['art_' + key];
@@ -373,10 +378,12 @@
     }
     prof2.push(new T.Vector2(rad, wallH));
     const tone = paperLight(T, backdrop || '#f0f0f0'); // the light that shows as the backdrop colour
-    const wall = mat({ color: 0x000000, emissive: tone, roughness: 1, side: T.DoubleSide });
+    const far = mat({ color: 0x000000, emissive: tone, roughness: 1, side: T.DoubleSide });
+    tex.__flag = greyMap(T, 256, 4, (u) => flag(Math.abs(u - 0.5) * SWEEP.span)); // full behind the product, dark to the sides
+    const wall = mat({ color: 0x000000, emissive: tone, emissiveMap: tex.__flag, roughness: 1, side: T.DoubleSide });
     const span = SWEEP.span; // a little more than the back half
     scene.add(new T.Mesh(new T.LatheGeometry(prof2, 64, facing + Math.PI - span / 2, span), wall));
-    scene.add(new T.Mesh(new T.RingGeometry(rad - cove, rad * 4, 64, 1, facing + Math.PI / 2 + span / 2, Math.PI * 2 - span).rotateX(-Math.PI / 2), wall));
+    scene.add(new T.Mesh(new T.RingGeometry(rad - cove, rad * 4, 64, 1, facing + Math.PI / 2 + span / 2, Math.PI * 2 - span).rotateX(-Math.PI / 2), far));
     // the floor round the product. What reaches open floor is the studio's light past the wall plus
     // the wall's own glow (`sky`, and `lit` for each colour); balanced against it,
     // the lit share and the floor's own glow add up to exactly the wall's tone
@@ -390,9 +397,44 @@
     return { scene, textures: Object.values(tex) };
   }
 
-  /** Backdrop paper: a warm white, or the warm grey-cream of a warm look. It does not take its
-   *  colour from the product (a pink product on pink paper was not wanted). */
-  const backdropOf = (warm) => (warm ? WARM_PAPER : PLAIN_PAPER);
+  /** Does the design have a white (or nearly white) cap or body? Clear plastic does not count. */
+  function hasWhite(design) {
+    const I = CL.Preview3D.internals;
+    return ['cap', 'base'].some((k) => {
+      const part = design && design.parts && design.parts[k];
+      return !!part && !I.isClear(part) && I.colorsOf(part.fill).some((c) => {
+        const { s, v } = CL.color.rgbToHsv(CL.color.hexToRgb(c));
+        return v >= 0.9 && s <= 0.1;
+      });
+    });
+  }
+
+  /** Four sets, each a backdrop paper with the studio that lights it: white, ivory, soft yellow
+   *  cream and a deeper cream. The set is chosen from the product's own colours, so that it stands
+   *  out: white parts go on the deeper cream, dark products on white, yellow and orange ones on
+   *  ivory (not yellow on yellow), and pinks, reds and purples on the soft yellow cream. The paper
+   *  never takes the product's own colour (a pink product on pink paper was not wanted). */
+  const SETS = {
+    white: { paper: '#efede9', look: 'studioA' },
+    ivory: { paper: '#ebe6de', look: 'studioB' },
+    cream: { paper: '#ede5d0', look: 'studioE' },
+    deep: { paper: '#e4dccb', look: 'studioF' },
+  };
+  function setOf(design) {
+    if (hasWhite(design)) return SETS.deep;
+    const I = CL.Preview3D.internals;
+    const tones = [];
+    ['cap', 'base'].forEach((k) => {
+      const part = design && design.parts && design.parts[k];
+      if (part && !I.isClear(part)) I.colorsOf(part.fill).forEach((c) => tones.push(CL.color.rgbToHsv(CL.color.hexToRgb(c))));
+    });
+    if (!tones.length) return SETS.ivory; // all clear plastic
+    const mean = (key) => tones.reduce((sum, t) => sum + t[key], 0) / tones.length;
+    if (mean('v') < 0.45) return SETS.white;
+    if (mean('v') > 0.9 && mean('s') < 0.22) return SETS.deep; // very pale products
+    const warm = tones.filter((t) => t.s > 0.2 && t.h >= 18 && t.h <= 70).length;
+    return warm * 2 >= tones.length ? SETS.ivory : SETS.cream;
+  }
 
   /** Phones, tablets and low-memory devices: the render is sized down so their GPU can finish it. */
   const weakDevice = () => matchMedia('(hover: none) and (pointer: coarse)').matches || (navigator.deviceMemory || 8) <= 2;
@@ -472,9 +514,10 @@
     camera.setViewOffset(W, H, 0, Math.round(((H / 2) / Math.tan((camera.fov * Math.PI) / 360)) * (dir.y / flatLen)), W, H);
     camera.updateProjectionMatrix();
 
-    const look = pickLook(opts.look);
+    const set = setOf(design);
+    const look = LOOKS[opts.look] ? opts.look : set.look;
     if (opts.onLook) opts.onLook(look);
-    const backdrop = opts.backdrop || backdropOf(LOOKS[look].warm);
+    const backdrop = opts.backdrop || set.paper;
     const env = await studioEnv(T, look, Math.atan2(dir.x, dir.z));
     const { scene, textures } = await buildScene(T, design, backdrop, Math.atan2(dir.x, dir.z), env.userData.floor, opts.size || 1);
     scene.environment = env;
@@ -500,12 +543,12 @@
     const stop = () => opts.signal && opts.signal.aborted;
     // edge-aware denoise, drawn over every frame shown (not only the finished one); keeps outlines and print sharp
     const dn = new Pass.FullScreenQuad(new PT.DenoiseMaterial({ map: pt.target.texture, blending: T.NoBlending }));
-    dn.material.kSigma = 1.5;
+    dn.material.kSigma = 1.2;
     // stronger while few passes are in (grainy), down to the fine setting at 256+ passes
     const denoise = () => {
       const k = Math.min(Math.sqrt(256 / Math.max(pt.samples, 1)), 6);
-      dn.material.sigma = (opts.denoise ?? 4) * Math.min(Math.max(k, 1), 2.6);
-      dn.material.threshold = Math.min(0.12 * Math.max(k * k, 1), 0.6);
+      dn.material.sigma = (opts.denoise ?? 3.4) * Math.min(Math.max(k, 1), 2.6);
+      dn.material.threshold = Math.min(0.08 * Math.max(k * k, 1), 0.6);
       renderer.setRenderTarget(null);
       dn.render(renderer);
     };
