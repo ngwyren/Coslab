@@ -463,9 +463,12 @@
     /** Clear plastic: alpha from the vertex colours, solid reflections and darker rims. */
     _glass(part, inner, y0, y1) {
       const pure = isClearMaterial(part);
+      // a colour fading into Transparent is solid plastic at one end: there a glass-sharp finish
+      // mirrored a lamp as a bright dot on the rounded bottom edge, so it gets a softer gloss
+      const fades = new Set(colorsOf(part.fill).map((c) => CL.pantone.nearest(c).code === 'Clear')).size === 2;
       const m = new THREE.MeshPhysicalMaterial({
         color: 0xffffff, transparent: true, depthWrite: false,
-        roughness: 0.08, metalness: 0, envMapIntensity: pure ? 1.1 : 0.95,
+        roughness: fades ? 0.3 : 0.08, metalness: 0, envMapIntensity: pure ? 1.1 : 0.95,
       });
       const base = pure ? (inner ? '0.10' : '0.13') : (inner ? 'diffuseColor.a * 0.35' : 'diffuseColor.a');
       m.onBeforeCompile = (sh) => {
