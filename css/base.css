@@ -730,3 +730,16 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { width: 
 @media (prefers-reduced-motion: reduce) {
   .modal-backdrop.is-leaving, .modal-backdrop.is-leaving .modal, .menu.is-leaving { animation-duration: 1ms; }
 }
+
+/* Sliding highlight behind the active button of a switch (js/core/slide-pill.js): the active
+   button gives up its own background, one pill behind the buttons slides to it */
+.has-slide { isolation: isolate; }
+.has-slide > :not(.slide-pill) { position: relative; z-index: 1; }
+.has-slide > .is-active { background: transparent !important; background-image: none !important; box-shadow: none !important; }
+.segmented.has-slide button.is-active { font-weight: 500; } /* same weight as the others: the label never jumps */
+.slide-pill {
+  position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; opacity: 0;
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), width 0.36s cubic-bezier(0.22, 1, 0.36, 1), height 0.36s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, opacity 0.15s ease;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) { .slide-pill { transition: opacity 0.1s linear; } }

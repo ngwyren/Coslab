@@ -1,0 +1,129 @@
+/* ==========================================================
+   COSLAB — sliding highlight for every switch on the site
+   (Body / Cap, 2D / 3D, the design steps, One colour / Gradient, Draft / Good / Studio,
+   export choices, colour-picker tabs …). The active button's own background is taken off and
+   one pill behind the buttons slides to it instead. It only slides (and stretches to the new
+   button's size); the text never changes weight, so nothing jumps.
+   Works by itself: any group in GROUPS that appears on the page is picked up, also when a panel
+   is drawn again (the pill then slides from where the old one stood).
+   ========================================================== */
+(function (CL) {
+  /** [group selector, button selector inside it] */
+  const GROUPS = [
+    ['.canvas-part-Quickbar', '.canvas-part-chip'],
+    ['.studio-stepper', '.studio-step-pill'],
+    ['.segmented', 'button'],
+    ['.fg-seg', '.fg-seg-btn'],
+    ['.cp-nav-bar', '.cp-nav-btn'],
+  ];
+  const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const groups = new Set();
+  const last = new Map(); // signature of a group -> index of its last active button (for groups drawn again)
+
+  const itemsOf = (g) => [...g.children].filter((c) => c.matches(g._slideItem) && c.offsetParent !== null);
+  // which group this is: its kind, its place among groups of that kind on the page, and its buttons' labels
+  const signature = (g) => g._slideSel + '#' + [...document.querySelectorAll(g._slideSel)].indexOf(g) + '|' + [...g.children].filter((c) => c.matches(g._slideItem)).map((c) => c.textContent.trim()).join('|');
+
+  /** The look of an active button as the stylesheet gives it: read from a hidden copy in a copy
+   *  of the group without the slide styling (the real button is not touched, so nothing flickers). */
+  function lookOf(g, btn) {
+    const key = btn.className + '|' + (document.documentElement.getAttribute('data-theme') || '');
+    if (g._slideLook && g._slideLook.key === key) return g._slideLook;
+    const box = document.createElement(g.tagName);
+    box.className = g.className.replace(/\bhas-slide\b/, '');
+    box.setAttribute('aria-hidden', 'true');
+    box.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;left:-9999px;top:0;transition:none';
+    const copy = btn.cloneNode(true);
+    copy.style.transition = 'none';
+    box.append(copy);
+    (g.parentNode || document.body).append(box);
+    const cs = getComputedStyle(copy);
+    const look = { key, bg: cs.backgroundColor, bgi: cs.backgroundImage, shadow: cs.boxShadow, radius: cs.borderRadius };
+    box.remove();
+    g._slideLook = look;
+    return look;
+  }
+
+  function place(g, animate) {
+    const pill = g._slidePill;
+    const items = itemsOf(g);
+    const btn = items.find((b) => b.classList.contains('is-active'));
+    if (!btn || !g.isConnected) { pill.style.opacity = '0'; return; }
+    const look = lookOf(g, btn);
+    const sig = signature(g);
+    last.set(sig, items.indexOf(btn));
+    const x = btn.offsetLeft, y = btn.offsetTop, w = btn.offsetWidth, h = btn.offsetHeight;
+    const same = g._slideAt && g._slideAt.x === x && g._slideAt.y === y && g._slideAt.w === w && g._slideAt.h === h;
+    pill.style.background = look.bgi && look.bgi !== 'none' ? look.bgi : look.bg;
+    pill.style.boxShadow = look.shadow;
+    pill.style.borderRadius = look.radius;
+    if (same && pill.style.opacity === '1') return;
+    pill.style.transition = animate && !reduce() && g._slideAt ? '' : 'none';
+    pill.style.width = w + 'px';
+    pill.style.height = h + 'px';
+    pill.style.transform = `translate(${x}px, ${y}px)`;
+    pill.style.opacity = '1';
+    g._slideAt = { x, y, w, h };
+    if (pill.style.transition === 'none') { void pill.offsetWidth; pill.style.transition = ''; }
+  }
+
+  function attach(g, sel, item) {
+    if (g._slidePill) return;
+    g._slideSel = sel;
+    g._slideItem = item;
+    if (getComputedStyle(g).position === 'static') g.style.position = 'relative';
+    const pill = document.createElement('i');
+    pill.className = 'slide-pill';
+    pill.setAttribute('aria-hidden', 'true');
+    g.prepend(pill);
+    g._slidePill = pill;
+    g.classList.add('has-slide');
+    groups.add(g);
+    // a group drawn again (the panel was re-rendered): start the pill on the button that was active before
+    const before = last.get(signature(g));
+    const items = itemsOf(g);
+    if (before != null && items[before]) {
+      const b = items[before];
+      g._slideAt = { x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight };
+      pill.style.transition = 'none';
+      pill.style.width = g._slideAt.w + 'px';
+      pill.style.height = g._slideAt.h + 'px';
+      pill.style.transform = `translate(${g._slideAt.x}px, ${g._slideAt.y}px)`;
+      pill.style.opacity = '1';
+      void pill.offsetWidth;
+      pill.style.transition = '';
+      requestAnimationFrame(() => place(g, true));
+    } else place(g, false);
+    // its buttons change size (fonts arriving, the window or a panel resized): follow without sliding
+    if (window.ResizeObserver) {
+      g._slideRO = new ResizeObserver(() => place(g, false));
+      g._slideRO.observe(g);
+      itemsOf(g).forEach((b) => g._slideRO.observe(b));
+    }
+  }
+
+  let queued = false;
+  function scan() {
+    queued = false;
+    groups.forEach((g) => { if (!g.isConnected) { g._slideRO && g._slideRO.disconnect(); groups.delete(g); } });
+    GROUPS.forEach(([sel, item]) => document.querySelectorAll(sel).forEach((g) => attach(g, sel, item)));
+    groups.forEach((g) => place(g, true));
+  }
+  const queue = () => { if (!queued) { queued = true; requestAnimationFrame(scan); } };
+
+  function start() {
+    // react to a button turning active, groups appearing or being shown; not to our own changes
+    const ours = (n) => n && n.nodeType === 1 && (n.classList.contains('slide-pill') || n.style.visibility === 'hidden' && n.getAttribute('aria-hidden') === 'true');
+    new MutationObserver((list) => {
+      if (list.some((m) => m.type === 'attributes' ? !ours(m.target) : ![...m.addedNodes, ...m.removedNodes].every(ours))) queue();
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+    new MutationObserver(queue).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    window.addEventListener('resize', queue, { passive: true });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(queue);
+    queue();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+
+  CL.slidePills = { refresh: queue };
+})(window.CL = window.CL || {});
