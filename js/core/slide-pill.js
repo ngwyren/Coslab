@@ -54,6 +54,7 @@
     last.set(sig, items.indexOf(btn));
     const x = btn.offsetLeft, y = btn.offsetTop, w = btn.offsetWidth, h = btn.offsetHeight;
     const same = g._slideAt && g._slideAt.x === x && g._slideAt.y === y && g._slideAt.w === w && g._slideAt.h === h;
+    if (pill.style.opacity !== '1') pill.style.transition = 'none'; // a pill not shown yet takes its colour at once
     pill.style.background = look.bgi && look.bgi !== 'none' ? look.bgi : look.bg;
     pill.style.boxShadow = look.shadow;
     pill.style.borderRadius = look.radius;
@@ -92,6 +93,12 @@
       const b = items[before];
       g._slideAt = { x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight };
       pill.style.transition = 'none';
+      // its colour from the start: a new pill faded in from clear while it slid, which flickered
+      const active = items.find((x) => x.classList.contains('is-active')) || b;
+      const look = lookOf(g, active);
+      pill.style.background = look.bgi && look.bgi !== 'none' ? look.bgi : look.bg;
+      pill.style.boxShadow = look.shadow;
+      pill.style.borderRadius = look.radius;
       pill.style.width = g._slideAt.w + 'px';
       pill.style.height = g._slideAt.h + 'px';
       pill.style.transform = `translate(${g._slideAt.x}px, ${g._slideAt.y}px)`;
