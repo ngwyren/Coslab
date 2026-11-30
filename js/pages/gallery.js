@@ -63,9 +63,9 @@
               onclick: () => setOpen(!card.classList.contains('is-open')),
             },
               CL.h('div.sc-tube', null,
-                CL.h('img', { src: `assets/archive/${tplId}.webp?v=25`, alt: t('templates.' + tplId), loading: 'lazy', decoding: 'async' }),
+                CL.h('img', { src: `assets/archive/${tplId}.webp?v=26`, alt: t('templates.' + tplId), loading: 'lazy', decoding: 'async' }),
                 // the same photo, blurred once; opening only fades it in (blurring live each frame lagged)
-                CL.h('img.sc-blur', { src: `assets/archive/${tplId}.webp?v=25`, alt: '', 'aria-hidden': 'true', loading: 'lazy', decoding: 'async' })),
+                CL.h('img.sc-blur', { src: `assets/archive/${tplId}.webp?v=26`, alt: '', 'aria-hidden': 'true', loading: 'lazy', decoding: 'async' })),
               CL.h('div.sc-glass', null,
                 CL.h('div.sc-expand', { onclick: (e) => e.stopPropagation() },
                   CL.h('div.sc-inner', null,
