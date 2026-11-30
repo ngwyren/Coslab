@@ -12,7 +12,42 @@
     import(new URL('vendor/pathtracer/three.module.js', document.baseURI).href),
     import(new URL('vendor/pathtracer/three-gpu-pathtracer.module.js', document.baseURI).href),
     import(new URL('vendor/pathtracer/Pass.js', document.baseURI).href),
-  ]).then(([T, PT, Pass]) => ({ T, PT, Pass })));
+    import(new URL('vendor/pathtracer/three-mesh-bvh.module.js', document.baseURI).href),
+  ]).then(([T, PT, Pass, BVH]) => ({ T, PT, Pass, BVH })));
+
+  /** The path tracer's BVH, built in a worker (js/render/bvh-worker.js) so the page does not freeze
+   *  while it is made (a second or more on a phone). Same interface as three-mesh-bvh's own worker. */
+  let bvhWorker = null;
+  function bvhBuilder(T, BVH) {
+    if (bvhWorker) return bvhWorker;
+    const worker = new Worker(new URL('js/render/bvh-worker.js', document.baseURI).href, { type: 'module' });
+    const waiting = new Map();
+    let next = 0;
+    worker.onmessage = ({ data }) => {
+      const job = waiting.get(data.id);
+      if (!job) return;
+      waiting.delete(data.id);
+      if (data.error) return job.reject(new Error(data.error));
+      const bvh = BVH.MeshBVH.deserialize({ roots: data.roots, indirectBuffer: data.indirectBuffer, index: null }, job.geometry, { setIndex: false });
+      job.geometry.boundingBox = bvh.getBoundingBox(new T.Box3());
+      job.resolve(bvh);
+    };
+    // a browser that cannot run module workers: every waiting build fails, and the next render builds in place
+    worker.onerror = (e) => { e.preventDefault(); waiting.forEach((j) => j.reject(new Error('BVH worker unavailable'))); waiting.clear(); bvhWorker = null; worker.terminate(); };
+    bvhWorker = {
+      generate(geometry, options = {}) {
+        const id = next++;
+        const index = geometry.index ? geometry.index.array.slice() : null;
+        const opts = Object.assign({}, options, { onProgress: null, groups: geometry.groups.map((g) => ({ ...g })) });
+        delete opts.onProgress;
+        return new Promise((resolve, reject) => {
+          waiting.set(id, { geometry, resolve, reject });
+          worker.postMessage({ id, position: geometry.attributes.position.array.slice(), index, options: opts });
+        });
+      },
+    };
+    return bvhWorker;
+  }
 
 
   /** Lighting looks: real photo-studio panoramas (HDRI, CC0 from Poly Haven). Each render uses one
@@ -469,7 +504,9 @@
   const PRINT_YAW = -0.28, PRINT_PLAY = 0.04;
 
   async function renderHQ(design, opts = {}) {
-    const { T, PT, Pass } = await load();
+    const { T, PT, Pass, BVH } = await load();
+    // a turn of the event loop between the heavy set-up steps, so the page can draw in between
+    const breathe = () => new Promise((r) => setTimeout(r, 0));
     const W = opts.width || 1080, H = opts.height || 1350, total = opts.samples || 256;
 
     const canvas = document.createElement('canvas');
@@ -519,6 +556,7 @@
     if (opts.onLook) opts.onLook(look);
     const backdrop = opts.backdrop || set.paper;
     const env = await studioEnv(T, look, Math.atan2(dir.x, dir.z));
+    await breathe();
     const { scene, textures } = await buildScene(T, design, backdrop, Math.atan2(dir.x, dir.z), env.userData.floor, opts.size || 1);
     scene.environment = env;
     scene.background = paperLight(T, backdrop); // same as the wall, should the frame ever look past it
@@ -538,7 +576,19 @@
     pt.rasterizeScene = false;
     pt.textureSize.set(weak ? 1024 : 2048, weak ? 1024 : 2048);
     pt.renderToCanvas = false; // the denoise pass below draws the frame
-    pt.setScene(scene, camera);
+    await breathe();
+    // the scene's BVH is built in a worker; where that cannot run, in place (the page waits)
+    let built = false;
+    try {
+      pt.setBVHWorker(bvhBuilder(T, BVH));
+      await pt.setSceneAsync(scene, camera);
+      built = true;
+    } catch (e) {
+      console.warn('BVH worker:', e && e.message);
+    }
+    // (a fresh scene generator: the failed one still holds the build that did not come back)
+    if (!built) { pt._generator = new PT.PathTracingSceneGenerator(); pt.setScene(scene, camera); }
+    if (opts.signal && opts.signal.aborted) throw new DOMException('cancelled', 'AbortError');
 
     const stop = () => opts.signal && opts.signal.aborted;
     // edge-aware denoise, drawn over every frame shown (not only the finished one); keeps outlines and print sharp
