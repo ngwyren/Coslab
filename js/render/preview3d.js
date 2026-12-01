@@ -329,7 +329,6 @@
    * on the left and a faint fill on the right. The brightness changes smoothly everywhere, so
    * reflections stay soft (no light strips) and neutral white keeps the product's colour.
    */
-  const smooth = (a, b, x) => { const t = CL.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   function makeEnv(renderer) {
     const pm = new THREE.PMREMGenerator(renderer);
     const env = new THREE.Scene();
@@ -356,53 +355,6 @@
     return tex;
   }
 
-  /**
-   * Studio softboxes on black: two tall panels at the front sides and one overhead. Only the
-   * reflections read this map (see withStrips), so the softboxes print long clean highlights
-   * like a product photo without brightening the colour of the part itself.
-   */
-  function makeStrips(renderer) {
-    const pm = new THREE.PMREMGenerator(renderer);
-    const env = new THREE.Scene();
-    const geo = new THREE.SphereGeometry(10, 192, 96);
-    const pos = geo.attributes.position;
-    const rgb = new Float32Array(pos.count * 3);
-    const v = new THREE.Vector3();
-    const box = (az, el, a0, w, e0, e1, k) => k * (1 - smooth(w * 0.6, w, Math.abs(az - a0))) * smooth(e0 - 0.12, e0, el) * (1 - smooth(e1, e1 + 0.12, el));
-    for (let i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i).normalize();
-      const az = Math.atan2(v.x, v.z), el = Math.asin(CL.clamp(v.y, -1, 1));
-      const l = box(az, el, -0.95, 0.2, -0.35, 0.85, 16) + box(az, el, 1.05, 0.12, -0.25, 0.7, 9) + (el > 1.0 ? 5 * smooth(1.0, 1.15, el) : 0);
-      rgb.set([l, l, l], i * 3);
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
-    const mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, toneMapped: false });
-    env.add(new THREE.Mesh(geo, mat));
-    const tex = pm.fromScene(env, 0.02).texture;
-    geo.dispose();
-    mat.dispose();
-    pm.dispose();
-    return tex;
-  }
-  const STRIPS = { value: null };
-  /** Add the softbox reflections to a physical material's specular (and top coat) only. */
-  function withStrips(sh, k = '1.0') {
-    if (!STRIPS.value) return;
-    sh.uniforms.clStrips = STRIPS;
-    sh.fragmentShader = 'uniform sampler2D clStrips;\n' + sh.fragmentShader.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-      #if defined( ENVMAP_TYPE_CUBE_UV )
-      {
-        vec3 clR = reflect( - geometry.viewDir, geometry.normal );
-        clR = inverseTransformDirection( normalize( mix( clR, geometry.normal, material.roughness * material.roughness ) ), viewMatrix );
-        radiance += textureCubeUV( clStrips, clR, material.roughness ).rgb * ${k};
-        #ifdef USE_CLEARCOAT
-          vec3 clC = reflect( - geometry.viewDir, geometry.clearcoatNormal );
-          clC = inverseTransformDirection( normalize( mix( clC, geometry.clearcoatNormal, material.clearcoatRoughness * material.clearcoatRoughness ) ), viewMatrix );
-          clearcoatRadiance += textureCubeUV( clStrips, clC, material.clearcoatRoughness ).rgb * ${k};
-        #endif
-      }
-      #endif`);
-  }
 
   class Preview3D {
     constructor(container, opts = {}) {
@@ -423,8 +375,6 @@
       r.outputEncoding = THREE.sRGBEncoding;
       // no tone curve: surfaces must stay close to their Pantone screen colour
       r.toneMapping = THREE.NoToneMapping;
-      r.shadowMap.enabled = true;
-      r.shadowMap.type = THREE.PCFSoftShadowMap;
 
       container.appendChild(r.domElement);
       r.domElement.classList.add('three-canvas');
@@ -432,7 +382,6 @@
       this.scene = new THREE.Scene();
       // "PBR Reflections": environment map drives glass/chrome reflections
       this.scene.environment = hq ? makeEnv(r) : null;
-      // softbox reflections (makeStrips) are off: they printed bright streaks down the tube
 
       this.camera = new THREE.PerspectiveCamera(26, 1, 0.1, 100);
       this.target = new THREE.Vector3(0, 2.8, 0);
@@ -451,13 +400,6 @@
 
       const key = new THREE.DirectionalLight(0xffffff, 0.06);
       key.position.set(-4, 9, 6);
-      key.castShadow = true;
-      key.shadow.mapSize.set(1024, 1024);
-      key.shadow.camera.left = -5;
-      key.shadow.camera.right = 5;
-      key.shadow.camera.top = 8;
-      key.shadow.camera.bottom = -2;
-      key.shadow.radius = 4;
       this.scene.add(key);
 
       // Vertical softbox strip light (creates the iconic specular streak on tube curves)
@@ -664,7 +606,7 @@
       const surface = (part && part.surface) || 'solid';
       const grad = surface === 'solid-gradient' || surface === 'shimmer';
       const m = new THREE.MeshPhysicalMaterial(Object.assign({ color: 0xffffff, vertexColors: !grad, envMapIntensity: 0.86 }, FINISH[part && part.finish] || FINISH.gloss));
-      trueColor(m, 'solid', '0.05');
+      trueColor(m, 'solid');
       if (grad) {
         // The outer walls have vertices only near their ends, so colours set per vertex blended over
         // the whole wall whatever the blend bar said. The blend is worked out per pixel instead, on
@@ -715,7 +657,6 @@
       const wallsIn = fades && !inner;
       m.onBeforeCompile = (sh) => {
         patchClearGradient(sh, part, y0, y1);
-        withStrips(sh);
         if (wallsIn) {
           sh.vertexShader = 'attribute float clSkin; varying float vClSkin;\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vClSkin = clSkin;\n#include <begin_vertex>');
           sh.fragmentShader = 'varying float vClSkin;\n' + sh.fragmentShader;
@@ -757,7 +698,7 @@
           diffuseColor.a *= ${inner ? 'clVeilShare(vClY)' : 'mix(clVeilShare(vClY), 1.0, smoothstep(0.35, 0.65, vClSkin))'};` : ''}
           #include <output_fragment>`);
       };
-      m.customProgramCacheKey = () => `clGlass2-${pure}-${inner}${fades ? '-f' : ''}${sink ? '-n' + key : ''}${STRIPS.value ? '-s' : ''}`;
+      m.customProgramCacheKey = () => `clGlass2-${pure}-${inner}${fades ? '-f' : ''}${sink ? '-n' + key : ''}`;
       this.disposables.push(m);
       return m;
     }
@@ -851,10 +792,9 @@
     _plain(color, roughness, veil) {
       const m = new THREE.MeshPhysicalMaterial({ color: linear(color), roughness, envMapIntensity: 0.86, transparent: !!veil });
       m.onBeforeCompile = (sh) => {
-        withStrips(sh, '0.6');
         if (veil) applyVeil(sh, veil);
       };
-      m.customProgramCacheKey = () => 'clPlain' + (veil ? '-v' : '') + (STRIPS.value ? '-s' : '');
+      m.customProgramCacheKey = () => 'clPlain' + (veil ? '-v' : '');
       this.disposables.push(m);
       return m;
     }
@@ -987,10 +927,9 @@
       this.group.add(tube);
       this._dirty = true;
 
-      const add = (geo, mat, order, shadow) => {
+      const add = (geo, mat, order) => {
         const mesh = new THREE.Mesh(geo, mat);
         mesh.renderOrder = order;
-        mesh.castShadow = !!shadow;
         tube.add(mesh);
         return mesh;
       };
@@ -1007,7 +946,7 @@
         const cav = m.cavity.map(([z, r]) => new THREE.Vector2(Math.max(r - 0.08, 0.01), z));
         const top = cav[cav.length - 1], bot = cav[0];
         const prof = [new THREE.Vector2(0, bot.y), ...cav, new THREE.Vector2(0, top.y)];
-        const pm = trueColor(new THREE.MeshPhysicalMaterial({ color: linear(P.base.product.color), roughness: 0.35, metalness: 0, envMapIntensity: 0.6, transparent: !!veil }), 'product', '0.15');
+        const pm = trueColor(new THREE.MeshPhysicalMaterial({ color: linear(P.base.product.color), roughness: 0.35, metalness: 0, envMapIntensity: 0.6, transparent: !!veil }), 'product');
         if (veil) {
           const lit = pm.onBeforeCompile, key = pm.customProgramCacheKey;
           pm.onBeforeCompile = (sh) => { lit(sh); applyVeil(sh, veil); };
@@ -1052,7 +991,7 @@
           add(geo, [this._glass(part, true, y0, y1, sink, key), this._glass(part, false, y0, y1, sink, key)], order).userData.part = texKey;
         } else {
           paintGeometry(geo, part, y0, y1);
-          add(geo, this._opaque(part, y0, y1), 0, true).userData.part = texKey; // 'base' or 'cap': what a tap on it picks
+          add(geo, this._opaque(part, y0, y1), 0).userData.part = texKey; // 'base' or 'cap': what a tap on it picks
           if (part && part.surface === 'shimmer') this._addGlitter(tube, src, part, skin);
         }
         if (tex[texKey]) this._addArtwork(tube, raw['art_' + key], tex[texKey], m, art);
