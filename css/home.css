@@ -432,3 +432,8 @@
 
 /* RTL: "4.5 ml" and "Ø22.3 × 75 mm" keep their reading order, like the other specs */
 [dir="rtl"] .lp-ct-specs dd { unicode-bidi: plaintext; }
+
+/* Home: the footer's wordmark follows the last render at the works grid's gutter */
+/* (the letters start ~0.0135em = 0.375vw below their line box, so that much is taken back) */
+#app:has(.page-home) + .site-footer { padding-top: calc(6px - 0.375vw); }
+@media (max-width: 640px) { #app:has(.page-home) + .site-footer { padding-top: calc(4px - 0.375vw); } }
