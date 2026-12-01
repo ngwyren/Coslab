@@ -445,10 +445,10 @@
       const el = this.renderer.domElement;
       this.ro = new ResizeObserver(() => this._resize());
       this.ro.observe(this.container);
-      // `idleSpin` (ms): with nothing touched on the page for that long the lipstick turns slowly by
-      // itself; any click, key or scroll stops it at once and starts the wait again
+      // `idleSpin` (ms): the lipstick turns by itself from the start; any click, key or scroll on the
+      // page stops it at once, and it turns again once nothing has been touched for that long
       if (this.opts.idleSpin) {
-        this._touchAt = performance.now();
+        this._touchAt = -Infinity;
         this._onTouch = () => { this._touchAt = performance.now(); };
         ['pointerdown', 'keydown', 'wheel'].forEach((t) => window.addEventListener(t, this._onTouch, { capture: true, passive: true }));
       }
@@ -587,7 +587,7 @@
         this.targetRotY += 0.0035 * dt;
       }
       const idle = this.opts.idleSpin && !still && performance.now() - this._touchAt > this.opts.idleSpin;
-      if (idle) this.targetRotY += 0.0035 * dt;
+      if (idle) this.targetRotY += 0.0055 * dt;
 
       // Smooth PS5 inertia damping
       this.rotY += (this.targetRotY - this.rotY) * f(0.085);
@@ -1076,6 +1076,9 @@
       pts.renderOrder = 2;
       tube.add(pts);
     }
+
+    /** Start turning now, without the wait (the Studio coming back to 3D). */
+    spinNow() { this._touchAt = -Infinity; }
 
     dispose() {
       if (!this.ok) return;

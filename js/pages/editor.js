@@ -838,7 +838,7 @@
           const fadeMs = matchMedia('(prefers-reduced-motion: reduce)').matches || prev === view ? 0 : 420;
           const afterFade = (fn) => (fadeMs ? setTimeout(() => { if (seq === viewSeq && p3d.isConnected) fn(); }, fadeMs) : fn());
           if (view === '3d') {
-            if (preview3DInstance) preview3DInstance.paused = false;
+            if (preview3DInstance) { preview3DInstance.paused = false; preview3DInstance.spinNow(); }
             // the 2D picture goes first and quickly, so the two tubes (not the same size) are never
             // seen half over each other as a ghost
             vp.classList.add('is-dim');
@@ -878,7 +878,7 @@
               const s = CL.store.settings || {};
               preview3DInstance = new CL.Preview3D(p3d, {
                 // the Studio always has the body or the cap chosen: the lipstick holds still for it,
-                // and turns slowly by itself only after 6 s with nothing touched
+                // it turns by itself on entering 3D, and again 6 s after the last touch
                 autoRotate: false,
                 idleSpin: 6000,
                 highQuality: s.highQuality3D !== false,
