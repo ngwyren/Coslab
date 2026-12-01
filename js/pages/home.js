@@ -78,7 +78,9 @@
         const avail = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
         title.style.fontSize = '100px';
         const w = title.scrollWidth || 1;
-        title.style.fontSize = `${Math.max(40, Math.floor((avail / w) * 100 * 0.995))}px`;
+        // a compact wordmark: about half the width on desktop, a bit wider when stacked on phones
+        const share = window.innerWidth <= 640 ? 0.62 : 0.5;
+        title.style.fontSize = `${Math.max(32, Math.floor((avail / w) * 100 * share))}px`;
       };
       fitTitle();
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTitle);

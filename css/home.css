@@ -56,15 +56,13 @@
 .lp-title {
   margin: 0;
   align-self: center;
-  font-size: clamp(48px, 11.6vw, 220px); /* JS refines this to fit the width exactly */
+  font-size: clamp(36px, 5.8vw, 120px); /* JS refines this to about half the width */
   font-weight: 700;
-  line-height: 0.86;
-  letter-spacing: -0.06em;
-  /* give back the space between the words that the tight tracking takes away */
-  word-spacing: 0.12em;
-  /* the trailing tracking after R and the C's side bearing push the ink ~0.046em right of the box
+  line-height: 0.9;
+  letter-spacing: -0.035em;
+  /* the trailing tracking after R and the C's side bearing push the ink slightly right of the box
      centre; em-based, so it follows the size fitTitle sets (phones reset it below) */
-  translate: -0.046em 0;
+  translate: -0.03em 0;
   font-kerning: none; /* spacing below is measured without kerning */
   white-space: nowrap;
   width: max-content;
