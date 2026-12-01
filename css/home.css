@@ -56,34 +56,44 @@
 .lp-title {
   margin: 0;
   align-self: center;
-  font-size: clamp(36px, 5.8vw, 120px); /* JS refines this to about half the width */
-  font-weight: 700;
+  font-size: clamp(32px, 4.6vw, 96px); /* JS refines this to a share of the width */
+  font-weight: 600;
   line-height: 0.9;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.025em;
+  word-spacing: 0.06em; /* a clear gap between COSLAB and ATELIER */
   /* the trailing tracking after R and the C's side bearing push the ink slightly right of the box
      centre; em-based, so it follows the size fitTitle sets (phones reset it below) */
-  translate: -0.03em 0;
+  translate: -0.02em 0;
   font-kerning: none; /* spacing below is measured without kerning */
   white-space: nowrap;
   width: max-content;
   animation: lpRise var(--dur-editorial) var(--ease) both;
 }
-/* Action row under the wordmark — right-aligned, with generous air above */
+/* Action row: a quiet hairline pill centred under the wordmark */
 .lp-hero-note {
   display: flex;
-  justify-content: flex-end;
+  justify-content: center;
   width: 100%;
-  margin-top: clamp(24px, 4vw, 64px);
+  margin-top: clamp(18px, 2.4vw, 36px);
   animation: lpRise var(--dur-editorial) var(--ease) 0.1s both;
 }
 .lp-hero-cta {
-  gap: 10px;
-  height: 56px;
-  padding-inline: 30px;
-  font-size: 17px;
+  gap: 12px;
+  height: 44px;
+  padding-inline: 26px 22px;
+  border: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
   white-space: nowrap;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
 }
-.lp-hero-cta svg { width: 18px; height: 18px; }
+.lp-hero-cta svg { width: 14px; height: 14px; transition: transform var(--dur-fast) var(--ease); }
+.lp-hero-cta:hover { background: var(--text); color: var(--bg); border-color: var(--text); box-shadow: none; }
+.lp-hero-cta:hover svg { transform: translateX(3px); }
 
 /* Extra room after L so its foot never touches the following A (LA is the only colliding pair) */.lp-kern-l, .footer-kern-l { letter-spacing: 0.01em; }
 @keyframes lpRise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
@@ -92,9 +102,8 @@
 @media (max-width: 640px) {
   .lp-title { text-align: center; line-height: 0.9; translate: none; }
   .lp-title-word { display: block; }
-  .lp-hero-note { justify-content: center; margin-top: 28px; }
-  .lp-hero-cta { height: 46px; padding-inline: 22px; font-size: 15px; gap: 8px; }
-  .lp-hero-cta svg { width: 15px; height: 15px; }
+  .lp-hero-note { margin-top: 24px; }
+  .lp-hero-cta { height: 42px; padding-inline: 22px 18px; font-size: 11px; gap: 10px; }
 }
 
 /* ---------- 3. Silhouettes — scroll-synced showcase ---------- */

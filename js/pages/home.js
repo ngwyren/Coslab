@@ -34,11 +34,12 @@
       const hero = CL.h('section.lp-hero', null,
         CL.h('div.container.lp-hero-grid', null,
           title,
-          // One large action, centred under the wordmark
+          // One quiet action, centred under the wordmark
           CL.h('div.lp-hero-note', null,
-            CL.h('a.btn.btn-primary.btn-lg.lp-hero-cta', {
+            CL.h('a.btn.lp-hero-cta', {
               href: '#/design',
-              html: `<span data-i18n="nav.start">${t('nav.start')}</span>`,
+              html: `<span data-i18n="nav.start">${t('nav.start')}</span>`
+                + '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg>',
             })
           )
         )
@@ -79,7 +80,7 @@
         title.style.fontSize = '100px';
         const w = title.scrollWidth || 1;
         // a compact wordmark: about half the width on desktop, a bit wider when stacked on phones
-        const share = window.innerWidth <= 640 ? 0.62 : 0.5;
+        const share = window.innerWidth <= 640 ? 0.56 : 0.42;
         title.style.fontSize = `${Math.max(32, Math.floor((avail / w) * 100 * share))}px`;
       };
       fitTitle();
