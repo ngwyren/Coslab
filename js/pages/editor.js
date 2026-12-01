@@ -1863,10 +1863,14 @@
               // a CSS colour hint between the stops: the same bend as CL.render.midWarp (shimmer)
               let stops = [`${colours[0].screen} ${a * 100}%`, `${CL.round((a + (b - a) * mid) * 100, 2)}%`, `${colours[1].screen} ${b * 100}%`];
               if (clearEnd[0] !== clearEnd[1]) {
-                // a colour into Transparent clears up along CL.render.clearFade: the bar shows the very
-                // curve the 2D drawing, the 3D view and the studio render follow
+                // a colour into Transparent, as in Illustrator: it runs towards the clear stop's ink
+                // (CL.render.fadeColour) while it clears up along CL.render.clearFade, drawn over the
+                // bar's white: the very blend the 2D drawing, the 3D view and the studio render show
                 const solid = colours[clearEnd[0] ? 1 : 0].screen, clear = colours[clearEnd[0] ? 0 : 1].screen;
-                stops = CL.render.FADE_STEPS.map((s) => { const k = CL.render.midWarp(s, curPart.fill); return `${CL.color.mix(clear, solid, CL.render.clearFade(clearEnd[0] ? 1 - k : k))} ${CL.round((a + (b - a) * s) * 100, 2)}%`; });
+                stops = CL.render.FADE_STEPS.map((s) => {
+                  const w = CL.render.midWarp(s, curPart.fill), k = clearEnd[0] ? 1 - w : w;
+                  return `${CL.color.mix(clear, CL.render.fadeColour(solid, k), CL.render.clearFade(k))} ${CL.round((a + (b - a) * s) * 100, 2)}%`;
+                });
               } else if (curPart.surface === 'solid-gradient') {
                 // an opaque blend bends along CL.render.solidMix in the 2D drawing, the 3D view and the
                 // studio render, so the bar is painted from it too (a plain hint ran ~9% off at ¼ and ¾)

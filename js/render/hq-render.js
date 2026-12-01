@@ -330,6 +330,35 @@
     return g;
   }
 
+  /** Cuts a geometry at the height Y: [the part below, the part above], each without an index.
+   *  Long triangles run across the seam (the bore of the body's neck goes from inside the body up
+   *  into the cap in one piece), so sorting whole triangles left them standing in the cap. */
+  function cutAt(T, geo, Y) {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    const names = Object.keys(g.attributes), src = names.map((n) => g.attributes[n]), P = names.indexOf('position');
+    const out = [names.map(() => []), names.map(() => [])]; // below, above: per attribute, flat values
+    const vert = (i) => src.map((a) => Array.from(a.array.subarray(i * a.itemSize, (i + 1) * a.itemSize)));
+    const lerp = (A, B, t) => A.map((a, j) => a.map((x, k) => x + (B[j][k] - x) * t));
+    const push = (side, V) => V.forEach((vals, j) => out[side][j].push(...vals));
+    const y = (V) => V[P][1];
+    for (let i = 0; i < g.attributes.position.count; i += 3) {
+      const tri = [vert(i), vert(i + 1), vert(i + 2)], up = tri.map((V) => y(V) > Y), n = up.filter(Boolean).length;
+      if (n === 0 || n === 3) { tri.forEach((V) => push(n ? 1 : 0, V)); continue; }
+      // the corner alone on its side first, the winding kept
+      const lone = up.findIndex((u) => up.filter((x) => x === u).length === 1);
+      const [a, b, c] = [tri[lone], tri[(lone + 1) % 3], tri[(lone + 2) % 3]];
+      const ab = lerp(a, b, (Y - y(a)) / (y(b) - y(a))), ac = lerp(a, c, (Y - y(a)) / (y(c) - y(a)));
+      const s = up[lone] ? 1 : 0;
+      [a, ab, ac].forEach((V) => push(s, V));
+      [ab, b, c, ab, c, ac].forEach((V) => push(1 - s, V));
+    }
+    return out.map((side) => {
+      const r = new T.BufferGeometry();
+      names.forEach((nm, j) => r.setAttribute(nm, new T.BufferAttribute(new Float32Array(side[j]), src[j].itemSize)));
+      return r;
+    });
+  }
+
   /** Which ends of a part's gradient are Transparent: [bottom, top]. */
   const clearEnds = (part) => CL.Preview3D.internals.colorsOf(part && part.fill).map((c) => CL.pantone.nearest(c).code === 'Clear');
 
@@ -342,7 +371,10 @@
   // colour panel, the 2D drawing and the live 3D view. Those blend on screen (in display values);
   // this render mixes real light, where half a coat of colour looks paler than half-way on the bar,
   // so the coat is made that much denser (SKIN_GAIN, set by measuring renders against the bar).
-  const SKIN_GAIN = 1.9;
+  // Over the white lining (see the parts loop) it sits on white as the 2D drawing sits on the page
+  // and needs much less (SKIN_LINED, measured against the 2D drawing); in between it goes by the
+  // lining's share.
+  const SKIN_GAIN = 1.9, SKIN_LINED = 1.6;
   // a fading cap's clear plastic: no refraction, a glossy coat for its edges (see the parts loop)
   const CAP_CLEAR = { ior: 1, clearcoat: 1, clearcoatRoughness: 0.03 };
   /* The walls have vertices only near their ends, so anything set per vertex (colour, or a uv that
@@ -370,8 +402,11 @@
     map.colorSpace = T.SRGBColorSpace;
     return map;
   }
-  const skinAlpha = (t) => 1 - Math.pow(1 - CL.render.clearFade(t), SKIN_GAIN);
-  function fadeSkin(T, src, part, y0, y1, finish, tex, key, m) {
+  /** The coat's opacity at t (0 the coloured end … 1 the clear end), `open` the share of the lining gone. */
+  const skinAlpha = (t, open) => 1 - Math.pow(1 - CL.render.clearFade(t), SKIN_LINED + (SKIN_GAIN - SKIN_LINED) * open);
+  /** Height y0 + h (y1 - y0) as the veil reads it: the body's top row stays the body's. */
+  const veilY = (key, y0, y1, h) => y0 + h * (y1 - y0) - (key === 'body' ? 0.001 : 0);
+  function fadeSkin(T, src, part, y0, y1, finish, tex, key, m, P) {
     const ends = clearEnds(part);
     if (ends[0] === ends[1]) return null;
     const I = CL.Preview3D.internals;
@@ -390,30 +425,36 @@
     flags.forEach((on, t) => { if (on) { const i = src.outer + t * 3; skin.push(src.x[i], src.x[i + 1], src.x[i + 2]); } });
     g.setIndex(skin);
     // skinAlpha(t): t is 0 at the coloured end and 1 at the clear end; range and midpoint per row
+    const V = I.veilOf(P, m);
     tex['__fade_' + key] = greyMap(T, 4, BLEND_ROWS, (u, v) => {
-      const t = CL.render.midWarp((rowHeight(v) - ra) / (rb - ra), part.fill);
-      return skinAlpha(ends[1] ? t : 1 - t);
+      const h = rowHeight(v), t = CL.render.midWarp((h - ra) / (rb - ra), part.fill);
+      return skinAlpha(ends[1] ? t : 1 - t, I.veilAt(V, veilY(key, y0, y1, h)));
     });
     const solid = I.colorsOf(part.fill)[ends[0] ? 1 : 0];
-    return new T.Mesh(g, new T.MeshPhysicalMaterial(Object.assign({ color: new T.Color(solid), transparent: true, alphaMap: tex['__fade_' + key] }, finish)));
+    // as in Illustrator, the colour runs towards the clear stop's ink as it thins (CL.render.fadeColour)
+    tex['__fadeColour_' + key] = colourMap(T, (h) => {
+      const t = CL.render.midWarp((h - ra) / (rb - ra), part.fill);
+      return CL.render.fadeColour(solid, ends[1] ? t : 1 - t);
+    });
+    return new T.Mesh(g, new T.MeshPhysicalMaterial(Object.assign({ color: 0xffffff, map: tex['__fadeColour_' + key], transparent: true, alphaMap: tex['__fade_' + key] }, finish)));
   }
 
   /** For what stands inside the body (the wand, its tip, the lip colour): a map over the tube's
    *  height, 1 where it shows and 0 where the body's fading colour still covers it. They stay hidden
    *  under the colour and come up softly where the plastic clears, over the same stretch as in the
    *  live view (veilAt in preview3d.js). Without it the inside showed through the thinning colour all
-   *  the way down. Inside the cap (from the seam on) nothing is taken away: with the stopper, the
-   *  neck or the cap's thread socket gone, the clear plastic there carries the coat's colour down
-   *  like a light guide, and this render shows a block of colour in the cap's clear end. The coat
-   *  alone covers them there. null when the body does not fade into Transparent. */
+   *  the way down. Inside a cap that fades (from the seam on) the stopper, the wand, the body's neck
+   *  and the cap's thread socket go the same way: its plastic is no longer refracted (CAP_CLEAR), so
+   *  it no longer carries the coat's colour down into the clear end like a light guide, and the
+   *  coat's thinner stretch let the neck and thread show through. null when neither fades. */
   function insideMap(T, m, P, tex, below = 0) {
     const I = CL.Preview3D.internals;
     const veil = I.veilOf(P, m);
-    if (!veil || !veil.clVeilOn.value.x) return null;
+    if (!veil) return null;
     const key = below ? '__insideLip' : '__inside';
     tex[key] = greyMap(T, 4, BLEND_ROWS, (u, v) => {
       const y = rowHeight(v) * m.h; // rows run top to bottom (byHeight reads them with the same inset)
-      return y < below ? 0 : y >= m.seam ? 1 : I.veilAt(veil, y);
+      return y < below ? 0 : I.veilAt(veil, y);
     });
     return tex[key];
   }
@@ -502,7 +543,7 @@
     }
 
     [['body', P.base, 'base', 0, m.seam, m.artBody], ['cap', P.cap, 'cap', m.seam, m.h, m.artCap]].forEach(([key, part, texKey, y0, y1, art]) => {
-      const geo = geometry(T, raw[key]);
+      let geo = geometry(T, raw[key]);
       const clear = I.isClear(part);
       const colour = paint(T, geo, part, y0, y1, clear, tex, key);
       let f = clear ? ACRYLIC : FINISH[(part && part.finish) || 'gloss'] || FINISH.gloss;
@@ -510,9 +551,50 @@
       // refraction, light got trapped bouncing inside it and its top corners and rim came out dark
       // red (even bent only slightly). It is not bent at all; a clear gloss coat keeps its edges.
       if (clear && capFades && key === 'cap') f = Object.assign({}, f, CAP_CLEAR);
+      // What stands inside a fading cap fades out under its colour with the wand (veil): the body
+      // from the seam up (its neck, thread and bore, cut off right at the seam: whole triangles
+      // sorted by height left the bore standing in the cap as a darker block) and the cap's inner
+      // walls, thread socket and ledges (all but its outside skin).
+      if (capFades && veil) {
+        let hid = null;
+        if (key === 'body') {
+          [geo, hid] = cutAt(T, geo, m.seam);
+        } else {
+          const idx = Array.from(geo.index.array), keep = [], out = [];
+          const flags = I.skinOf(raw.cap, m.cap, y0, y1, (m.shape || m.silhouette) === 'square');
+          out.push(...idx.slice(0, raw.cap.outer));
+          flags.forEach((on, t) => (on ? keep : out).push(...idx.slice(raw.cap.outer + t * 3, raw.cap.outer + t * 3 + 3)));
+          if (out.length) { hid = geo.clone(); hid.setIndex(out); geo.setIndex(keep); }
+        }
+        if (hid && hid.attributes.position.count) {
+          // the veil map takes the uv; a blend map (a solid gradient body) gives way to its top colour
+          let c2 = colour;
+          if (colour.map) {
+            const d = colour.map.image.getContext('2d').getImageData(1, 0, 1, 1).data;
+            c2 = { color: new T.Color(`rgb(${d[0]},${d[1]},${d[2]})`) };
+          }
+          inside(hid, Object.assign({}, c2, f));
+        }
+      }
       add(geo, mat(Object.assign(colour, f)));
-      const skin = clear && fadeSkin(T, raw[key], part, y0, y1, FINISH[(part && part.finish) || 'gloss'] || FINISH.gloss, tex, key, m);
+      const skin = clear && fadeSkin(T, raw[key], part, y0, y1, FINISH[(part && part.finish) || 'gloss'] || FINISH.gloss, tex, key, m, P);
       if (skin) tube.add(skin);
+      // Where a part's colour is still there nothing inside may show ("there is colour there"): the
+      // coat lets some light through, so the neck, the thread or just the dark of the bore stood in
+      // it. A white lining just under the coat (between it and the clear wall) covers what is inside,
+      // like the white page under the 2D drawing and under Illustrator's gradient, and thins away
+      // with the same veil as in the live view (veilAt): fully there under dense colour, gone where
+      // the colour has cleared, so what is inside comes up there softly.
+      if (skin) {
+        const V = I.veilOf(P, m);
+        const g = skin.geometry.clone(), pos = g.attributes.position, nor = g.attributes.normal;
+        for (let i = 0; i < pos.count; i++) {
+          pos.setXYZ(i, pos.getX(i) - nor.getX(i) * 0.006, pos.getY(i), pos.getZ(i) - nor.getZ(i) * 0.006);
+        }
+        const lining = '__lining_' + key;
+        tex[lining] = greyMap(T, 4, BLEND_ROWS, (u, v) => 1 - I.veilAt(V, veilY(key, y0, y1, rowHeight(v))));
+        tube.add(new T.Mesh(g, mat({ color: 0xffffff, roughness: 0.6, transparent: true, alphaMap: tex[lining] })));
+      }
       if (tex[texKey]) {
         const src = raw['art_' + key];
         const g = geometry(T, src);

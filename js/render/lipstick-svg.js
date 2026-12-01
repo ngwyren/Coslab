@@ -221,8 +221,17 @@
   const clearFade = (t) => 1 - cleared(t);
   /** The same in GLSL, for a float expression t in 0 … 1. */
   const clearedGLSL = (t) => `clamp(${t}, 0.0, 1.0)`;
+  /* What Illustrator does with a stop at 0% opacity (measured on the user's gradient test.ai: its
+     two fading bars match this to within 3 of 255): the stop still has a colour (Illustrator's
+     black #231F20), and the colour runs towards it while the opacity runs out, both evenly and bent
+     by the same midpoint. So a colour fading into Transparent does not stay its own colour as it
+     thins (that went pale and neon half way): it turns muted and darker on the way out, cyan through
+     steel blue, coral through dusty rose. CLEAR_INK is that stop's colour. */
+  const CLEAR_INK = '#231f20';
+  /** The colour of a fade at k (0 = the coloured end, 1 = the clear end, after the midpoint). */
+  const fadeColour = (c, k) => CL.color.mix(c, CLEAR_INK, CL.clamp(k, 0, 1));
   /** Evenly spaced points along a blend, close enough for a drawn gradient to follow the curve. */
-  const FADE_STEPS = Array.from({ length: 13 }, (_, i) => i / 12);
+  const FADE_STEPS = Array.from({ length: 21 }, (_, i) => i / 20);
 
   /* The blend's midpoint (the diamond between the two stops on the blend bar, as in Illustrator):
      where along the blend the two ends are mixed half and half, 0 … 1 from the bottom stop
@@ -323,11 +332,13 @@
         const A = flip ? cB : cA, B = isNone(cB) ? cA : cB;
         const oneClear = isNone(cA) !== isNone(cB);
         if (oneClear) {
-          // a colour into Transparent: solid colour that clears up along clearFade, the same curve as
-          // the blend bar, the 3D view and the studio render; the clear end is really see-through
-          // (the page behind shows), with only a faint milky backing left under the colour
-          const dens = (t) => clearFade(flip ? 1 - w(t) : w(t));
-          vGrad(id, FADE_STEPS.map((t) => `<stop offset="${at(t)}" stop-color="${A}" stop-opacity="${CL.round(dens(t), 3)}"/>`).join(''));
+          // a colour into Transparent, as in Illustrator: the colour runs towards the clear stop's ink
+          // (fadeColour) while it clears up along clearFade, the same as the blend bar, the 3D view
+          // and the studio render; the clear end is really see-through (the page behind shows), with
+          // only a faint milky backing left under the colour
+          const k = (t) => (flip ? 1 - w(t) : w(t));
+          const dens = (t) => clearFade(k(t));
+          vGrad(id, FADE_STEPS.map((t) => `<stop offset="${at(t)}" stop-color="${fadeColour(A, k(t))}" stop-opacity="${CL.round(dens(t), 3)}"/>`).join(''));
           vGrad(id + '-w', FADE_STEPS.map((t) => `<stop offset="${at(t)}" stop-color="#ffffff" stop-opacity="${CL.round(0.04 + 0.3 * dens(t), 3)}"/>`).join(''));
           m += shape(rect, `url(#${id}-w)`);
         } else {
@@ -571,6 +582,8 @@
     FONT_FALLBACK,
     clearFade,
     clearedGLSL,
+    CLEAR_INK,
+    fadeColour,
     FADE_STEPS,
     midOf,
     midPow,

@@ -203,9 +203,9 @@
     // one end coloured, the other Transparent: towards the clear end the tint goes as well as the
     // density, so that end is colourless clear plastic (no pink left on its rims and inner walls)
     const fade = clearEnd[0] !== clearEnd[1] ? 1 : 0;
-    Object.assign(sh.uniforms, { clA: { value: a }, clB: { value: b }, clY: { value: new THREE.Vector2(y0, y1) }, clR: { value: new THREE.Vector2(...rangeOf(part.fill)) }, clP: { value: CL.render.midPow(part.fill) }, clFlip: { value: flip }, clFade: { value: fade }, clN: { value: linear('#e9edf1') } });
+    Object.assign(sh.uniforms, { clA: { value: a }, clB: { value: b }, clY: { value: new THREE.Vector2(y0, y1) }, clR: { value: new THREE.Vector2(...rangeOf(part.fill)) }, clP: { value: CL.render.midPow(part.fill) }, clFlip: { value: flip }, clFade: { value: fade }, clN: { value: linear('#e9edf1') }, clK: { value: new THREE.Vector3(...[1, 3, 5].map((i) => parseInt(CL.render.CLEAR_INK.slice(i, i + 2), 16) / 255)) } });
     sh.vertexShader = 'varying float vClY;\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vClY = position.y;\n#include <begin_vertex>');
-    sh.fragmentShader = 'varying float vClY; uniform vec3 clA; uniform vec3 clB; uniform vec2 clY; uniform vec2 clR; uniform float clP; uniform float clFlip; uniform float clFade; uniform vec3 clN;\n' + sh.fragmentShader.replace('#include <color_fragment>', `
+    sh.fragmentShader = 'varying float vClY; uniform vec3 clA; uniform vec3 clB; uniform vec2 clY; uniform vec2 clR; uniform float clP; uniform float clFlip; uniform float clFade; uniform vec3 clN; uniform vec3 clK;\n' + sh.fragmentShader.replace('#include <color_fragment>', `
       float clU = clamp(((vClY - clY.x) / (clY.y - clY.x) - clR.x) / (clR.y - clR.x), 0.0, 1.0);
       clU = pow(clU, clP); // the blend's midpoint (CL.render.midWarp)
       diffuseColor.rgb = mix(clA, clB, min(clU / 0.55, 1.0));
@@ -218,10 +218,16 @@
       // plastic whichever end the colour sits on: the coat of colour stops where the part does
       if (clFade > 0.5 && vClY > clY.y + 0.05) clClear = 1.0;
       diffuseColor.a = mix(1.0, 0.06, clClear);
-      // the tint stays the colour's own right through the blend (as on the blend bar: turning it
-      // grey earlier cut the pale end of the blend short) and goes colourless over the last third: done
-      // over a short stretch at the very end it printed a hard white band at the clear end
-      diffuseColor.rgb = mix(diffuseColor.rgb, clN, clFade * smoothstep(0.65, 1.0, clClear));`);
+      // as in Illustrator, the colour runs towards the clear stop's ink while it thins
+      // (CL.render.fadeColour, mixed in sRGB like the 2D drawing; clK is that ink, in sRGB)
+      if (clFade > 0.5) {
+        vec3 clS = 1.055 * pow(max(diffuseColor.rgb, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055;
+        clS = mix(clS, clK, clClear);
+        diffuseColor.rgb = pow((clS + 0.055) / 1.055, vec3(2.4));
+      }
+      // and at the very end it is colourless clear plastic: over the last fifth, so no hard white
+      // band prints at the clear end (a short stretch did)
+      diffuseColor.rgb = mix(diffuseColor.rgb, clN, clFade * smoothstep(0.8, 1.0, clClear));`);
   }
 
   const isClear = (part) => !!part && (part.surface === 'clear' || part.surface === 'clear-gradient');
