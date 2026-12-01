@@ -116,7 +116,8 @@
   // cards do in a studio). A white part then gets a darker edge and clear plastic a darker rim,
   // which is what lets either be read against a light backdrop. FLAG is the light the wall keeps
   // there; between the two angles (from straight behind the product, radians) it fades down to it.
-  const FLAG = 0.25, FLAG_FROM = 0.5, FLAG_TO = 1.15;
+  // Kept fairly light: darker flags showed as black arcs on the rounded rim of a clear cap.
+  const FLAG = 0.7, FLAG_FROM = 0.5, FLAG_TO = 1.15;
   const flag = (a) => { const t = CL.clamp((a - FLAG_FROM) / (FLAG_TO - FLAG_FROM), 0, 1); return 1 - (1 - FLAG) * t * t * (3 - 2 * t); };
 
   // The backdrop's wall: how far behind the product it stands and how high it is (in tube heights),
@@ -342,6 +343,8 @@
   // this render mixes real light, where half a coat of colour looks paler than half-way on the bar,
   // so the coat is made that much denser (SKIN_GAIN, set by measuring renders against the bar).
   const SKIN_GAIN = 1.9;
+  // how dense the cap's coat must be (0 … 1) before what stands inside the cap is left out there
+  const COVERED = 0.6;
   /* The walls have vertices only near their ends, so anything set per vertex (colour, or a uv that
      already holds the blend) was spread evenly over the whole wall, losing the blend's range and
      midpoint. The uv now only says the height, which interpolates exactly, and the blend is baked
@@ -481,9 +484,31 @@
     // Under a fade the lip is itself see-through by the veil's share, so rays passing it would still
     // hit the brush behind. Inside the lip (below the cavity's top) the brush is cut out instead.
     const enclosed = lip && veil ? insideMap(T, m, P, tex, Math.max(...m.cavity.map((c) => c[0]))) : veil;
-    inside(geometry(T, raw.wand), Object.assign({}, ACRYLIC, { color: 0xf2f5f9 }), enclosed);
+    // Where the cap's colour is dense, what stands inside the cap (the body's threaded neck, the
+    // stopper, the top of the wand, the cap's own thread socket) is hidden by the coat anyway, yet
+    // light glinting off its ridges came through as grainy white specks. It is left out there.
+    const capEnds = I.isClear(P.cap) ? clearEnds(P.cap) : [false, false];
+    const capFades = capEnds[0] !== capEnds[1];
+    const [cra, crb] = I.rangeOf(P.cap && P.cap.fill);
+    const coatAt = (y) => {
+      if (!capFades || y <= m.seam) return 0;
+      const t = CL.render.midWarp(((y - m.seam) / (m.h - m.seam) - cra) / (crb - cra), P.cap.fill);
+      return skinAlpha(capEnds[1] ? t : 1 - t);
+    };
+    /** Drops the triangles under that dense coat (all, or those `may(i)` allows, i the index of the first corner). */
+    const uncovered = (g, may = () => true) => {
+      if (!capFades) return g;
+      const idx = g.index.array, pos = g.attributes.position, out = [];
+      for (let i = 0; i < idx.length; i += 3) {
+        const y = (pos.getY(idx[i]) + pos.getY(idx[i + 1]) + pos.getY(idx[i + 2])) / 3;
+        if (!(may(i) && coatAt(y) > COVERED)) out.push(idx[i], idx[i + 1], idx[i + 2]);
+      }
+      g.setIndex(out);
+      return g;
+    };
+    inside(uncovered(geometry(T, raw.wand)), Object.assign({}, ACRYLIC, { color: 0xf2f5f9 }), enclosed);
     inside(geometry(T, raw.foot), { color: new T.Color('#efe5d2'), roughness: 0.95, sheen: 1, sheenRoughness: 0.6, sheenColor: new T.Color('#ffffff') }, enclosed);
-    inside(geometry(T, raw.wiper), { color: new T.Color('#f6f4ee'), roughness: 0.42, sheen: 0.3, sheenColor: new T.Color('#ffffff') }); // milky-white stopper (R04)
+    inside(uncovered(geometry(T, raw.wiper)), { color: new T.Color('#f6f4ee'), roughness: 0.42, sheen: 0.3, sheenColor: new T.Color('#ffffff') }); // milky-white stopper (R04)
 
     // the lip colour filling the body: seen through clear plastic, and through a colour that fades
     // into Transparent where that has cleared
@@ -498,6 +523,12 @@
       const clear = I.isClear(part);
       const colour = paint(T, geo, part, y0, y1, clear, tex, key);
       const f = clear ? ACRYLIC : FINISH[(part && part.finish) || 'gloss'] || FINISH.gloss;
+      if (clear && capFades) {
+        // the body's neck and the cap's thread socket and ledges (not the outside skin, nor the cap's
+        // walls: without those the clear plastic carries the colour down like a light guide)
+        const src = raw[key], flags = I.skinOf(src, key === 'body' ? m.body : m.cap, y0, y1, (m.shape || m.silhouette) === 'square');
+        uncovered(geo, (i) => i >= src.outer && !flags[(i - src.outer) / 3]);
+      }
       add(geo, mat(Object.assign(colour, f)));
       const skin = clear && fadeSkin(T, raw[key], part, y0, y1, FINISH[(part && part.finish) || 'gloss'] || FINISH.gloss, tex, key, m);
       if (skin) tube.add(skin);
