@@ -1888,8 +1888,8 @@
             // The three knobs: 0 = bottom stop, 1 = top stop, 2 = the midpoint (where the two colours are
             // mixed half and half, as a share of the way between the stops). home: where a double tap puts it.
             // The stops keep at least MIN_SPAN of the part between them and the diamond stays within
-            // MID_LO … MID_HI of the way (Illustrator: 13 … 87%), so the blend never turns into a hard edge
-            const MIN_SPAN = 0.2, MID_LO = 0.15, MID_HI = 0.85;
+            // MID_LO … MID_HI of the way (narrower than Illustrator's 13 … 87%), so the meeting of the two colours stays soft
+            const MIN_SPAN = 0.3, MID_LO = 0.3, MID_HI = 0.7;
             const knobs = [
               { home: 0, get: () => curPart.fill.stops[0].o, put: (v) => { const st = curPart.fill.stops; st[0].o = Math.max(0, Math.min(CL.clamp(v, 0, 1), st[1].o - MIN_SPAN)); } },
               { home: 1, get: () => curPart.fill.stops[1].o, put: (v) => { const st = curPart.fill.stops; st[1].o = Math.min(1, Math.max(CL.clamp(v, 0, 1), st[0].o + MIN_SPAN)); } },
