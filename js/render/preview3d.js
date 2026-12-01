@@ -14,26 +14,17 @@
     metallic: { roughness: 0.38, metalness: 0.75 },
   };
 
-  // Keep the product's own colour: the lights only shape it a little, so the tube reads evenly bright (0 = fully lit, 1 = flat colour)
-  const TRUE_COLOR = '0.8';
-  const trueColor = (m, key, rim = '0.0') => {
+  // how much tinted clear plastic keeps its own colour over the lights (0 = fully lit, 1 = flat)
+  const TRUE_COLOR = '0.4';
+  // Coloured parts show their own colour flat, with no lighting at all: no shading, no highlights
+  // or light streaks, so the colour reads the same all over the tube (the HQ render keeps the lights)
+  const trueColor = (m, key) => {
     m.onBeforeCompile = (sh) => {
-      withStrips(sh);
       sh.fragmentShader = sh.fragmentShader.replace('#include <output_fragment>', `
-          outgoingLight = mix(outgoingLight, diffuseColor.rgb, ${TRUE_COLOR}) + ${TRUE_COLOR} * totalSpecular;
-          #ifdef USE_CLEARCOAT
-            outgoingLight += ${TRUE_COLOR} * clearcoatSpecular * material.clearcoat;
-          #endif
-          float clEdge = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
-          outgoingLight *= 1.0 - ${rim} * clEdge * clEdge;
-          // the rounded lips that face up or down (top edge of the cap, where cap and body meet)
-          // caught the studio ceiling as thin bright lines; there the plastic keeps its own colour
-          float clLip = smoothstep(0.3, 0.8, abs(dot(normalize(normal), normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz))));
-          outgoingLight -= totalSpecular * clLip * 0.85;
-          outgoingLight = mix(outgoingLight, diffuseColor.rgb * 0.97, clLip * 0.55);
+          outgoingLight = diffuseColor.rgb;
           #include <output_fragment>`);
     };
-    m.customProgramCacheKey = () => 'clTrue2-' + key + (STRIPS.value ? '-s' : '');
+    m.customProgramCacheKey = () => 'clFlat-' + key;
     return m;
   };
 
