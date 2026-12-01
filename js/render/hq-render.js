@@ -698,7 +698,9 @@
     canvas.addEventListener('webglcontextlost', () => { lost = true; });
     pt.tiles.set(tiles, tiles);
     pt.bounces = weak ? 5 : 6;
-    pt.transmissiveBounces = weak ? 8 : 10;
+    // light caught inside the cap's thick clear top runs out of bounces and comes out black (dark
+    // arcs on its rim): it needs room for many more passes through clear plastic than other paths
+    pt.transmissiveBounces = weak ? 16 : 24;
     pt.filterGlossyFactor = 0.4;
     pt.renderDelay = 0;
     pt.minSamples = 0;
