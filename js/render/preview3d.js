@@ -445,6 +445,13 @@
       const el = this.renderer.domElement;
       this.ro = new ResizeObserver(() => this._resize());
       this.ro.observe(this.container);
+      // `idleSpin` (ms): with nothing touched on the page for that long the lipstick turns slowly by
+      // itself; any click, key or scroll stops it at once and starts the wait again
+      if (this.opts.idleSpin) {
+        this._touchAt = performance.now();
+        this._onTouch = () => { this._touchAt = performance.now(); };
+        ['pointerdown', 'keydown', 'wheel'].forEach((t) => window.addEventListener(t, this._onTouch, { capture: true, passive: true }));
+      }
       // a restored context starts blank: draw again even when nothing moves
       el.addEventListener('webglcontextrestored', () => { this._dirty = true; });
 
@@ -575,9 +582,12 @@
       const dt = this._lastTs == null || !(ts > this._lastTs) ? 1 : Math.min((ts - this._lastTs) / 16.667, 4);
       this._lastTs = ts;
       const f = (k) => 1 - Math.pow(1 - k, dt);
-      if (this.opts.autoRotate && !(this._reduceMQ && this._reduceMQ.matches) && (!this.idleAt || ts - this.idleAt > 1800)) {
+      const still = this._reduceMQ && this._reduceMQ.matches;
+      if (this.opts.autoRotate && !still && (!this.idleAt || ts - this.idleAt > 1800)) {
         this.targetRotY += 0.0035 * dt;
       }
+      const idle = this.opts.idleSpin && !still && performance.now() - this._touchAt > this.opts.idleSpin;
+      if (idle) this.targetRotY += 0.0035 * dt;
 
       // Smooth PS5 inertia damping
       this.rotY += (this.targetRotY - this.rotY) * f(0.085);
@@ -597,7 +607,7 @@
       // spinning Design page view still draw on every call.
       const moving = Math.abs(this.targetRotY - this.rotY) > 1e-4 || Math.abs(this.targetRotX - this.rotX) > 1e-4 ||
         Math.abs(this.targetDist - this.dist) > 1e-4 || this.pan.distanceToSquared(this.targetPan) > 1e-8;
-      if (this.opts.interactive && !this.opts.autoRotate && !moving && !this._dirty) return;
+      if (this.opts.interactive && !this.opts.autoRotate && !idle && !moving && !this._dirty) return;
       this._dirty = false;
       this.renderer.render(this.scene, this.camera);
     }
@@ -1071,6 +1081,7 @@
       if (!this.ok) return;
       this._disposed = true;
       cancelAnimationFrame(this._raf);
+      if (this._onTouch) ['pointerdown', 'keydown', 'wheel'].forEach((t) => window.removeEventListener(t, this._onTouch, { capture: true }));
       this.ro && this.ro.disconnect();
       this._clear();
       if (this._artCache) { this._artCache.forEach((x) => x.dispose()); this._artCache.clear(); }

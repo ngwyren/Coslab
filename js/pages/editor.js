@@ -877,8 +877,10 @@
             if (!preview3DInstance && window.THREE) {
               const s = CL.store.settings || {};
               preview3DInstance = new CL.Preview3D(p3d, {
-                // the Studio always has the body or the cap chosen: the lipstick holds still for it
+                // the Studio always has the body or the cap chosen: the lipstick holds still for it,
+                // and turns slowly by itself only after 6 s with nothing touched
                 autoRotate: false,
+                idleSpin: 6000,
                 highQuality: s.highQuality3D !== false,
                 bloom: s.studioBloom !== false,
                 interactive: true,
