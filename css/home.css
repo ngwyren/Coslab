@@ -96,7 +96,7 @@
 .lp-hero-cta:hover svg { transform: translateX(3px); }
 
 /* Full-screen film behind the hero: covers the first screen, light type on top */
-.lp-hero.has-film { position: relative; isolation: isolate; background: #000; }
+.lp-hero.has-film { position: relative; isolation: isolate; background: #000; margin-bottom: 6px; } /* same gutter as the works grid */
 .lp-hero-film {
   position: absolute; inset: 0; z-index: -1;
   width: 100%; height: 100%;
@@ -347,6 +347,7 @@
 
 @media (max-width: 640px) {
   .lp-works { gap: 4px; }
+  .lp-hero.has-film { margin-bottom: 4px; }
   .lp-works-row { grid-template-columns: 1fr; gap: 4px; }
   .lp-works-row.is-full .lp-work { height: 75vw; }
 }
