@@ -219,8 +219,9 @@
       if (clFade > 0.5 && vClY > clY.y + 0.05) clClear = 1.0;
       diffuseColor.a = mix(1.0, 0.06, clClear);
       // the tint stays the colour's own right through the blend (as on the blend bar: turning it
-      // grey earlier cut the pale end of the blend short) and only goes colourless at the very end
-      diffuseColor.rgb = mix(diffuseColor.rgb, clN, clFade * smoothstep(0.9, 1.0, clClear));`);
+      // grey earlier cut the pale end of the blend short) and goes colourless over the last third: done
+      // over a short stretch at the very end it printed a hard white band at the clear end
+      diffuseColor.rgb = mix(diffuseColor.rgb, clN, clFade * smoothstep(0.65, 1.0, clClear));`);
   }
 
   const isClear = (part) => !!part && (part.surface === 'clear' || part.surface === 'clear-gradient');
