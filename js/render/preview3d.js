@@ -613,7 +613,7 @@
       this.renderer.render(this.scene, this.camera);
     }
 
-    _opaque(part, y0, y1) {
+    _opaque(part, y0, y1, sink) {
       const surface = (part && part.surface) || 'solid';
       const grad = surface === 'solid-gradient' || surface === 'shimmer';
       const m = new THREE.MeshPhysicalMaterial(Object.assign({ color: 0xffffff, vertexColors: !grad, envMapIntensity: 0.86 }, FINISH[part && part.finish] || FINISH.gloss));
@@ -636,6 +636,23 @@
             diffuseColor.rgb *= pow((clS + 0.055) / 1.055, vec3(2.4)); // sRGB → linear`);
         };
         m.customProgramCacheKey = () => key() + '-g' + (surface === 'shimmer' ? 's' : '');
+      }
+      if (sink) {
+        // a solid body's neck stands inside a cap whose colour fades into Transparent: under the
+        // cap's colour it sinks away like the stopper, or it shows through as a block (the neck of
+        // a clear body does the same in _glass)
+        m.transparent = true;
+        const lit = m.onBeforeCompile, key = m.customProgramCacheKey;
+        m.onBeforeCompile = (sh) => {
+          lit(sh);
+          applyVeil(sh, sink);
+          // everything round the seam but the outside wall: the neck, its thread and the flat shoulder
+          // ring under the cap, which lies a hair below the seam (clSkin counts it as skin, so that
+          // goes by facing up)
+          sh.vertexShader = 'attribute float clSkin; varying float vVeilSkin;\n' + sh.vertexShader.replace('vVeilY = position.y;', 'vVeilY = position.y; vVeilSkin = abs(normal.y) > 0.5 ? 0.0 : clSkin;');
+          sh.fragmentShader = 'varying float vVeilSkin;\n' + sh.fragmentShader.replace('diffuseColor.a *= clVeilShare(vVeilY);', `if (vVeilY > clSeam - 1.0 && vVeilSkin < 0.5) diffuseColor.a *= clVeilShare(max(vVeilY, clSeam));`);
+        };
+        m.customProgramCacheKey = () => key() + '-n';
       }
       this.disposables.push(m);
       return m;
@@ -1002,7 +1019,9 @@
           add(geo, [this._glass(part, true, y0, y1, sink, key), this._glass(part, false, y0, y1, sink, key)], order).userData.part = texKey;
         } else {
           paintGeometry(geo, part, y0, y1);
-          add(geo, this._opaque(part, y0, y1), 0).userData.part = texKey; // 'base' or 'cap': what a tap on it picks
+          const sink = key === 'body' && veil && veil.clVeilOn.value.y !== 0 ? veil : null; // the neck, inside a fading cap
+          if (sink) geo.setAttribute('clSkin', new THREE.BufferAttribute(skinAttribute(src, skin), 1));
+          add(geo, this._opaque(part, y0, y1, sink), 0).userData.part = texKey; // 'base' or 'cap': what a tap on it picks
           if (part && part.surface === 'shimmer') this._addGlitter(tube, src, part, skin);
         }
         if (tex[texKey]) this._addArtwork(tube, raw['art_' + key], tex[texKey], m, art);
