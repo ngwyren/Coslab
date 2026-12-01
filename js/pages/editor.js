@@ -1887,10 +1887,13 @@
             };
             // The three knobs: 0 = bottom stop, 1 = top stop, 2 = the midpoint (where the two colours are
             // mixed half and half, as a share of the way between the stops). home: where a double tap puts it.
+            // The stops keep at least MIN_SPAN of the part between them and the diamond stays within
+            // MID_LO … MID_HI of the way (Illustrator: 13 … 87%), so the blend never turns into a hard edge
+            const MIN_SPAN = 0.2, MID_LO = 0.15, MID_HI = 0.85;
             const knobs = [
-              { home: 0, get: () => curPart.fill.stops[0].o, put: (v) => { const st = curPart.fill.stops; st[0].o = Math.min(CL.clamp(v, 0, 1), st[1].o - 0.05); } },
-              { home: 1, get: () => curPart.fill.stops[1].o, put: (v) => { const st = curPart.fill.stops; st[1].o = Math.max(CL.clamp(v, 0, 1), st[0].o + 0.05); } },
-              { home: 0.5, get: () => CL.render.midOf(curPart.fill), put: (v) => { v = CL.clamp(v, 0.05, 0.95); if (Math.abs(v - 0.5) < 0.005) delete curPart.fill.mid; else curPart.fill.mid = v; } },
+              { home: 0, get: () => curPart.fill.stops[0].o, put: (v) => { const st = curPart.fill.stops; st[0].o = Math.max(0, Math.min(CL.clamp(v, 0, 1), st[1].o - MIN_SPAN)); } },
+              { home: 1, get: () => curPart.fill.stops[1].o, put: (v) => { const st = curPart.fill.stops; st[1].o = Math.min(1, Math.max(CL.clamp(v, 0, 1), st[0].o + MIN_SPAN)); } },
+              { home: 0.5, get: () => CL.render.midOf(curPart.fill), put: (v) => { v = CL.clamp(v, MID_LO, MID_HI); if (Math.abs(v - 0.5) < 0.005) delete curPart.fill.mid; else curPart.fill.mid = v; } },
             ];
             const set = (k, v) => {
               knobs[k].put(Math.round(v * 100) / 100);
@@ -1971,7 +1974,7 @@
               };
               // slider keys (ARIA APG): arrows step, PageUp/PageDown jump, Home/End go to the ends;
               // Enter or Delete sends the knob home like a double tap (glide() writes its own undo step)
-              const [lo, hi] = k === 2 ? [0.05, 0.95] : [0, 1];
+              const [lo, hi] = k === 2 ? [MID_LO, MID_HI] : [0, 1];
               const MOVES = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05, PageUp: 0.1, PageDown: -0.1 };
               const KEYS = ['Home', 'End', 'Enter', 'Delete', ...Object.keys(MOVES)];
               el.addEventListener('keydown', (e) => {
@@ -1995,7 +1998,7 @@
             // Illustrator's diamond between the two stops: drag it to move where the blend is half way
             midHandle = knobEl(2, CL.h('span.blend-mid', {
               role: 'slider', tabindex: '0', 'aria-orientation': 'vertical', title: t('ui.midpoint'),
-              'aria-label': t('ui.midpoint'), 'aria-valuemin': '5', 'aria-valuemax': '95',
+              'aria-label': t('ui.midpoint'), 'aria-valuemin': String(MID_LO * 100), 'aria-valuemax': String(MID_HI * 100),
             }));
             // top-down like the colour slots, so Tab follows the bar (handles[] keeps 0 = bottom, 1 = top)
             bar.append(handles[1], midHandle, handles[0]);
