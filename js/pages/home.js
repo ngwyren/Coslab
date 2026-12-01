@@ -31,7 +31,20 @@
         // the L gets its own span: with tight tracking its foot would touch the next A
         CL.h('span.lp-title-word', null, 'COS', CL.h('span.lp-kern-l', { text: 'L' }), 'AB'), ' ',
         CL.h('span.lp-title-word', { text: 'ATELIER' }));
-      const hero = CL.h('section.lp-hero', null,
+      // Full-screen film behind the wordmark: muted, looping, inline on phones
+      const film = CL.h('video.lp-hero-film', { muted: '', autoplay: '', loop: '', playsinline: '', preload: 'auto', 'aria-hidden': 'true',
+        src: 'assets/video/hero.mp4?v=2' });
+      film.muted = true; // the attribute alone does not satisfy every autoplay policy
+      // Loop without the pause the browser leaves at the end: jump back just before the last frame
+      const rewind = () => {
+        if (!film.isConnected) return;
+        if (film.duration && film.currentTime > film.duration - 0.12) film.currentTime = 0;
+        film.requestVideoFrameCallback ? film.requestVideoFrameCallback(rewind) : requestAnimationFrame(rewind);
+      };
+      film.addEventListener('loadedmetadata', rewind, { once: true });
+      film.play && film.play().catch(() => {});
+      const hero = CL.h('section.lp-hero.has-film', null,
+        film,
         CL.h('div.container.lp-hero-grid', null,
           title,
           // One quiet action, centred under the wordmark
