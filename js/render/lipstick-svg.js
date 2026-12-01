@@ -214,18 +214,13 @@
   /* A colour that fades into Transparent: how much of the colour is left at t along the blend
      (0 = the coloured end, 1 = the clear end). ONE curve for every place that shows it: the blend
      bar in the colour panel, the 2D drawing, the live 3D view (clearedGLSL in its shaders) and the
-     studio render. It eases out of the colour and into the clear end, so the blend has no visible
-     edge where the colour starts to thin or where it is gone; and it is the middle of a wider
-     ease (FADE_REACH beyond each end), so the change is spread along the whole blend instead of
-     being crowded into its middle (a plain ease looked like a narrow band). */
-  const FADE_REACH = 0.15;
-  const ease = (x) => { x = CL.clamp(x, 0, 1); return x * x * (3 - 2 * x); };
-  const FADE_LO = ease(FADE_REACH / (1 + 2 * FADE_REACH)), FADE_SPAN = 1 - 2 * FADE_LO;
-  /** How much has cleared at t (0 … 1): the one formula, also written out for the shaders below. */
-  const cleared = (t) => (ease((CL.clamp(t, 0, 1) + FADE_REACH) / (1 + 2 * FADE_REACH)) - FADE_LO) / FADE_SPAN;
+     studio render. As in Illustrator's Classic gradient it is straight: the colour thins out evenly
+     from one stop to the other, with no band where the change bunches up (an eased S-curve did). */
+  /** How much has cleared at t (0 … 1). */
+  const cleared = (t) => CL.clamp(t, 0, 1);
   const clearFade = (t) => 1 - cleared(t);
   /** The same in GLSL, for a float expression t in 0 … 1. */
-  const clearedGLSL = (t) => `((smoothstep(${(-FADE_REACH).toFixed(4)}, ${(1 + FADE_REACH).toFixed(4)}, ${t}) - ${FADE_LO.toFixed(6)}) / ${FADE_SPAN.toFixed(6)})`;
+  const clearedGLSL = (t) => `clamp(${t}, 0.0, 1.0)`;
   /** Evenly spaced points along a blend, close enough for a drawn gradient to follow the curve. */
   const FADE_STEPS = Array.from({ length: 13 }, (_, i) => i / 12);
 
@@ -241,19 +236,14 @@
   /** Position u along the blend (0 … 1, bottom stop to top stop) → how far the blend has got there. */
   const midWarp = (u, fill) => Math.pow(CL.clamp(u, 0, 1), midPow(fill));
 
-  /* An opaque blend's own soft curve (0 … 1 of the way from the bottom colour to the top one),
-     unchanged at mid 0.5. ONE curve for the 2D drawing, the live 3D view (softGLSL, per pixel) and
-     the HQ render (a texture baked from solidMix), so all of them put the blend in the same place. */
-  const SOFT = [[0, 0], [0.04, 0], [0.28, 0.18], [0.5, 0.5], [0.72, 0.82], [0.96, 1], [1, 1]];
-  const soft = (x) => { for (let i = 1; i < SOFT.length; i++) if (x <= SOFT[i][0]) { const [x0, y0] = SOFT[i - 1], [x1, y1] = SOFT[i]; return y0 + (y1 - y0) * (x - x0) / (x1 - x0); } return 1; };
+  /* An opaque blend, as in Illustrator's Classic gradient: the colour changes evenly from one stop
+     to the other (bent only by the midpoint). ONE curve for the 2D drawing, the live 3D view
+     (softGLSL) and the HQ render. An eased S-curve here held each colour and squeezed the change
+     into a band that read as a line between the two colours. */
   /** Position t along the blend (0 … 1, bottom stop to top stop) → share of the top colour. */
-  const solidMix = (t, fill) => soft(midWarp(t, fill));
-  /** soft() in GLSL, for a float expression x in 0 … 1 (piecewise linear through SOFT). */
-  const softGLSL = (x) => SOFT.slice(1).reduceRight((rest, [x1, y1], k) => {
-    const [x0, y0] = SOFT[k];
-    const seg = `(${y0.toFixed(4)} + ${((y1 - y0) / (x1 - x0)).toFixed(6)} * (${x} - ${x0.toFixed(4)}))`;
-    return rest === null ? seg : `(${x} <= ${x1.toFixed(4)} ? ${seg} : ${rest})`;
-  }, null);
+  const solidMix = (t, fill) => midWarp(t, fill);
+  /** The opaque blend's curve in GLSL, for a float expression x in 0 … 1 (straight). */
+  const softGLSL = (x) => `clamp(${x}, 0.0, 1.0)`;
 
   function fillColors(fill) {
     if (!fill) return ['#b85c66', '#b85c66'];

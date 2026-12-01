@@ -486,8 +486,9 @@ body.route-entering .site-header, body.route-entering .site-footer { transition:
 .mq-item { flex: none; font-family: 'Inter', var(--font-ui); font-size: 27.7vw; font-weight: 400; line-height: 0.8; letter-spacing: -0.07em; white-space: nowrap; }
 .mq-item .footer-kern-l { letter-spacing: 0.015em; }
 @keyframes mqRun { to { transform: translateX(-50%); } }
-/* WCAG 2.2.2: endless motion can be paused (hover/focus) and stops when the OS asks for less motion */
-.footer-marquee:hover .mq-track, .footer-marquee:focus-within .mq-track { animation-play-state: paused; }
+/* endless motion keeps running under the pointer; it pauses while a link inside has keyboard focus
+   and stops when the OS asks for less motion */
+.footer-marquee:focus-within .mq-track { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .mq-track { animation: none; } }
 /* footer and Contact links: a gentle grow on hover */
 
