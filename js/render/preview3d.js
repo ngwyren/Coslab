@@ -14,8 +14,8 @@
     metallic: { roughness: 0.38, metalness: 0.75 },
   };
 
-  // Keep the product's own colour: the lights only shape it (0 = fully lit, 1 = flat colour)
-  const TRUE_COLOR = '0.4';
+  // Keep the product's own colour: the lights only shape it a little, so the tube reads evenly bright (0 = fully lit, 1 = flat colour)
+  const TRUE_COLOR = '0.8';
   const trueColor = (m, key, rim = '0.0') => {
     m.onBeforeCompile = (sh) => {
       withStrips(sh);
@@ -673,7 +673,7 @@
       const surface = (part && part.surface) || 'solid';
       const grad = surface === 'solid-gradient' || surface === 'shimmer';
       const m = new THREE.MeshPhysicalMaterial(Object.assign({ color: 0xffffff, vertexColors: !grad, envMapIntensity: 0.86 }, FINISH[part && part.finish] || FINISH.gloss));
-      trueColor(m, 'solid', '0.24');
+      trueColor(m, 'solid', '0.05');
       if (grad) {
         // The outer walls have vertices only near their ends, so colours set per vertex blended over
         // the whole wall whatever the blend bar said. The blend is worked out per pixel instead, on
