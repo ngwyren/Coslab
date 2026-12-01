@@ -345,6 +345,8 @@
   const SKIN_GAIN = 1.9;
   // how dense the cap's coat must be (0 … 1) before what stands inside the cap is left out there
   const COVERED = 0.6;
+  // refraction of a fading cap's clear plastic (see the parts loop)
+  const CAP_IOR = 1.15;
   /* The walls have vertices only near their ends, so anything set per vertex (colour, or a uv that
      already holds the blend) was spread evenly over the whole wall, losing the blend's range and
      midpoint. The uv now only says the height, which interpolates exactly, and the blend is baked
@@ -522,7 +524,11 @@
       const geo = geometry(T, raw[key]);
       const clear = I.isClear(part);
       const colour = paint(T, geo, part, y0, y1, clear, tex, key);
-      const f = clear ? ACRYLIC : FINISH[(part && part.finish) || 'gloss'] || FINISH.gloss;
+      let f = clear ? ACRYLIC : FINISH[(part && part.finish) || 'gloss'] || FINISH.gloss;
+      // A cap fading into Transparent is a thick block of clear plastic over a coloured coat: at full
+      // acrylic refraction light bounced inside it and carried the coat's colour up into dark red
+      // corners at its top. Bent less, the block reads clear and the corners stay light.
+      if (clear && capFades && key === 'cap') f = Object.assign({}, f, { ior: CAP_IOR });
       if (clear && capFades) {
         // the body's neck and the cap's thread socket and ledges (not the outside skin, nor the cap's
         // walls: without those the clear plastic carries the colour down like a light guide)
