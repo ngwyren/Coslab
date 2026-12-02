@@ -60,7 +60,6 @@
 [data-theme="dark"] .font-row.is-active { background: #2c2c2c; }
 [data-theme="dark"] .fg-range { background: #333; }
 [data-theme="dark"] .fg-range::-webkit-slider-thumb { background: #131313; border-color: #fff; }
-[data-theme="dark"] .color-note { background: #241d12; border-color: #3d3020; color: #e7c98f; }
 [data-theme="dark"] .studio-step-footer .btn-primary,
 [data-theme="dark"] .editor-topbar .btn-primary { background: #fff; color: #000; }
 [data-theme="dark"] .icon-btn { color: var(--fg-text, var(--text)); }

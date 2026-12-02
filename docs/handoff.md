@@ -70,6 +70,10 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
   (0,6 s) rồi mới dựng 3D từng phần lúc rảnh (`make3D` trong `design.js`), ảnh tĩnh hiện trong lúc
   đó. Không làm sẵn khi bật tiết kiệm dữ liệu hoặc mạng 2G. Dựng mỗi trang chỉ mất 3–22 ms, không
   phải nguyên nhân giật.
+- **Gọn hơn ở Studio** (2/12): bước Logo không còn khung "Colour note" mở sẵn, chỉ còn một dòng gấp
+  lại như ở bước Màu (cả hai dùng `details.color-note-mini`; PDF vẫn in đủ). Rê chuột vào bảng "Drag
+  your own colour" giờ chỉ tô nền nhạt hàng tiêu đề, không viền đậm. Thẻ đang chọn (chất liệu, cặp màu)
+  có viền trắng và nền xám đậm hơn lúc rê chuột một chút, thay cho viền đen.
 
 ## Việc còn dở
 
@@ -82,9 +86,9 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
-  `lipstick-svg.js` v=58, `preview3d.js` v=97, `hq-render.js` v=135, `editor.js` v=107,
+  `lipstick-svg.js` v=58, `preview3d.js` v=97, `hq-render.js` v=135, `editor.js` v=108,
   `design.js` v=28, `pantone-picker.js` v=13, `gallery.js` v=51, `base.css` v=23, `layout.css` v=47, `pages.css` v=42,
-  `home.css` v=64, `editor.css` v=81.
+  `home.css` v=64, `editor.css` v=82, `dark.css` v=16.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
 - Không ghi đè bản nháp Studio (localStorage `coslab.draft`). Test trong tab riêng, không điều
   khiển tab trình duyệt người dùng đang dùng.

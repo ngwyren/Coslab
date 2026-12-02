@@ -2184,7 +2184,7 @@
               }), p);
             }));
 
-          // One quiet line; the full text opens on tap (it is also on the last step and on the PDF)
+          // One quiet line; the full text opens on tap (the last step folds it the same way, the PDF prints it in full)
           const note = CL.h('details.color-note-mini', null,
             CL.h('summary', { text: t('flow.noteTitle') }),
             CL.h('p', { text: t('flow.disclaimer') })
@@ -3058,8 +3058,9 @@
                     CL.h('strong', { text: inkCodes.join(', ') }))
                 : null
             ),
-            CL.h('div.color-note', { role: 'note' },
-              CL.h('strong', { text: t('flow.noteTitle') }),
+            // folded to one line, as on the colour step
+            CL.h('details.color-note-mini', null,
+              CL.h('summary', { text: t('flow.noteTitle') }),
               CL.h('p', { text: t('flow.disclaimer') })
             )
           );
