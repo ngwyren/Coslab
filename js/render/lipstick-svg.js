@@ -221,13 +221,12 @@
   const clearFade = (t) => 1 - cleared(t);
   /** The same in GLSL, for a float expression t in 0 … 1. */
   const clearedGLSL = (t) => `clamp(${t}, 0.0, 1.0)`;
-  /* What Illustrator does with a stop at 0% opacity (measured on the user's gradient test.ai: its
-     two fading bars match this to within 3 of 255): the stop still has a colour (Illustrator's
-     black #231F20), and the colour runs towards it while the opacity runs out, both evenly and bent
-     by the same midpoint. So a colour fading into Transparent does not stay its own colour as it
-     thins (that went pale and neon half way): it turns muted and darker on the way out, cyan through
-     steel blue, coral through dusty rose. CLEAR_INK is that stop's colour. */
-  const CLEAR_INK = '#231f20';
+  /* As in Illustrator, a stop at 0% opacity still has a colour, and the colour runs towards it while
+     the opacity runs out, both evenly and bent by the same midpoint (measured on the user's
+     gradient test.ai). That stop is white here: a colour going into Transparent turns paler and
+     whiter on the way out. Illustrator's default black (#231F20) turned it grey and muddy halfway
+     (the user asked for white, 2/12). CLEAR_INK is that stop's colour. */
+  const CLEAR_INK = '#ffffff';
   /** The colour of a fade at k (0 = the coloured end, 1 = the clear end, after the midpoint). */
   const fadeColour = (c, k) => CL.color.mix(c, CLEAR_INK, CL.clamp(k, 0, 1));
   /** Evenly spaced points along a blend, close enough for a drawn gradient to follow the curve. */
@@ -332,8 +331,8 @@
         const A = flip ? cB : cA, B = isNone(cB) ? cA : cB;
         const oneClear = isNone(cA) !== isNone(cB);
         if (oneClear) {
-          // a colour into Transparent, as in Illustrator: the colour runs towards the clear stop's ink
-          // (fadeColour) while it clears up along clearFade, the same as the blend bar, the 3D view
+          // a colour into Transparent: the colour runs towards white, the clear stop's colour
+          // (fadeColour), while it clears up along clearFade, the same as the blend bar, the 3D view
           // and the studio render; the clear end is really see-through (the page behind shows), with
           // only a faint milky backing left under the colour
           const k = (t) => (flip ? 1 - w(t) : w(t));

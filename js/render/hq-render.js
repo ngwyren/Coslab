@@ -443,7 +443,7 @@
       return skinAlpha(ends[1] ? t : 1 - t, I.veilAt(V, veilY(key, y0, y1, h)));
     });
     const solid = I.colorsOf(part.fill)[ends[0] ? 1 : 0];
-    // as in Illustrator, the colour runs towards the clear stop's ink as it thins (CL.render.fadeColour)
+    // the colour runs towards white, the clear stop's colour, as it thins (CL.render.fadeColour)
     tex['__fadeColour_' + key] = colourMap(T, (h) => {
       const t = CL.render.midWarp((h - ra) / (rb - ra), part.fill);
       return CL.render.fadeColour(solid, ends[1] ? t : 1 - t);

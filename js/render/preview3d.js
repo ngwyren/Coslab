@@ -218,8 +218,8 @@
       // plastic whichever end the colour sits on: the coat of colour stops where the part does
       if (clFade > 0.5 && vClY > clY.y + 0.05) clClear = 1.0;
       diffuseColor.a = mix(1.0, 0.06, clClear);
-      // as in Illustrator, the colour runs towards the clear stop's ink while it thins
-      // (CL.render.fadeColour, mixed in sRGB like the 2D drawing; clK is that ink, in sRGB)
+      // the colour runs towards white, the clear stop's colour, while it thins
+      // (CL.render.fadeColour, mixed in sRGB like the 2D drawing; clK is that colour, in sRGB)
       if (clFade > 0.5) {
         vec3 clS = 1.055 * pow(max(diffuseColor.rgb, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055;
         clS = mix(clS, clK, clClear);

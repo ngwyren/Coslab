@@ -1863,8 +1863,8 @@
               // a CSS colour hint between the stops: the same bend as CL.render.midWarp (shimmer)
               let stops = [`${colours[0].screen} ${a * 100}%`, `${CL.round((a + (b - a) * mid) * 100, 2)}%`, `${colours[1].screen} ${b * 100}%`];
               if (clearEnd[0] !== clearEnd[1]) {
-                // a colour into Transparent, as in Illustrator: it runs towards the clear stop's ink
-                // (CL.render.fadeColour) while it clears up along CL.render.clearFade, drawn over the
+                // a colour into Transparent: it runs towards white, the clear stop's colour
+                // (CL.render.fadeColour), while it clears up along CL.render.clearFade, drawn over the
                 // bar's white: the very blend the 2D drawing, the 3D view and the studio render show
                 const solid = colours[clearEnd[0] ? 1 : 0].screen, clear = colours[clearEnd[0] ? 0 : 1].screen;
                 stops = CL.render.FADE_STEPS.map((s) => {

@@ -13,9 +13,11 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 ## Đã xong (đã push lên main)
 
 - **Gradient màu → Trong suốt học theo Illustrator** (file `gradient test.ai`, kiểu Classic):
-  stop 0% opacity vẫn giữ màu riêng của nó (đen `#231F20`). Vì vậy màu vừa nhạt dần vừa ngả về
-  màu đó, và màu với độ trong cùng chạy theo một midpoint. Đã áp dụng cho thanh blend, 2D, 3D và
-  HQ (`CLEAR_INK`, `fadeColour` trong `js/render/lipstick-svg.js`). 2D lệch bản Illustrator 1–2/255.
+  stop 0% opacity vẫn giữ màu riêng của nó, nên màu vừa nhạt dần vừa ngả về màu đó, và màu với độ
+  trong cùng chạy theo một midpoint. Màu của stop đó là **trắng** (`CLEAR_INK = '#ffffff'`): ngày 2/12
+  chủ dự án sửa file `.ai` từ đen `#231F20` sang trắng (1,1,1), vì bản đen làm màu ngả xám, đục. Đã áp
+  dụng cho thanh blend, 2D, 3D và HQ (`CLEAR_INK`, `fadeColour` trong `js/render/lipstick-svg.js`).
+  Công thức lệch file `.ai` mới tối đa 3/255 (midpoint 70%) và 2/255 (tuyến tính).
 - **3D**: cổ của thân đặc chìm dưới nắp mờ dần, không còn hình ellipse hay vệt trong nắp.
 - **HQ, thân mờ dần**: hết vệt tối khoảng 1/3 dải màu. Nguyên nhân là lớp lót trắng được studio chiếu
   sáng: ánh sáng nó hắt lại tụt hẳn ở một độ cao. Lớp lót giờ tự sáng đều (`LINING_GLOW`), đường mở giữ
@@ -41,7 +43,7 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
-  `lipstick-svg.js` v=57, `preview3d.js` v=95, `hq-render.js` v=133, `editor.js` v=103, `pages.css` v=37.
+  `lipstick-svg.js` v=58, `preview3d.js` v=96, `hq-render.js` v=134, `editor.js` v=104, `pages.css` v=37.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
 - Không ghi đè bản nháp Studio (localStorage `coslab.draft`). Test trong tab riêng, không điều
   khiển tab trình duyệt người dùng đang dùng.
