@@ -560,13 +560,13 @@
             CL.h('button.icon-btn.sm', {
               title: t('ui.zoomOut'),
               html: CL.icon('zoomOut'),
-              onclick: () => setZoom(zoomLevel / 1.2, { smooth: true }),
+              onclick: () => zoomBy(1 / 1.2),
             }),
             CL.h('span.zoom-level-text#zoomLevelText', { text: '100%' }),
             CL.h('button.icon-btn.sm', {
               title: t('ui.zoomIn'),
               html: CL.icon('zoomIn'),
-              onclick: () => setZoom(zoomLevel * 1.2, { smooth: true }),
+              onclick: () => zoomBy(1.2),
             }),
             CL.h('button.icon-btn.sm', {
               title: t('ui.zoomReset'),
@@ -593,49 +593,92 @@
         // ======================================================
         // FIGMA-STYLE CANVAS ZOOM (MOUSE WHEEL) & PAN ENGINE
         // ======================================================
-        function applyCanvasTransform(smooth = false) {
+        // Every zoom (wheel, pinch, buttons, keys, reset) glides to where it is heading on animation
+        // frames, easing out. Before, a mouse wheel's notch (a 21% step) jumped at once, and the
+        // buttons' CSS transition started over on each click. zoomLevel / panX / panY are what is on
+        // screen, zoomGoal where they are heading.
+        let zoomGoal = null, zoomRaf = 0, zoomTs = 0;
+        const ZOOM_EASE = 0.2; // share of the way left covered per 60 Hz frame: 90% there in 0.17 s
+        function applyCanvasTransform() {
           const vp = document.getElementById('canvasViewport');
           const txt = document.getElementById('zoomLevelText');
           if (txt) txt.textContent = Math.round(zoomLevel * 100) + '%';
-          if (vp) {
-            vp.classList.toggle('is-smooth-zoom', !!smooth);
-            vp.style.transform = `translate(${CL.round(panX, 1)}px, ${CL.round(panY, 1)}px) scale(${CL.round(zoomLevel, 4)})`;
+          if (vp) vp.style.transform = `translate(${CL.round(panX, 2)}px, ${CL.round(panY, 2)}px) scale(${CL.round(zoomLevel, 4)})`;
+        }
+
+        function zoomFrame(ts) {
+          const g = zoomGoal;
+          const dt = zoomTs ? CL.clamp((ts - zoomTs) / 16.667, 0, 4) : 1;
+          zoomTs = ts;
+          const k = 1 - Math.pow(1 - ZOOM_EASE, dt);
+          const z0 = zoomLevel;
+          // the zoom eases by ratios (as the eye reads a zoom); the pan keeps step with it, so the
+          // point under the pointer stays where it is
+          zoomLevel = Math.exp(Math.log(z0) + Math.log(g.z / z0) * k);
+          const s = Math.abs(g.z - z0) > 1e-6 ? (zoomLevel - z0) / (g.z - z0) : k;
+          panX += (g.x - panX) * s;
+          panY += (g.y - panY) * s;
+          if (Math.abs(Math.log(g.z / zoomLevel)) < 0.001 && Math.abs(g.x - panX) < 0.25 && Math.abs(g.y - panY) < 0.25) {
+            zoomLevel = g.z; panX = g.x; panY = g.y;
+            zoomGoal = null; zoomRaf = 0;
+          } else zoomRaf = requestAnimationFrame(zoomFrame);
+          applyCanvasTransform();
+        }
+
+        function glideTo(z, x, y) {
+          if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            stopZoomGlide();
+            zoomLevel = z; panX = x; panY = y;
+            applyCanvasTransform();
+            return;
           }
+          zoomGoal = { z, x, y };
+          if (!zoomRaf) { zoomTs = 0; zoomRaf = requestAnimationFrame(zoomFrame); }
+        }
+
+        /** Stops a glide where it is (dragging the canvas takes over). */
+        function stopZoomGlide() {
+          if (zoomRaf) cancelAnimationFrame(zoomRaf);
+          zoomRaf = 0; zoomGoal = null;
         }
 
         function setZoom(nextVal, opts = {}) {
-          const prevZoom = zoomLevel;
-          zoomLevel = CL.clamp(nextVal, 0.35, 3.5);
+          // from where the zoom is heading, so quick wheel notches and clicks add up
+          const from = zoomGoal || { z: zoomLevel, x: panX, y: panY };
+          const z = CL.clamp(nextVal, 0.35, 3.5);
+          let x = from.x, y = from.y;
 
           if (opts.clientX !== undefined && opts.clientY !== undefined) {
-            // Zoom smoothly toward mouse pointer position (Figma style!)
+            // toward the pointer (Figma style): the point under it stays put
             const rect = canvasContainer.getBoundingClientRect();
             const mx = opts.clientX - (rect.left + rect.width / 2);
             const my = opts.clientY - (rect.top + rect.height / 2);
-            const ratio = zoomLevel / prevZoom;
-            panX = mx - (mx - panX) * ratio;
-            panY = my - (my - panY) * ratio;
+            const ratio = z / from.z;
+            x = mx - (mx - x) * ratio;
+            y = my - (my - y) * ratio;
           }
 
           // Gently pull pan back toward center when zooming out below 100%
-          if (zoomLevel <= 1.0 && !opts.keepPan) {
-            const damp = Math.max(0, (zoomLevel - 0.5) / 0.5);
-            panX *= damp;
-            panY *= damp;
+          if (z <= 1.0 && !opts.keepPan) {
+            const damp = Math.max(0, (z - 0.5) / 0.5);
+            x *= damp;
+            y *= damp;
           } else {
-            const maxPan = 440 * zoomLevel;
-            panX = CL.clamp(panX, -maxPan, maxPan);
-            panY = CL.clamp(panY, -maxPan, maxPan);
+            const maxPan = 440 * z;
+            x = CL.clamp(x, -maxPan, maxPan);
+            y = CL.clamp(y, -maxPan, maxPan);
           }
 
-          applyCanvasTransform(opts.smooth);
+          glideTo(z, x, y);
+        }
+
+        /** Zooms by a factor from where the zoom is heading. */
+        function zoomBy(factor, opts) {
+          setZoom((zoomGoal ? zoomGoal.z : zoomLevel) * factor, opts);
         }
 
         function resetView() {
-          zoomLevel = 1.0;
-          panX = 0;
-          panY = 0;
-          applyCanvasTransform(true);
+          glideTo(1, 0, 0);
         }
 
         // Mouse Wheel & Trackpad Pinch Zoom on 2D Canvas
@@ -644,12 +687,7 @@
           e.preventDefault();
           const sensitivity = e.ctrlKey ? 0.012 : 0.0024;
           const clampedDelta = CL.clamp(e.deltaY, -140, 140);
-          const factor = Math.exp(-clampedDelta * sensitivity);
-          setZoom(zoomLevel * factor, {
-            clientX: e.clientX,
-            clientY: e.clientY,
-            smooth: false,
-          });
+          zoomBy(Math.exp(-clampedDelta * sensitivity), { clientX: e.clientX, clientY: e.clientY });
         }, { passive: false });
 
         // Drag Background / Middle Click / Space+Drag to Pan Canvas
@@ -662,6 +700,7 @@
           if (!isMiddle && !isSpaceDown && onInteractive) return;
 
           e.preventDefault();
+          stopZoomGlide();
           const startX = e.clientX;
           const startY = e.clientY;
           const origPanX = panX;
@@ -672,7 +711,7 @@
             const maxPan = 440 * Math.max(1, zoomLevel);
             panX = CL.clamp(origPanX + (ev.clientX - startX), -maxPan, maxPan);
             panY = CL.clamp(origPanY + (ev.clientY - startY), -maxPan, maxPan);
-            applyCanvasTransform(false);
+            applyCanvasTransform();
           };
 
           const onPanUp = () => {
@@ -3102,12 +3141,12 @@
             return;
           }
           if ((e.ctrlKey || e.metaKey) && (e.key === '=' || e.key === '+')) {
-            setZoom(zoomLevel * 1.2, { smooth: true });
+            zoomBy(1.2);
             e.preventDefault();
             return;
           }
           if ((e.ctrlKey || e.metaKey) && e.key === '-') {
-            setZoom(zoomLevel / 1.2, { smooth: true });
+            zoomBy(1 / 1.2);
             e.preventDefault();
             return;
           }
@@ -3122,12 +3161,12 @@
           // Plain +/- zoom too, as the zoom button tooltips say (not on a slider knob, whose own keys win)
           if (!e.ctrlKey && !e.metaKey && !e.altKey && !ae?.closest?.('[role="slider"]')) {
             if (e.key === '+' || e.key === '=') {
-              setZoom(zoomLevel * 1.2, { smooth: true });
+              zoomBy(1.2);
               e.preventDefault();
               return;
             }
             if (e.key === '-') {
-              setZoom(zoomLevel / 1.2, { smooth: true });
+              zoomBy(1 / 1.2);
               e.preventDefault();
               return;
             }

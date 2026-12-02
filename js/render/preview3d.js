@@ -106,7 +106,8 @@
      (a dark part gets a softer line, as in the render), fully at the bottom of the groove and
      fading out to the wall's edge, so it is as fine as the render's. Clear plastic lets the light
      into the slot, so it keeps the model as it is. */
-  const SEAM_BEVEL = 0.0015, SEAM_DEPTH = 2, SEAM_TONE = 0.64, SEAM_FLOOR = 0.4;
+  // the size and tone are shared with the 2D drawing, which paints the same line (lipstick-svg.js)
+  const { SEAM_BEVEL, SEAM_TONE, SEAM_FLOOR } = CL.render, SEAM_DEPTH = 2;
   const grooved = new WeakMap();
   /** A copy of a part's raw data (raw.body or raw.cap) with the seam closed and grooved; its corners
    *  from `seam` on are the groove's, by twos: on the wall's edge, then at the bottom of the groove.
@@ -690,10 +691,10 @@
       const f = (k) => 1 - Math.pow(1 - k, dt);
       const still = this._reduceMQ && this._reduceMQ.matches;
       if (this.opts.autoRotate && !still && (!this.idleAt || ts - this.idleAt > 1800)) {
-        this.targetRotY += 0.0035 * dt;
+        this.targetRotY += 0.0048 * dt; // one turn in about 22 s
       }
       const idle = this.opts.idleSpin && !still && performance.now() - this._touchAt > this.opts.idleSpin;
-      if (idle) this.targetRotY += 0.0055 * dt;
+      if (idle) this.targetRotY += 0.0075 * dt; // one turn in about 14 s (the Studio)
 
       // Smooth PS5 inertia damping
       this.rotY += (this.targetRotY - this.rotY) * f(0.085);

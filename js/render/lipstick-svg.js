@@ -261,6 +261,47 @@
     return [fill.color || '#b85c66', fill.color || '#b85c66'];
   }
 
+  /* Where cap meets body. The live 3D view and the HQ render close the models' slot there and cut a
+     small groove in its place (seamGroove in preview3d.js), seen as a fine line in a deeper tone of
+     each part's own colour. The drawing paints the same line on each opaque part's own edge, under
+     its shading (seamBand): SEAM_TONE times the part's colour at the seam, at least SEAM_FLOOR of it,
+     in linear light as the 3D view does (a dark part gets a softer line), full at the seam and gone
+     SEAM_BEVEL of the container's height away, the groove's size. Clear plastic keeps the slot in
+     3D and has its own outline here. The three numbers are shared with preview3d.js. */
+  const SEAM_BEVEL = 0.0015, SEAM_TONE = 0.64, SEAM_FLOOR = 0.4;
+  const toLinear = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+  const toSRGB = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
+  /** The seam's tone of a colour (the groove's colour in the 3D view). */
+  function seamTone(hex) {
+    const c = CL.color.hexToRgb(hex);
+    const ch = (v) => { const l = toLinear(v / 255); return 255 * toSRGB(l * Math.max(SEAM_TONE * l, SEAM_FLOOR)); };
+    return CL.color.rgbToHex({ r: ch(c.r), g: ch(c.g), b: ch(c.b) });
+  }
+  /** A part's own colour at the seam: the middle of the cap's bottom edge, of the body's top edge. */
+  function seamColour(p, isCap) {
+    const fill = p && p.fill, [cA, cB] = fillColors(fill);
+    // these blends run from the bottom stop to the top stop (surfaceBody)
+    if (p.surface === 'solid-gradient') return isCap ? cA : cB;
+    if (p.surface === 'shimmer') return isCap ? cA : CL.color.mix(cB, '#ffffff', 0.18);
+    if (!fill || fill.type !== 'linear' || !fill.stops || !fill.stops.length) return cA;
+    // a gradient along fill.angle (fillPaint), in the part's box
+    const v = angleToVector(fill.angle ?? 180), dx = v.x2 - v.x1, dy = v.y2 - v.y1;
+    const s = CL.clamp(((0.5 - v.x1) * dx + ((isCap ? 1 : 0) - v.y1) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+    const st = fill.stops.map((x) => [CL.clamp(+x.o || 0, 0, 1), x.c]).sort((a, b) => a[0] - b[0]);
+    const j = st.findIndex(([o]) => o >= s);
+    if (j <= 0) return st[j < 0 ? st.length - 1 : 0][1];
+    const [o0, c0] = st[j - 1], [o1, c1] = st[j];
+    return CL.color.mix(c0, c1, o1 > o0 ? (s - o0) / (o1 - o0) : 1);
+  }
+  /** The seam's line on one part, drawn over its colour and under its shading; none on clear plastic. */
+  function seamBand(p, shell, L, isCap, id, defs) {
+    if (!p || p.surface === 'clear' || p.surface === 'clear-gradient') return '';
+    const h = SEAM_BEVEL * (L.capShell.h + L.baseShell.h), tone = seamTone(seamColour(p, isCap));
+    // full at the seam, fading out away from it (the cap's band lies above the seam, the body's below)
+    defs.push(`<linearGradient id="${id}" x1="0" y1="${isCap ? 1 : 0}" x2="0" y2="${isCap ? 0 : 1}"><stop offset="0" stop-color="${tone}"/><stop offset="1" stop-color="${tone}" stop-opacity="0"/></linearGradient>`);
+    return `<rect x="${CL.round(shell.x, 2)}" y="${CL.round(isCap ? L.seamY - h : L.seamY, 3)}" width="${CL.round(shell.w, 2)}" height="${CL.round(h, 3)}" fill="url(#${id})" pointer-events="none"/>`;
+  }
+
   // small deterministic PRNG so glitter stays put between renders
   function seeded(seedStr) {
     let h = 2166136261;
@@ -468,6 +509,7 @@
     // tinted clear plastic sits over what is inside it; plain clear shows the inside on top
     const tinted = (p) => isClear(p) && !fillColors(p.fill).every((c) => CL.pantone.nearest(c).code === 'Clear');
     body += tinted(P.base) ? innerBase + sBase.markup : sBase.markup + innerBase;
+    body += seamBand(P.base, L.baseShell, L, false, `${u}-seam-base`, defs);
     body += `</g>`;
 
     // Artwork on Base (Strictly inside Safe Zone)
@@ -484,6 +526,7 @@
     const capAttr = inter ? ` data-part="cap" class="cl-part"` : '';
     body += `<g${capAttr} clip-path="url(#${u}-clip-cap)">`;
     body += tinted(P.cap) ? innerCap + sCap.markup : sCap.markup + innerCap;
+    body += seamBand(P.cap, L.capShell, L, true, `${u}-seam-cap`, defs);
     body += `</g>`;
 
     // Artwork on Cap (Strictly inside Safe Zone)
@@ -494,13 +537,6 @@
       body += partShape(L.capShell, `url(#${shadeCapId})`);
       body += partShape(L.capShell, `url(#${u}-v-top)`);
       body += `</g>`;
-    }
-
-    // where cap meets body: a fine shadow line with a light edge under it, like a real parting gap
-    {
-      const w = Math.min(L.capShell.w, L.baseShell.w), x = CL.round(L.scene.cx - w / 2, 2), y = L.seamY;
-      body += `<g pointer-events="none"><rect x="${x}" y="${CL.round(y - 0.5, 2)}" width="${CL.round(w, 2)}" height="1" fill="#000" fill-opacity="0.22"/>`
-        + `<rect x="${x}" y="${CL.round(y + 0.3, 2)}" width="${CL.round(w, 2)}" height="1" fill="#fff" fill-opacity="0.8"/></g>`;
     }
 
     // Optional Safe Zone visual guide frame when editing Text or Logo
@@ -583,6 +619,9 @@
     clearedGLSL,
     CLEAR_INK,
     fadeColour,
+    SEAM_BEVEL,
+    SEAM_TONE,
+    SEAM_FLOOR,
     FADE_STEPS,
     midOf,
     midPow,

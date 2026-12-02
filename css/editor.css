@@ -258,9 +258,7 @@
   transform-origin: center center; /* no will-change: it would keep a 100% bitmap and blur when zoomed */
   cursor: default;
 }
-.canvas-viewport.is-smooth-zoom {
-  transition: transform 0.22s var(--ease-framer);
-}
+/* zooming glides on animation frames (editor.js zoomFrame), not with a CSS transition */
 .editor-canvas-container.is-panning {
   cursor: grabbing;
 }
@@ -1701,14 +1699,12 @@
 .preview-3d-host { transition: opacity 0.36s ease 0.04s, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
 .preview-3d-host.is-hiding { opacity: 0; transform: scale(1.02); pointer-events: none; transition: opacity 0.18s ease, transform 0.3s ease; }
 .canvas-viewport { transition: opacity 0.32s ease 0.12s; }
-.canvas-viewport.is-smooth-zoom { transition: transform 0.22s var(--ease-framer), opacity 0.32s ease 0.12s; }
-.canvas-viewport.is-dim, .canvas-viewport.is-smooth-zoom.is-dim { opacity: 0; transition: transform 0.22s var(--ease-framer), opacity 0.16s ease; }
+.canvas-viewport.is-dim { opacity: 0; transition: opacity 0.16s ease; }
 .canvas-floating-controls { transition: opacity 0.3s ease, transform 0.42s var(--ease-framer); }
 .canvas-floating-controls.is-dim { opacity: 0; transform: translateY(8px); pointer-events: none; }
 /* the state classes are listed too: the bare classes alone lose to them on specificity */
 @media (prefers-reduced-motion: reduce) {
-  .preview-3d-host, .preview-3d-host.is-hiding, .canvas-viewport, .canvas-viewport.is-smooth-zoom,
-  .canvas-viewport.is-dim, .canvas-viewport.is-smooth-zoom.is-dim,
+  .preview-3d-host, .preview-3d-host.is-hiding, .canvas-viewport, .canvas-viewport.is-dim,
   .canvas-floating-controls, .canvas-floating-controls.is-dim { transition: none; }
   .preview-3d-host.is-hiding, .canvas-floating-controls.is-dim { transform: none; }
 }

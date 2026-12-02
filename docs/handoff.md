@@ -74,7 +74,7 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
   lại như ở bước Màu (cả hai dùng `details.color-note-mini`; PDF vẫn in đủ). Rê chuột vào bảng "Drag
   your own colour" giờ chỉ tô nền nhạt hàng tiêu đề, không viền đậm. Thẻ đang chọn (chất liệu, cặp màu)
   có viền trắng và nền xám đậm hơn lúc rê chuột một chút, thay cho viền đen.
-- **Đường nối nắp–thân ở HQ và 3D trực tiếp** (2/12): mô hình có khe 0,08 mm cao, sâu khoảng 5 mm
+- **Đường nối nắp–thân ở 2D, 3D trực tiếp và HQ** (2/12): mô hình có khe 0,08 mm cao, sâu khoảng 5 mm
   giữa vai thân và đáy nắp. Ánh sáng không lọt vào nên HQ vẽ thành vạch gần đen, đứt quãng (trên vỏ
   nhạt màu trông như vết xước); 3D trực tiếp tô màu phẳng nên không có đường nối nào. Giờ phần nào
   không trong suốt thì khe được đóng lại và thay bằng một rãnh nhỏ ở mép (`seamGroove` trong
@@ -83,7 +83,16 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
   2D. 3D trực tiếp tô rãnh bằng tông đó (`SEAM_TONE` nhân với chính màu vỏ, không tối hơn
   `SEAM_FLOOR`, nên vỏ màu tối có đường nhẹ hơn), đậm nhất ở đáy rãnh và nhạt dần ra mép nên mảnh
   như ở HQ. Nhựa trong vẫn giữ nguyên mô hình (ánh sáng đi qua được). Nhờ vậy vạch sáng lốm đốm ở chỗ
-  nối của các mẫu nắp trong phai màu (như peach-fizz) ở 3D cũng mất.
+  nối của các mẫu nắp trong phai màu (như peach-fizz) ở 3D cũng mất. Bản 2D bỏ vạch đen + vạch trắng
+  cũ (trên vỏ tối trông như vạch sáng): mỗi phần không trong suốt tự vẽ một dải mảnh ở mép nối của nó
+  bằng đúng tông trên, dưới lớp đổ bóng (`seamBand` trong `lipstick-svg.js`); phần trong suốt đã có
+  viền riêng. `SEAM_BEVEL`, `SEAM_TONE`, `SEAM_FLOOR` nằm ở `lipstick-svg.js`, 3D và HQ dùng chung.
+  Đo đỉnh vạch: hồng 2D (190,137,145), 3D (193,141,150); xám graphite 2D (59,62,65), 3D (56,59,62).
+- **Zoom 2D trượt mượt** (2/12): mọi kiểu zoom (lăn chuột, pinch, nút, phím, nút vừa khung, nhấp đúp)
+  trượt tới đích theo từng khung hình (`zoomFrame` trong `editor.js`, 90% quãng đường sau 0,17 s).
+  Trước đây mỗi nấc chuột nhảy ngay 21%. Điểm dưới con trỏ đứng yên khi zoom; lăn hoặc bấm nhanh thì
+  cộng dồn từ đích đang tới; kéo canvas thì dừng trượt. Bỏ transition CSS `is-smooth-zoom`.
+- **3D xoay nhanh hơn** (2/12): Studio một vòng khoảng 14 s (trước 19 s), trang Design 22 s (trước 30 s).
 
 ## Việc còn dở
 
@@ -96,9 +105,9 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
-  `lipstick-svg.js` v=58, `preview3d.js` v=99, `hq-render.js` v=138, `editor.js` v=108,
+  `lipstick-svg.js` v=59, `preview3d.js` v=100, `hq-render.js` v=138, `editor.js` v=109,
   `design.js` v=28, `pantone-picker.js` v=13, `gallery.js` v=51, `base.css` v=23, `layout.css` v=47, `pages.css` v=42,
-  `home.css` v=64, `editor.css` v=82, `dark.css` v=16.
+  `home.css` v=64, `editor.css` v=83, `dark.css` v=16.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
 - Không ghi đè bản nháp Studio (localStorage `coslab.draft`). Test trong tab riêng, không điều
   khiển tab trình duyệt người dùng đang dùng.
