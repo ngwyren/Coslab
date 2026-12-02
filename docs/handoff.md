@@ -74,6 +74,13 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
   lại như ở bước Màu (cả hai dùng `details.color-note-mini`; PDF vẫn in đủ). Rê chuột vào bảng "Drag
   your own colour" giờ chỉ tô nền nhạt hàng tiêu đề, không viền đậm. Thẻ đang chọn (chất liệu, cặp màu)
   có viền trắng và nền xám đậm hơn lúc rê chuột một chút, thay cho viền đen.
+- **Đường nối nắp–thân trong ảnh Render HQ** (2/12): mô hình có khe 0,08 mm cao, sâu khoảng 5 mm
+  giữa vai thân và đáy nắp. Ánh sáng không lọt vào nên HQ vẽ thành vạch gần đen, đứt quãng (trên vỏ
+  nhạt màu trông như vết xước). Giờ phần nào không trong suốt thì khe được đóng lại và thay bằng một
+  rãnh nhỏ ở mép (`seamGroove` trong `hq-render.js`). Rãnh cao 0,15% chiều cao vỏ mỗi bên và sâu gấp
+  đôi số đó, nên ảnh nào cũng ra một đường mảnh, liền, cùng tông màu vỏ nhưng đậm hơn, giống đường nối
+  ở bản 2D. Nhựa trong vẫn giữ nguyên mô hình (ánh sáng đi qua được). 3D trực tiếp tô màu phẳng nên
+  vốn không có vạch này.
 
 ## Việc còn dở
 
@@ -86,7 +93,7 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
-  `lipstick-svg.js` v=58, `preview3d.js` v=97, `hq-render.js` v=135, `editor.js` v=108,
+  `lipstick-svg.js` v=58, `preview3d.js` v=97, `hq-render.js` v=137, `editor.js` v=108,
   `design.js` v=28, `pantone-picker.js` v=13, `gallery.js` v=51, `base.css` v=23, `layout.css` v=47, `pages.css` v=42,
   `home.css` v=64, `editor.css` v=82, `dark.css` v=16.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
