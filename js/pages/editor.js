@@ -597,8 +597,18 @@
         // frames, easing out. Before, a mouse wheel's notch (a 21% step) jumped at once, and the
         // buttons' CSS transition started over on each click. zoomLevel / panX / panY are what is on
         // screen, zoomGoal where they are heading.
-        let zoomGoal = null, zoomRaf = 0, zoomTs = 0;
-        const ZOOM_EASE = 0.2; // share of the way left covered per 60 Hz frame: 90% there in 0.17 s
+        let zoomGoal = null, zoomRaf = 0, zoomTs = 0, panning = false;
+        const ZOOM_EASE = 0.25; // share of the way left covered per 60 Hz frame: 90% there in 0.13 s
+        // dragging the canvas follows the pointer exactly; a flick carries on and slows down
+        // (THROW_MS of the release speed, eased at THROW_EASE, which starts at about that speed)
+        const THROW_EASE = 0.1, THROW_MS = 140;
+        /** While the canvas moves (dragged, gliding or zooming) it is drawn once into a layer of its
+         *  own that the graphics card moves and scales: redrawing the picture on every frame made it
+         *  stutter. At rest the layer goes, so the picture is drawn sharp at its new size. */
+        function setMotionLayer(on) {
+          const vp = document.getElementById('canvasViewport');
+          if (vp) vp.style.willChange = on ? 'transform' : '';
+        }
         function applyCanvasTransform() {
           const vp = document.getElementById('canvasViewport');
           const txt = document.getElementById('zoomLevelText');
@@ -610,7 +620,7 @@
           const g = zoomGoal;
           const dt = zoomTs ? CL.clamp((ts - zoomTs) / 16.667, 0, 4) : 1;
           zoomTs = ts;
-          const k = 1 - Math.pow(1 - ZOOM_EASE, dt);
+          const k = 1 - Math.pow(1 - g.k, dt);
           const z0 = zoomLevel;
           // the zoom eases by ratios (as the eye reads a zoom); the pan keeps step with it, so the
           // point under the pointer stays where it is
@@ -618,22 +628,23 @@
           const s = Math.abs(g.z - z0) > 1e-6 ? (zoomLevel - z0) / (g.z - z0) : k;
           panX += (g.x - panX) * s;
           panY += (g.y - panY) * s;
-          if (Math.abs(Math.log(g.z / zoomLevel)) < 0.001 && Math.abs(g.x - panX) < 0.25 && Math.abs(g.y - panY) < 0.25) {
+          if (Math.abs(Math.log(g.z / zoomLevel)) < 0.002 && Math.abs(g.x - panX) < 0.5 && Math.abs(g.y - panY) < 0.5) {
             zoomLevel = g.z; panX = g.x; panY = g.y;
             zoomGoal = null; zoomRaf = 0;
+            if (!panning) setMotionLayer(false);
           } else zoomRaf = requestAnimationFrame(zoomFrame);
           applyCanvasTransform();
         }
 
-        function glideTo(z, x, y) {
+        function glideTo(z, x, y, ease = ZOOM_EASE) {
           if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
             stopZoomGlide();
             zoomLevel = z; panX = x; panY = y;
             applyCanvasTransform();
             return;
           }
-          zoomGoal = { z, x, y };
-          if (!zoomRaf) { zoomTs = 0; zoomRaf = requestAnimationFrame(zoomFrame); }
+          zoomGoal = { z, x, y, k: ease };
+          if (!zoomRaf) { setMotionLayer(true); zoomTs = 0; zoomRaf = requestAnimationFrame(zoomFrame); }
         }
 
         /** Stops a glide where it is (dragging the canvas takes over). */
@@ -705,23 +716,47 @@
           const startY = e.clientY;
           const origPanX = panX;
           const origPanY = panY;
+          let toX = panX, toY = panY;
+          // the pointer's last moves, for the speed it is let go at
+          const track = [{ t: e.timeStamp, x: startX, y: startY }];
           canvasContainer.classList.add('is-panning');
+          panning = true;
+          setMotionLayer(true);
 
           const onPanMove = (ev) => {
             const maxPan = 440 * Math.max(1, zoomLevel);
-            panX = CL.clamp(origPanX + (ev.clientX - startX), -maxPan, maxPan);
-            panY = CL.clamp(origPanY + (ev.clientY - startY), -maxPan, maxPan);
+            toX = CL.clamp(origPanX + (ev.clientX - startX), -maxPan, maxPan);
+            toY = CL.clamp(origPanY + (ev.clientY - startY), -maxPan, maxPan);
+            track.push({ t: ev.timeStamp, x: ev.clientX, y: ev.clientY });
+            if (track.length > 12) track.shift();
+            // the picture stays under the pointer (a zoom still gliding takes the new place along)
+            if (zoomGoal) { zoomGoal.x = toX; zoomGoal.y = toY; return; }
+            panX = toX; panY = toY;
             applyCanvasTransform();
           };
 
-          const onPanUp = () => {
+          const onPanUp = (ev) => {
             window.removeEventListener('pointermove', onPanMove);
             window.removeEventListener('pointerup', onPanUp);
+            window.removeEventListener('pointercancel', onPanUp);
             canvasContainer.classList.remove('is-panning');
+            panning = false;
+            // a flick carries on: the speed over the last 0.1 s, if the pointer was still moving
+            const last = track[track.length - 1];
+            const ref = track.find((p) => last.t - p.t <= 100) || last;
+            const span = last.t - ref.t;
+            const vx = span > 0 ? (last.x - ref.x) / span : 0, vy = span > 0 ? (last.y - ref.y) / span : 0;
+            if (ev.type === 'pointerup' && ev.timeStamp - last.t < 80 && Math.hypot(vx, vy) > 0.05 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+              const maxPan = 440 * Math.max(1, zoomLevel);
+              const fling = (v) => CL.clamp(v * THROW_MS, -360, 360);
+              glideTo(zoomGoal ? zoomGoal.z : zoomLevel, CL.clamp(toX + fling(vx), -maxPan, maxPan), CL.clamp(toY + fling(vy), -maxPan, maxPan), THROW_EASE);
+            }
+            if (!zoomRaf) setMotionLayer(false);
           };
 
           window.addEventListener('pointermove', onPanMove);
           window.addEventListener('pointerup', onPanUp);
+          window.addEventListener('pointercancel', onPanUp);
         });
 
         // A plain click beside the text / logo hides its blue frame (dragging to pan does not)
@@ -1262,6 +1297,22 @@
           svgEl.classList.add('canvas-svg-root');
           if (oldRoot) oldRoot.replaceWith(svgEl);
           else holder.replaceChildren(svgEl);
+          // the tube's soft shadow, apart from the picture (.canvas-svg-shadow): made again only when
+          // the shape changes, so dragging, zooming and new colours never redraw it. Clear parts cast
+          // it in full too: they are drawn milky, and measured on screen they cast all but the same
+          // shadow as opaque ones.
+          {
+            const shade = holder.querySelector('svg.canvas-svg-shadow');
+            if (!shade || shade.dataset.model !== design.model) {
+              const L = CL.models.layout(design.model);
+              const box = document.createElement('div');
+              box.innerHTML = `<svg class="canvas-svg-shadow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L.scene.w} ${L.scene.h}" aria-hidden="true">`
+                + `<path d="${L.capShell.d}"/><path d="${L.baseShell.d}"/></svg>`;
+              const fresh = box.firstElementChild;
+              fresh.dataset.model = design.model;
+              if (shade) shade.replaceWith(fresh); else holder.prepend(fresh);
+            }
+          }
           if (ghost) {
             ghost.classList.add('canvas-ghost');
             ghost.setAttribute('aria-hidden', 'true');

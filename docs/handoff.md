@@ -89,10 +89,19 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
   viền riêng. `SEAM_BEVEL`, `SEAM_TONE`, `SEAM_FLOOR` nằm ở `lipstick-svg.js`, 3D và HQ dùng chung.
   Đo đỉnh vạch: hồng 2D (190,137,145), 3D (193,141,150); xám graphite 2D (59,62,65), 3D (56,59,62).
 - **Zoom 2D trượt mượt** (2/12): mọi kiểu zoom (lăn chuột, pinch, nút, phím, nút vừa khung, nhấp đúp)
-  trượt tới đích theo từng khung hình (`zoomFrame` trong `editor.js`, 90% quãng đường sau 0,17 s).
+  trượt tới đích theo từng khung hình (`zoomFrame` trong `editor.js`, 90% quãng đường sau 0,13 s).
   Trước đây mỗi nấc chuột nhảy ngay 21%. Điểm dưới con trỏ đứng yên khi zoom; lăn hoặc bấm nhanh thì
   cộng dồn từ đích đang tới; kéo canvas thì dừng trượt. Bỏ transition CSS `is-smooth-zoom`.
 - **3D xoay nhanh hơn** (2/12): Studio một vòng khoảng 14 s (trước 19 s), trang Design 22 s (trước 30 s).
+- **Canvas 2D hết giật khi kéo, zoom** (2/12): bóng đổ mềm của tuýp tách khỏi hình. Trước đây
+  `filter: drop-shadow(0 24px 44px …)` trên `.canvas-svg-root` làm mờ lại cả hình ở mỗi khung kéo, zoom,
+  mỗi lần kéo chữ và đổi màu. Giờ bóng là `svg.canvas-svg-shadow` riêng (viền nắp + thân, `blur(44px)`,
+  mờ 0,09, lệch 24px), chỉ vẽ lại khi đổi kiểu tuýp (`render2DCanvas`). Đo trên màn hình: khớp bóng cũ
+  (lệch trung bình 0,15/255; drop-shadow 44px của Chrome mờ như `blur(44px)`); phần trong suốt vẽ màu sữa
+  nên đổ bóng gần như đầy, cũng đo rồi. Trong lúc kéo, ném hay zoom, khung canvas có
+  `will-change: transform` để card đồ họa di chuyển, đứng yên thì bỏ cho hình nét lại (`setMotionLayer`).
+  Kéo canvas bám đúng con trỏ; thả khi đang vuốt thì trôi tiếp rồi chậm dần (`THROW_MS` 140,
+  `THROW_EASE` 0,1, tối đa 360px); giữ yên rồi thả thì đứng tại chỗ. Kéo chữ, logo vẫn bám trực tiếp.
 
 ## Việc còn dở
 
@@ -105,9 +114,9 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
-  `lipstick-svg.js` v=59, `preview3d.js` v=100, `hq-render.js` v=138, `editor.js` v=109,
+  `lipstick-svg.js` v=59, `preview3d.js` v=100, `hq-render.js` v=138, `editor.js` v=112,
   `design.js` v=28, `pantone-picker.js` v=13, `gallery.js` v=51, `base.css` v=23, `layout.css` v=47, `pages.css` v=42,
-  `home.css` v=64, `editor.css` v=83, `dark.css` v=16.
+  `home.css` v=64, `editor.css` v=85, `dark.css` v=16.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
 - Không ghi đè bản nháp Studio (localStorage `coslab.draft`). Test trong tab riêng, không điều
   khiển tab trình duyệt người dùng đang dùng.

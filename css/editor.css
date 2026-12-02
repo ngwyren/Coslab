@@ -255,22 +255,38 @@
 
 .canvas-viewport {
   position: relative;
-  transform-origin: center center; /* no will-change: it would keep a 100% bitmap and blur when zoomed */
+  transform-origin: center center; /* will-change only while it moves (editor.js setMotionLayer): kept on, it holds a bitmap that blurs when zoomed */
   cursor: default;
 }
 /* zooming glides on animation frames (editor.js zoomFrame), not with a CSS transition */
 .editor-canvas-container.is-panning {
   cursor: grabbing;
 }
-#canvasSvgHolder { position: relative; }
+#canvasSvgHolder { position: relative; isolation: isolate; } /* the shadow (z-index -1) stays inside, above the backdrop */
 /* the picture before a colour change, fading away on top of the new one */
-.canvas-svg-root.canvas-ghost { position: absolute; top: 0; left: 0; pointer-events: none; filter: none; }
+.canvas-svg-root.canvas-ghost { position: absolute; top: 0; left: 0; pointer-events: none; }
 .canvas-svg-root {
   display: block;
   max-height: 78vh;
   width: auto;
-  filter: drop-shadow(0 24px 44px rgba(0, 0, 0, 0.09));
   transform-origin: center center;
+}
+/* The tube's soft shadow: its outline alone, blurred under the picture. It looks the same as the
+   drop-shadow(0 24px 44px rgba(0, 0, 0, 0.09)) the picture had (that filter blurs by 44px, like
+   blur(44px): measured on screen), but that filter redrew the blur over the whole picture on every
+   frame of a drag or zoom and on every change, which made them stutter. Here it sits in a layer of
+   its own, made again only when the shape changes (editor.js render2DCanvas). */
+.canvas-svg-shadow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.09;
+  filter: blur(44px);
+  transform: translateY(24px);
+  will-change: transform;
 }
 
 .cl-part { cursor: pointer; }
