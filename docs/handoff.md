@@ -27,8 +27,7 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 
 ## Việc còn dở
 
-1. **Ảnh Archive vẫn là gradient cũ**, cần render lại theo `docs/archive-renders.md`. Đã render thử
-   `red-cap` (1/12, chưa đưa vào repo), chờ chủ dự án duyệt rồi mới chạy cả loạt.
+- Không còn. Ảnh Archive giữ kiểu hiện tại (chủ dự án chọn 2/12, không render lại theo kiểu ngả xám).
 
 ## Quy ước làm việc
 
