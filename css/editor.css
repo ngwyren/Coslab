@@ -274,8 +274,8 @@
 /* The tube's soft shadow: its outline alone, blurred under the picture. It looks the same as the
    drop-shadow(0 24px 44px rgba(0, 0, 0, 0.09)) the picture had (that filter blurs by 44px, like
    blur(44px): measured on screen), but that filter redrew the blur over the whole picture on every
-   frame of a drag or zoom and on every change, which made them stutter. Here it sits in a layer of
-   its own, made again only when the shape changes (editor.js render2DCanvas). */
+   frame of a drag or zoom and on every change, which made them stutter. Here the blur is drawn into
+   a layer of its own, once, and made again only when the shape changes (editor.js render2DCanvas). */
 .canvas-svg-shadow {
   position: absolute;
   inset: 0;
@@ -284,8 +284,7 @@
   z-index: -1;
   pointer-events: none;
   opacity: 0.09;
-  filter: blur(44px);
-  transform: translateY(24px);
+  overflow: visible; /* the blur reaches past the picture's box */
   will-change: transform;
 }
 

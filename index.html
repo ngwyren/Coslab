@@ -1,6 +1,9 @@
 <!doctype html>
 <html lang="vi" dir="ltr" data-theme="light">
-<script>try{if(JSON.parse(localStorage.getItem("coslab.settings")||"{}").theme==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}</script>
+<script>try{if(JSON.parse(localStorage.getItem("coslab.settings")||"{}").theme==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}
+/* A computer without a graphics card: the browser draws everything with the CPU, so the page uses
+   lighter effects there (html.is-lite, end of base.css and preview3d.js). Asked once per visit. */
+try{var lite=sessionStorage.getItem("coslab.lite");if(lite===null){var gl=document.createElement("canvas").getContext("webgl"),gpu="";if(gl){var dbg=gl.getExtension("WEBGL_debug_renderer_info");gpu=dbg?String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)):"";var lose=gl.getExtension("WEBGL_lose_context");if(lose)lose.loseContext()}lite=!gl||/basic render|swiftshader|llvmpipe|softpipe|software/i.test(gpu)?"1":"0";sessionStorage.setItem("coslab.lite",lite)}if(lite==="1")document.documentElement.classList.add("is-lite")}catch(e){}</script>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -23,11 +26,11 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400&family=Cinzel:wght@400;600&family=Italiana&family=Instrument+Serif:ital@0;1&family=Playfair+Display:wght@400;600&family=Montserrat:wght@500;700&family=Cormorant+Garamond:wght@400;600&family=Bebas+Neue&family=Dancing+Script:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Sans+SC:wght@400;700&family=Noto+Sans+JP:wght@400;700&family=Noto+Naskh+Arabic:wght@400;700&display=swap" media="print" onload="this.media='all'" />
 
   <link rel="stylesheet" href="css/tokens.css?v=11" />
-  <link rel="stylesheet" href="css/base.css?v=23" />
+  <link rel="stylesheet" href="css/base.css?v=24" />
   <link rel="stylesheet" href="css/layout.css?v=47" />
   <link rel="stylesheet" href="css/pages.css?v=42" />
   <link rel="stylesheet" href="css/home.css?v=64" />
-  <link rel="stylesheet" href="css/editor.css?v=85" />
+  <link rel="stylesheet" href="css/editor.css?v=86" />
   <link rel="stylesheet" href="css/dark.css?v=16" />
 </head>
 <body>
@@ -100,7 +103,7 @@
   <script src="js/data/pantone.js?v=17"></script>
   <script src="js/render/lipstick-svg.js?v=59"></script>
   <script src="js/render/exporter.js?v=20"></script>
-  <script src="js/render/preview3d.js?v=100"></script>
+  <script src="js/render/preview3d.js?v=102"></script>
   <script src="js/render/hq-render.js?v=138"></script>
   <script src="js/components/pantone-picker.js?v=13"></script>
   <script src="js/components/color-picker.js?v=6"></script>
@@ -108,7 +111,7 @@
   <!-- Pages -->
   <script src="js/pages/home.js?v=40"></script>
   <script src="js/pages/design.js?v=28"></script>
-  <script src="js/pages/editor.js?v=112"></script>
+  <script src="js/pages/editor.js?v=113"></script>
   <script src="js/pages/gallery.js?v=51"></script>
   <script src="js/pages/my-designs.js?v=16"></script>
 

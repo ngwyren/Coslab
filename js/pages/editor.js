@@ -612,7 +612,8 @@
         function applyCanvasTransform() {
           const vp = document.getElementById('canvasViewport');
           const txt = document.getElementById('zoomLevelText');
-          if (txt) txt.textContent = Math.round(zoomLevel * 100) + '%';
+          const label = Math.round(zoomLevel * 100) + '%';
+          if (txt && txt.textContent !== label) txt.textContent = label; // not on every frame of a drag
           if (vp) vp.style.transform = `translate(${CL.round(panX, 2)}px, ${CL.round(panY, 2)}px) scale(${CL.round(zoomLevel, 4)})`;
         }
 
@@ -1298,16 +1299,20 @@
           if (oldRoot) oldRoot.replaceWith(svgEl);
           else holder.replaceChildren(svgEl);
           // the tube's soft shadow, apart from the picture (.canvas-svg-shadow): made again only when
-          // the shape changes, so dragging, zooming and new colours never redraw it. Clear parts cast
-          // it in full too: they are drawn milky, and measured on screen they cast all but the same
-          // shadow as opaque ones.
+          // the shape changes, so dragging, zooming and new colours never redraw it. Its blur is part of
+          // the drawing (44px, 24px down, as the drop-shadow the picture had), so it is worked out once
+          // and not on every frame of a drag or zoom. Clear parts cast it in full too: they are drawn
+          // milky, and measured on screen they cast all but the same shadow as opaque ones.
           {
             const shade = holder.querySelector('svg.canvas-svg-shadow');
             if (!shade || shade.dataset.model !== design.model) {
               const L = CL.models.layout(design.model);
+              const { w, h } = L.scene;
+              const px = (v) => CL.round(v / Math.min(440 / w, 600 / h), 2); // screen px in scene units (the picture is 440 x 600)
               const box = document.createElement('div');
-              box.innerHTML = `<svg class="canvas-svg-shadow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${L.scene.w} ${L.scene.h}" aria-hidden="true">`
-                + `<path d="${L.capShell.d}"/><path d="${L.baseShell.d}"/></svg>`;
+              box.innerHTML = `<svg class="canvas-svg-shadow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" aria-hidden="true">`
+                + `<filter id="canvasShadowBlur" filterUnits="userSpaceOnUse" x="${-w}" y="${-h}" width="${3 * w}" height="${3 * h}"><feGaussianBlur stdDeviation="${px(44)}"/></filter>`
+                + `<g filter="url(#canvasShadowBlur)" transform="translate(0 ${px(24)})"><path d="${L.capShell.d}"/><path d="${L.baseShell.d}"/></g></svg>`;
               const fresh = box.firstElementChild;
               fresh.dataset.model = design.model;
               if (shade) shade.replaceWith(fresh); else holder.prepend(fresh);

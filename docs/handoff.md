@@ -95,17 +95,27 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 - **3D xoay nhanh hơn** (2/12): Studio một vòng khoảng 14 s (trước 19 s), trang Design 22 s (trước 30 s).
 - **Canvas 2D hết giật khi kéo, zoom** (2/12): bóng đổ mềm của tuýp tách khỏi hình. Trước đây
   `filter: drop-shadow(0 24px 44px …)` trên `.canvas-svg-root` làm mờ lại cả hình ở mỗi khung kéo, zoom,
-  mỗi lần kéo chữ và đổi màu. Giờ bóng là `svg.canvas-svg-shadow` riêng (viền nắp + thân, `blur(44px)`,
-  mờ 0,09, lệch 24px), chỉ vẽ lại khi đổi kiểu tuýp (`render2DCanvas`). Đo trên màn hình: khớp bóng cũ
-  (lệch trung bình 0,15/255; drop-shadow 44px của Chrome mờ như `blur(44px)`); phần trong suốt vẽ màu sữa
-  nên đổ bóng gần như đầy, cũng đo rồi. Trong lúc kéo, ném hay zoom, khung canvas có
+  mỗi lần kéo chữ và đổi màu. Giờ bóng là `svg.canvas-svg-shadow` riêng (viền nắp + thân, mờ 0,09), độ
+  mờ 44px và lệch 24px vẽ sẵn trong SVG (`feGaussianBlur`), nên chỉ tính một lần, khi đổi kiểu tuýp
+  (`render2DCanvas`), không tính lại ở mỗi khung kéo hay zoom. Đo trên màn hình: khớp bóng cũ (lệch trung
+  bình 0,48/255; drop-shadow 44px của Chrome mờ như `blur(44px)`); phần trong suốt vẽ màu sữa nên đổ
+  bóng gần như đầy, cũng đo rồi. Trong lúc kéo, ném hay zoom, khung canvas có
   `will-change: transform` để card đồ họa di chuyển, đứng yên thì bỏ cho hình nét lại (`setMotionLayer`).
   Kéo canvas bám đúng con trỏ; thả khi đang vuốt thì trôi tiếp rồi chậm dần (`THROW_MS` 140,
   `THROW_EASE` 0,1, tối đa 360px); giữ yên rồi thả thì đứng tại chỗ. Kéo chữ, logo vẫn bám trực tiếp.
+- **Chế độ nhẹ cho máy không có card đồ họa** (2/12): máy chủ dự án đang chạy như vậy (WebGL báo
+  "Microsoft Basic Render Driver": trình duyệt vẽ mọi thứ bằng CPU), nên cả web lag. Script đầu
+  `index.html` hỏi WebGL một lần mỗi phiên (`sessionStorage` `coslab.lite`) và gắn `html.is-lite` khi
+  gặp Basic Render Driver, SwiftShader, llvmpipe hay software. Khi đó: không còn `backdrop-filter`
+  (kính mờ sau thanh trên, thanh Studio, menu, hộp thoại, nhãn Archive), các thanh vốn gần đục nên nhìn
+  như cũ, vài thanh nhạt được đục hơn chút (cuối `base.css`); 3D xem trực tiếp vẽ 30 hình/giây
+  (`LITE` trong `preview3d.js`), ảnh chụp và render giữ nguyên. Khử răng cưa 3D vẫn bật: tắt thì đường
+  nối nắp–thân thành chấm. Máy có card đồ họa không đổi gì.
 
 ## Việc còn dở
 
-- Không còn.
+- Video đầu trang chủ `assets/video/hero.mp4` nặng 16 MB (1080p, 26 s, khoảng 4,9 Mbit/s), tải hết
+  (`preload: 'auto'`). Nén lại khoảng 2–4 MB sẽ nhẹ hơn hẳn, nhưng máy này chưa có ffmpeg (2/12).
 - Render cloud (AI qua worker `coslab-atelier`) vẫn tắt (`renderApi` rỗng), vì Google chặn khóa ở gói
   Free. Gói Google AI Pro không mở được hạn mức API: phải bật billing cho project của khóa. Chủ dự án
   chọn render ngay trên máy, kể cả điện thoại (2/12).
@@ -114,9 +124,9 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
-  `lipstick-svg.js` v=59, `preview3d.js` v=100, `hq-render.js` v=138, `editor.js` v=112,
-  `design.js` v=28, `pantone-picker.js` v=13, `gallery.js` v=51, `base.css` v=23, `layout.css` v=47, `pages.css` v=42,
-  `home.css` v=64, `editor.css` v=85, `dark.css` v=16.
+  `lipstick-svg.js` v=59, `preview3d.js` v=102, `hq-render.js` v=138, `editor.js` v=113,
+  `design.js` v=28, `pantone-picker.js` v=13, `gallery.js` v=51, `base.css` v=24, `layout.css` v=47, `pages.css` v=42,
+  `home.css` v=64, `editor.css` v=86, `dark.css` v=16.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
 - Không ghi đè bản nháp Studio (localStorage `coslab.draft`). Test trong tab riêng, không điều
   khiển tab trình duyệt người dùng đang dùng.

@@ -6,6 +6,10 @@
    ========================================================== */
 (function (CL) {
   const TUBE_H = 5.4; // every container is scaled to this height in the scene
+  // A computer without a graphics card (html.is-lite, see index.html) draws 3D with the CPU: the live
+  // views there draw 30 frames a second, which leaves the CPU time for the rest of the page. Edge
+  // smoothing stays on: without it the seam between cap and body breaks up into dots.
+  const LITE = document.documentElement.classList.contains('is-lite');
 
   const FINISH = {
     matte: { roughness: 0.85, metalness: 0, specularIntensity: 0.15 },
@@ -684,6 +688,7 @@
       // something in front needs the GPU (the render dialog); stills made off screen still draw
       if (Preview3D.hold && this.opts.interactive) { this._lastTs = null; return; }
       if (this.paused) { this._lastTs = null; return; } // its owner has it hidden (the Studio in 2D)
+      if (LITE && this.opts.interactive && this._lastTs != null && ts - this._lastTs < 30) return; // 30 a second (dt keeps the speeds)
       // The steps below were tuned per 60 Hz frame; dt (in 60 Hz frames) keeps the speed and the
       // easing the same on 120/144 Hz screens. Capped so a resumed tab does not jump.
       const dt = this._lastTs == null || !(ts > this._lastTs) ? 1 : Math.min((ts - this._lastTs) / 16.667, 4);
