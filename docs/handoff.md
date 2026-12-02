@@ -31,10 +31,20 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
   vành nắp), trước đây chúng nằm cùng mặt phẳng nên bộ render chọn ngẫu nhiên.
   Đo trên `peach-fizz`: chênh lệch giữa hai hàng liền nhau ở chỗ nối giảm từ 23,9 xuống 1,6.
 - **Thẻ Archive và Saved bớt bo góc** (2/12): góc thẻ còn 16px (trước là 33px), thanh tên còn 6px.
+- **Nắp và thân cùng một cơ chế gradient** (2/12): đã kiểm tra thanh blend, 2D, 3D và HQ. Cùng một
+  thiết kế thì màu theo chiều cao của nắp và thân khớp nhau, chỉ lệch vài đơn vị. Đã sửa một chỗ lệch
+  trong HQ: khi đoạn chuyển màu của nắp ngắn, phần trong suốt phía trên bị lớp lót trắng che nên ra
+  trắng đục, còn ở thân thì trong. Giờ lớp lót và độ dày lớp màu đi theo đúng đoạn chuyển màu của
+  từng phần (`veilAt(…, own)`, commit `6557188`). Kiểu chuyển màu hết chiều cao không đổi. Trong nắp,
+  ren cổ và nút chặn vẫn được giấu lâu hơn trong thân (`VEIL_NECK`), để không hiện thành vạch cứng.
+- **Render lại 13 mẫu Archive có gradient** (2/12) theo công thức trong `docs/archive-renders.md`,
+  với màu nhạt dần về trắng và bản sửa nắp ở trên: peach-fizz, cherry-jelly, red-cap, berry-ombre,
+  tangerine-pop, cloud-nude, sunset-soda, lilac-milk, strawberry-milk, honey-glow, coral-reef,
+  peony-bloom, seoul-blossom. Ảnh có phiên bản `?v=30` trong `gallery.js`.
 
 ## Việc còn dở
 
-- Không còn. Ảnh Archive giữ kiểu hiện tại (chủ dự án chọn 2/12, không render lại theo kiểu ngả xám).
+- Không còn.
 - Render cloud (AI qua worker `coslab-atelier`) vẫn tắt (`renderApi` rỗng), vì Google chặn khóa ở gói
   Free. Gói Google AI Pro không mở được hạn mức API: phải bật billing cho project của khóa. Chủ dự án
   chọn render ngay trên máy, kể cả điện thoại (2/12).
@@ -43,7 +53,8 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
-  `lipstick-svg.js` v=58, `preview3d.js` v=96, `hq-render.js` v=134, `editor.js` v=104, `pages.css` v=37.
+  `lipstick-svg.js` v=58, `preview3d.js` v=97, `hq-render.js` v=135, `editor.js` v=104,
+  `gallery.js` v=51, `pages.css` v=37.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
 - Không ghi đè bản nháp Studio (localStorage `coslab.draft`). Test trong tab riêng, không điều
   khiển tab trình duyệt người dùng đang dùng.
