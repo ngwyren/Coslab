@@ -440,7 +440,7 @@
   gap: 8px;
   padding: 14px 0 16px;
 }
-.sc-actions .btn { gap: 6px; }
+.sc-actions .btn { gap: 6px; padding-inline: var(--px); } /* wide, name in the middle */
 .sc-actions .btn svg { width: 14px; height: 14px; }
 .sc-card.is-open .sc-row,
 .sc-card.is-open .sc-actions {

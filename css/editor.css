@@ -414,6 +414,7 @@
 .studio-next-btn {
   flex: 1;
   justify-content: center;
+  padding-inline: var(--px); /* wide, its name in the middle: an even padding (see "Pill geometry") */
 }
 
 /* ---------- Figma Stacked Inspector Sections ---------- */
@@ -1361,6 +1362,8 @@
 @media (max-width: 960px) {
   .studio-back-link span,
   .editor-topbar-right > .btn span { display: none; }
+  .studio-back-link { padding-inline: 9.5px; }
+  .editor-topbar-right > .btn { padding-inline: calc((var(--h) - var(--icon)) / 2 - 1px); }
   .studio-step-pill .step-num { display: none; }
   .editor-topbar { gap: 8px; padding-inline: 12px; }
 }
@@ -1601,7 +1604,7 @@
   .hq-modal .hq-quality button { min-height: 30px; font-size: 13px; }
   .hq-modal .hq-status { font-size: 11.5px; }
   .hq-modal .modal-actions { position: static; margin: 0; padding: 0; gap: 8px; flex-wrap: nowrap; }
-  .hq-modal .modal-actions .btn { height: 36px; min-height: 36px; padding: 0 14px; font-size: 13px; flex: 1; justify-content: center; }
+  .hq-modal .modal-actions .btn { --h: 36px; --px: 14px; height: 36px; min-height: 36px; padding: 0 14px; font-size: 13px; flex: 1; justify-content: center; }
 }
 /* the 3D view's "reset view" button is only its icon; its name pops up above it on hover or keyboard focus */
 .hud-reset { white-space: nowrap; }
@@ -1886,3 +1889,30 @@
   /* a 22px hit band around the same 14px track: padding plus content-box keeps the bar thin */
   .pp .pp-hue { height: 22px; padding-block: 4px; background-clip: content-box; }
 }
+
+/* ---------- Pill geometry (as for .btn in base.css) ----------
+   At a round end a label gets back the room the curve takes, r(1 - pi/4) = 0.1073 h for r = h/2, and
+   an icon or dot sits concentric with the end, (h - icon) / 2 from the edge all round; between them
+   the icon's own room, or --px less the room the font leaves above its capitals, whichever is more.
+   Only where the label shows: the narrow layouts keep their compact, icon-only or centred controls. */
+@media (min-width: 961px) {
+  /* 36px, 15px arrow (+1px border), 14px padding */
+  .studio-back-link { gap: 10.5px; padding-inline: 9.5px 17.9px; }
+  /* 34px; the 24px number already sits concentric (5px); 14px padding */
+  .studio-stepper .studio-step-pill { gap: 9px; padding-inline: 5px 17.6px; }
+}
+@media (min-width: 761px) and (max-width: 960px) {
+  /* 34px, the name alone (the number is hidden here); 10px padding */
+  .studio-stepper .studio-step-pill { padding-inline: 13.6px; }
+}
+@media (min-width: 761px) {
+  /* 36px, 11px dot, 16px padding */
+  .canvas-part-chip { gap: 12.5px; padding-inline: 12.5px 19.9px; }
+  /* 36px: 2D a label alone, 3D a 15px cube and a label; 16px padding */
+  .view-toggle button { padding-inline: 19.9px; }
+  .view-toggle button:has(> svg:first-child) { gap: 11px; padding-inline: 10.5px 19.9px; }
+}
+/* the shell / inside switch: 32px, 16px icon (already concentric at 8px), 10px padding */
+.view-inside { gap: 8px; padding-inline: 8px 13.4px; }
+/* the 3D bar's Render: 34px, 14px icon, 16px padding */
+.preview-3d-hud .hud-render { gap: 11px; padding-inline: 10px 19.7px; }

@@ -2936,7 +2936,7 @@
                 gRotSlider
               ),
               CL.h('div.fg-row', { style: { marginTop: '4px' } },
-                isImg ? CL.h('button.btn.btn-primary', {
+                isImg ? CL.h('button.btn.btn-primary.btn-rect', {
                   style: { flex: 1, height: '40px', fontSize: '13.5px', borderRadius: '10px' },
                   text: t('ui.removeBg'),
                   onclick: async () => {
@@ -2951,7 +2951,7 @@
                     }
                   },
                 }) : null,
-                CL.h('button.btn.btn-outline', {
+                CL.h('button.btn.btn-outline.btn-rect', {
                   style: { color: 'var(--danger)', height: '40px', fontSize: '13.5px', borderRadius: '10px', flex: isImg ? '0 0 auto' : '1' },
                   html: CL.icon('trash') + `<span>${t('ui.remove')}</span>`,
                   onclick: () => {

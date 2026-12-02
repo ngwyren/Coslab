@@ -78,9 +78,13 @@
   animation: lpRise var(--dur-editorial) var(--ease) 0.1s both;
 }
 .lp-hero-cta {
-  gap: 8px;
-  height: 34px;
-  padding-inline: 18px 15px;
+  /* a .btn: its label and the 11px arrow sit by the pill geometry in base.css; the gap is that
+     less the tracking the uppercase label already leaves after its last letter */
+  --h: 34px;
+  --px: 18px;
+  --icon: 11px;
+  gap: 12.5px;
+  gap: calc(max((var(--h) - var(--icon)) / 2, var(--px) - (1lh - 1cap) / 2) - 0.14em);
   border: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
   background: transparent;
   color: var(--text);
@@ -120,7 +124,7 @@
   .lp-title { text-align: center; line-height: 0.9; translate: none; }
   .lp-title-word { display: block; }
   .lp-hero-note { margin-top: 4px; }
-  .lp-hero-cta { height: 32px; padding-inline: 16px 13px; font-size: 10px; }
+  .lp-hero-cta { --h: 32px; --px: 16px; font-size: 10px; }
 }
 
 /* ---------- 3. Silhouettes — scroll-synced showcase ---------- */
@@ -224,7 +228,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 12px 18px;
+  padding: 12px 22.8px; /* 18px, plus what the round ends take (pill geometry, base.css) */
   border-radius: var(--r-pill);
   background: #000;
   color: #fff;

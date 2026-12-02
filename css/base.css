@@ -122,12 +122,14 @@ button { cursor: pointer; background: none; border: 0; }
 /* ---------- Buttons (PS5 Tactile & Smooth Feedback) ---------- */
 .btn {
   --h: 42px;
+  --px: 22px; /* the room a label should seem to have at a round end (see "Pill geometry") */
+  --icon: 14px; /* svg.ic, the icons buttons hold */
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   height: var(--h);
-  padding-inline: 22px;
+  padding-inline: calc(var(--px) + var(--h) * 0.1073);
   border-radius: var(--r-pill);
   font-size: 13px;
   font-weight: 500;
@@ -183,9 +185,25 @@ button { cursor: pointer; background: none; border: 0; }
   color: var(--text);
   background: var(--surface-2);
 }
-.btn-sm { --h: 34px; padding-inline: 14px; font-size: 12px; }
-.btn-lg { --h: 50px; padding-inline: 28px; font-size: 14px; }
+.btn-sm { --h: 34px; --px: 14px; font-size: 12px; }
+.btn-lg { --h: 50px; --px: 28px; font-size: 14px; }
 .btn-block { width: 100%; }
+
+/* Pill geometry. A pill's round ends curve away from its padding:
+   - a label at a round end gets back the room the curve takes, r(1 - pi/4) for r = h/2, that is
+     0.1073 h (4.5px on a 42px button), so it seems as far from the end as --px says;
+   - an icon at a round end is concentric with it, (h - icon) / 2 from the edge all round (the 1px
+     border counted), so an icon-only button is a circle;
+   - between icon and label: the room the icon has round it, or more for a wide padding (--px less
+     the room the font leaves above its capitals).
+   :where keeps these low, so a place that sets its own padding or gap keeps it, and a wide button
+   that centres what it holds (.btn-block, the Studio's Next) keeps an even padding. */
+.btn:where(:has(> svg:first-child)) { padding-inline-start: calc((var(--h) - var(--icon)) / 2 - 1px); }
+.btn:where(:has(> svg:last-child)) { padding-inline-end: calc((var(--h) - var(--icon)) / 2 - 1px); }
+.btn:where(:has(> svg + *, > * + svg)) { gap: max((var(--h) - var(--icon)) / 2, var(--px) - 5px); gap: max((var(--h) - var(--icon)) / 2, var(--px) - (1lh - 1cap) / 2); }
+.btn:where(.btn-block) { padding-inline: var(--px); }
+/* square-cornered buttons (the logo panel's) are not pills: an even padding, the plain gap */
+.btn:where(.btn-rect) { padding-inline: var(--px); gap: 8px; }
 
 .icon-btn {
   display: inline-grid;
@@ -620,7 +638,7 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar { width: 
 .ex-quality { display: grid; gap: 8px; font-size: 13px; font-weight: 600; }
 .ex-quality[hidden] { display: none; }
 .ex-side .modal-actions { margin-top: auto; }
-.ex-side .modal-actions .btn-primary { flex: 1; justify-content: center; }
+.ex-side .modal-actions .btn-primary { flex: 1; justify-content: center; padding-inline: var(--px); }
 @media (max-width: 760px) {
   .modal-backdrop:has(.ex-modal) { padding: 8px; }
   .ex-modal { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); max-height: calc(100dvh - 16px); }

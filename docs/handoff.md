@@ -41,6 +41,12 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
   với màu nhạt dần về trắng và bản sửa nắp ở trên: peach-fizz, cherry-jelly, red-cap, berry-ombre,
   tangerine-pop, cloud-nude, sunset-soda, lilac-milk, strawberry-milk, honey-glow, coral-reef,
   peony-bloom, seoul-blossom. Ảnh có phiên bản `?v=30` trong `gallery.js`.
+- **Nút bo tròn (pill) cân lại** (2/12): chữ sát đầu tròn được cộng thêm 0,1073 × chiều cao (phần
+  đầu tròn lấy mất), icon ở đầu tròn nằm đồng tâm, cách mép (cao − icon) / 2 tính cả viền 1px, khoảng
+  icon–chữ = max((cao − icon) / 2, padding − (1lh − 1cap) / 2). Nút chỉ có icon thành hình tròn (nút
+  quay lại ở chân Studio, Save/Export khi thanh trên chỉ còn icon). Biến `--h`, `--px`, `--icon` trên
+  `.btn` trong `base.css`; các nút riêng của Studio ở cuối `editor.css`. Nút góc vuông của bảng logo
+  dùng `.btn-rect` (padding đều). Điện thoại không đổi, trừ nút quay lại ở chân trang.
 
 ## Việc còn dở
 
@@ -53,8 +59,9 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
-  `lipstick-svg.js` v=58, `preview3d.js` v=97, `hq-render.js` v=135, `editor.js` v=104,
-  `gallery.js` v=51, `pages.css` v=37.
+  `lipstick-svg.js` v=58, `preview3d.js` v=97, `hq-render.js` v=135, `editor.js` v=105,
+  `gallery.js` v=51, `base.css` v=22, `layout.css` v=46, `pages.css` v=38, `home.css` v=63,
+  `editor.css` v=80.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
 - Không ghi đè bản nháp Studio (localStorage `coslab.draft`). Test trong tab riêng, không điều
   khiển tab trình duyệt người dùng đang dùng.
