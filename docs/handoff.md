@@ -60,7 +60,7 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
   `lipstick-svg.js` v=58, `preview3d.js` v=97, `hq-render.js` v=135, `editor.js` v=105,
-  `gallery.js` v=51, `base.css` v=22, `layout.css` v=46, `pages.css` v=38, `home.css` v=63,
+  `gallery.js` v=51, `base.css` v=22, `layout.css` v=46, `pages.css` v=39, `home.css` v=63,
   `editor.css` v=80.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
 - Không ghi đè bản nháp Studio (localStorage `coslab.draft`). Test trong tab riêng, không điều
