@@ -255,14 +255,17 @@
 
 .canvas-viewport {
   position: relative;
-  transform-origin: center center; /* will-change only while it moves (editor.js setMotionLayer): kept on, it holds a bitmap that blurs when zoomed */
   cursor: default;
+  /* a layer of its own for good: dragging the canvas only moves it, nothing is drawn again. It only
+     moves (translate): the zoom is on #canvasSvgHolder inside, drawn again sharp at each step
+     (editor.js applyCanvasTransform) */
+  will-change: transform;
 }
 /* zooming glides on animation frames (editor.js zoomFrame), not with a CSS transition */
 .editor-canvas-container.is-panning {
   cursor: grabbing;
 }
-#canvasSvgHolder { position: relative; isolation: isolate; } /* the shadow (z-index -1) stays inside, above the backdrop */
+#canvasSvgHolder { position: relative; transform-origin: center center; }
 /* the picture before a colour change, fading away on top of the new one */
 .canvas-svg-root.canvas-ghost { position: absolute; top: 0; left: 0; pointer-events: none; }
 .canvas-svg-root {
@@ -285,6 +288,7 @@
   pointer-events: none;
   opacity: 0.09;
   overflow: visible; /* the blur reaches past the picture's box */
+  transform-origin: center center; /* scaled with the zoom, never drawn again for it */
   will-change: transform;
 }
 
@@ -1717,10 +1721,12 @@
 .canvas-viewport.is-dim { opacity: 0; transition: opacity 0.16s ease; }
 .canvas-floating-controls { transition: opacity 0.3s ease, transform 0.42s var(--ease-framer); }
 .canvas-floating-controls.is-dim { opacity: 0; transform: translateY(8px); pointer-events: none; }
+.canvas-2d-hud { transition: opacity 0.3s ease; }
+.canvas-2d-hud.is-dim { opacity: 0; pointer-events: none; }
 /* the state classes are listed too: the bare classes alone lose to them on specificity */
 @media (prefers-reduced-motion: reduce) {
   .preview-3d-host, .preview-3d-host.is-hiding, .canvas-viewport, .canvas-viewport.is-dim,
-  .canvas-floating-controls, .canvas-floating-controls.is-dim { transition: none; }
+  .canvas-floating-controls, .canvas-floating-controls.is-dim, .canvas-2d-hud, .canvas-2d-hud.is-dim { transition: none; }
   .preview-3d-host.is-hiding, .canvas-floating-controls.is-dim { transform: none; }
 }
 /* three answers in the leave dialog: they wrap instead of running past the edge */
@@ -1941,3 +1947,15 @@
   .finish-card-btn, .studio-accent-btn, .lp-ss-cta):active:not(:disabled) { scale: 0.96; }
 :is(.theme-btn, .sc-toggle, .dot):active:not(:disabled) { scale: 0.92; }
 :is(.surface-card, .colour-slot, .studio-font-card, .studio-upload-dropzone, .lp-ct):active:not(:disabled) { scale: 0.98; }
+
+/* The 2D view's reset / Render pill (editor.js #canvas2dHud): at the bottom in the middle like the 3D
+   one, but never over the zoom bar on the start side, which ends about 182px in: its middle stays
+   300px or more from that side, in either writing direction. */
+.canvas-2d-hud { inset-inline: max(0px, 600px - 100%) 0; margin-inline: auto; width: max-content; transform: none; }
+@media (max-width: 760px) {
+  /* a phone: the picture reaches down to the bottom, so the pill stands upright in the corner across
+     from the zoom buttons, as wide as they are, with Render as its icon */
+  .canvas-2d-hud { inset-inline: 8px auto; bottom: 8px; margin: 0; flex-direction: column; }
+  .canvas-2d-hud.preview-3d-hud .hud-reset { width: 36px; height: 36px; padding: 0; justify-content: center; }
+  .canvas-2d-hud .hud-render span { display: none; }
+}

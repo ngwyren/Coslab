@@ -539,6 +539,20 @@
           partQuickBar,
           viewToggle, // floats in the top corner of the stage, right next to the view it switches
           canvasViewport,
+          // the same pill as in 3D: back to 100% in the middle, and Render (from the usual product angle)
+          CL.h('div.preview-3d-hud.canvas-2d-hud#canvas2dHud', null,
+            CL.h('button.hud-reset', {
+              type: 'button',
+              'aria-label': t('ui.resetView'),
+              html: CL.icon('rotate') + `<span>${t('ui.reset')}</span>`,
+              onclick: () => resetView(),
+            }),
+            CL.h('button.hud-reset.hud-render', {
+              type: 'button',
+              title: t('ui.renderHint'),
+              html: CL.icon('image') + `<span>${CL.esc(t('ui.render'))}</span>`,
+              onclick: () => CL.openRender(design),
+            })),
           CL.h('div.preview-3d-host#preview3dHost', { style: { display: 'none' } },
             CL.h('div.preview-3d-hud', null,
               CL.h('button.hud-reset', {
@@ -597,24 +611,32 @@
         // frames, easing out. Before, a mouse wheel's notch (a 21% step) jumped at once, and the
         // buttons' CSS transition started over on each click. zoomLevel / panX / panY are what is on
         // screen, zoomGoal where they are heading.
-        let zoomGoal = null, zoomRaf = 0, zoomTs = 0, panning = false;
+        let zoomGoal = null, zoomRaf = 0, zoomTs = 0;
         const ZOOM_EASE = 0.25; // share of the way left covered per 60 Hz frame: 90% there in 0.13 s
         // dragging the canvas follows the pointer exactly; a flick carries on and slows down
         // (THROW_MS of the release speed, eased at THROW_EASE, which starts at about that speed)
         const THROW_EASE = 0.1, THROW_MS = 140;
-        /** While the canvas moves (dragged, gliding or zooming) it is drawn once into a layer of its
-         *  own that the graphics card moves and scales: redrawing the picture on every frame made it
-         *  stutter. At rest the layer goes, so the picture is drawn sharp at its new size. */
-        function setMotionLayer(on) {
-          const vp = document.getElementById('canvasViewport');
-          if (vp) vp.style.willChange = on ? 'transform' : '';
-        }
+        /** Where the canvas is (#canvasViewport, a layer of its own for good: dragging it only moves
+         *  that layer, nothing is drawn again) apart from its zoom (#canvasSvgHolder inside it, and the
+         *  shadow beside it). The picture is drawn again at each step of a zoom, so it stays sharp all
+         *  the way: scaling an already drawn layer made it blurry until the zoom stopped. Drawn again,
+         *  it takes 1-9 ms a frame even without a graphics card (measured); the soft shadow is only
+         *  scaled, blurred it looks the same. */
+        let shownZoom = null;
         function applyCanvasTransform() {
           const vp = document.getElementById('canvasViewport');
           const txt = document.getElementById('zoomLevelText');
           const label = Math.round(zoomLevel * 100) + '%';
           if (txt && txt.textContent !== label) txt.textContent = label; // not on every frame of a drag
-          if (vp) vp.style.transform = `translate(${CL.round(panX, 2)}px, ${CL.round(panY, 2)}px) scale(${CL.round(zoomLevel, 4)})`;
+          if (!vp) return;
+          vp.style.transform = `translate(${CL.round(panX, 2)}px, ${CL.round(panY, 2)}px)`;
+          const z = CL.round(zoomLevel, 4);
+          if (z === shownZoom) return; // only moved: the picture is not touched
+          shownZoom = z;
+          const holder = document.getElementById('canvasSvgHolder');
+          const shade = vp.querySelector(':scope > .canvas-svg-shadow');
+          if (holder) holder.style.transform = `scale(${z})`;
+          if (shade) shade.style.transform = `scale(${z})`;
         }
 
         function zoomFrame(ts) {
@@ -632,7 +654,6 @@
           if (Math.abs(Math.log(g.z / zoomLevel)) < 0.002 && Math.abs(g.x - panX) < 0.5 && Math.abs(g.y - panY) < 0.5) {
             zoomLevel = g.z; panX = g.x; panY = g.y;
             zoomGoal = null; zoomRaf = 0;
-            if (!panning) setMotionLayer(false);
           } else zoomRaf = requestAnimationFrame(zoomFrame);
           applyCanvasTransform();
         }
@@ -645,7 +666,7 @@
             return;
           }
           zoomGoal = { z, x, y, k: ease };
-          if (!zoomRaf) { setMotionLayer(true); zoomTs = 0; zoomRaf = requestAnimationFrame(zoomFrame); }
+          if (!zoomRaf) { zoomTs = 0; zoomRaf = requestAnimationFrame(zoomFrame); }
         }
 
         /** Stops a glide where it is (dragging the canvas takes over). */
@@ -706,7 +727,7 @@
         canvasContainer.addEventListener('pointerdown', (e) => {
           if (activeView !== '2d') return;
           const isMiddle = e.button === 1;
-          const onHud = e.target.closest('.canvas-part-Quickbar, .canvas-floating-controls');
+          const onHud = e.target.closest('.canvas-part-Quickbar, .canvas-floating-controls, .canvas-2d-hud');
           const onInteractive = e.target.closest('[data-layer], .cl-transform-gizmo, [data-part]');
           if (onHud) return;
           if (!isMiddle && !isSpaceDown && onInteractive) return;
@@ -721,8 +742,6 @@
           // the pointer's last moves, for the speed it is let go at
           const track = [{ t: e.timeStamp, x: startX, y: startY }];
           canvasContainer.classList.add('is-panning');
-          panning = true;
-          setMotionLayer(true);
 
           const onPanMove = (ev) => {
             const maxPan = 440 * Math.max(1, zoomLevel);
@@ -741,7 +760,6 @@
             window.removeEventListener('pointerup', onPanUp);
             window.removeEventListener('pointercancel', onPanUp);
             canvasContainer.classList.remove('is-panning');
-            panning = false;
             // a flick carries on: the speed over the last 0.1 s, if the pointer was still moving
             const last = track[track.length - 1];
             const ref = track.find((p) => last.t - p.t <= 100) || last;
@@ -752,7 +770,6 @@
               const fling = (v) => CL.clamp(v * THROW_MS, -360, 360);
               glideTo(zoomGoal ? zoomGoal.z : zoomLevel, CL.clamp(toX + fling(vx), -maxPan, maxPan), CL.clamp(toY + fling(vy), -maxPan, maxPan), THROW_EASE);
             }
-            if (!zoomRaf) setMotionLayer(false);
           };
 
           window.addEventListener('pointermove', onPanMove);
@@ -962,6 +979,7 @@
           // smoothly instead of jumping; the hidden view is only taken away once the fade is over.
           const vp = document.getElementById('canvasViewport');
           const fc = document.getElementById('canvasFloatingControls');
+          const hud2 = document.getElementById('canvas2dHud');
           const p3d = document.getElementById('preview3dHost');
           const fadeMs = matchMedia('(prefers-reduced-motion: reduce)').matches || prev === view ? 0 : 420;
           const afterFade = (fn) => (fadeMs ? setTimeout(() => { if (seq === viewSeq && p3d.isConnected) fn(); }, fadeMs) : fn());
@@ -971,19 +989,22 @@
             // seen half over each other as a ghost
             vp.classList.add('is-dim');
             fc.classList.add('is-dim');
+            hud2.classList.add('is-dim');
             if (p3d.style.display === 'none') { p3d.classList.add('is-hiding'); p3d.style.display = 'block'; }
             // the 3D view comes in once it has drawn its first frames at the new size: fading in
             // while that work runs made it stutter
             await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
             if (seq !== viewSeq || !p3d.isConnected) return;
             p3d.classList.remove('is-hiding');
-            afterFade(() => { vp.style.display = 'none'; fc.style.display = 'none'; });
+            afterFade(() => { vp.style.display = 'none'; fc.style.display = 'none'; hud2.style.display = 'none'; });
           } else {
             vp.style.display = 'block';
             fc.style.display = 'flex';
+            hud2.style.display = '';
             void vp.offsetWidth;
             vp.classList.remove('is-dim');
             fc.classList.remove('is-dim');
+            hud2.classList.remove('is-dim');
             p3d.classList.add('is-hiding');
             // no drawing into a hidden view
             afterFade(() => { p3d.style.display = 'none'; if (preview3DInstance) preview3DInstance.paused = true; });
@@ -1298,13 +1319,14 @@
           svgEl.classList.add('canvas-svg-root');
           if (oldRoot) oldRoot.replaceWith(svgEl);
           else holder.replaceChildren(svgEl);
-          // the tube's soft shadow, apart from the picture (.canvas-svg-shadow): made again only when
+          // the tube's soft shadow, beside the picture in #canvasViewport (.canvas-svg-shadow): made again only when
           // the shape changes, so dragging, zooming and new colours never redraw it. Its blur is part of
           // the drawing (44px, 24px down, as the drop-shadow the picture had), so it is worked out once
           // and not on every frame of a drag or zoom. Clear parts cast it in full too: they are drawn
           // milky, and measured on screen they cast all but the same shadow as opaque ones.
           {
-            const shade = holder.querySelector('svg.canvas-svg-shadow');
+            const vp = holder.parentElement;
+            const shade = vp.querySelector(':scope > svg.canvas-svg-shadow');
             if (!shade || shade.dataset.model !== design.model) {
               const L = CL.models.layout(design.model);
               const { w, h } = L.scene;
@@ -1315,7 +1337,8 @@
                 + `<g filter="url(#canvasShadowBlur)" transform="translate(0 ${px(24)})"><path d="${L.capShell.d}"/><path d="${L.baseShell.d}"/></g></svg>`;
               const fresh = box.firstElementChild;
               fresh.dataset.model = design.model;
-              if (shade) shade.replaceWith(fresh); else holder.prepend(fresh);
+              fresh.style.transform = `scale(${CL.round(zoomLevel, 4)})`; // the zoom, as the picture (applyCanvasTransform)
+              if (shade) shade.replaceWith(fresh); else vp.prepend(fresh);
             }
           }
           if (ghost) {

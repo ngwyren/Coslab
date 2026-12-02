@@ -99,8 +99,12 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
   mờ 44px và lệch 24px vẽ sẵn trong SVG (`feGaussianBlur`), nên chỉ tính một lần, khi đổi kiểu tuýp
   (`render2DCanvas`), không tính lại ở mỗi khung kéo hay zoom. Đo trên màn hình: khớp bóng cũ (lệch trung
   bình 0,48/255; drop-shadow 44px của Chrome mờ như `blur(44px)`); phần trong suốt vẽ màu sữa nên đổ
-  bóng gần như đầy, cũng đo rồi. Trong lúc kéo, ném hay zoom, khung canvas có
-  `will-change: transform` để card đồ họa di chuyển, đứng yên thì bỏ cho hình nét lại (`setMotionLayer`).
+  bóng gần như đầy, cũng đo rồi. Khung `#canvasViewport` luôn là một lớp riêng (`will-change: transform`)
+  và chỉ dời (`translate`): kéo, ném chỉ di chuyển lớp đó, không vẽ lại hình. Zoom nằm ở
+  `#canvasSvgHolder` bên trong (`scale`), không phải lớp riêng, nên hình được vẽ lại ở mỗi bước zoom và
+  nét suốt đường (trước đó phóng to ảnh cũ nên mờ rồi mới rõ); vẽ lại tốn 1–9 ms mỗi khung kể cả máy
+  không có card đồ họa (đo). Bóng nằm cạnh hình trong `#canvasViewport`, `scale` theo zoom nhưng là lớp
+  riêng nên không tính lại độ mờ (`applyCanvasTransform`).
   Kéo canvas bám đúng con trỏ; thả khi đang vuốt thì trôi tiếp rồi chậm dần (`THROW_MS` 140,
   `THROW_EASE` 0,1, tối đa 360px); giữ yên rồi thả thì đứng tại chỗ. Kéo chữ, logo vẫn bám trực tiếp.
 - **Chế độ nhẹ cho máy không có card đồ họa** (2/12): máy chủ dự án đang chạy như vậy (WebGL báo
@@ -111,11 +115,14 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
   như cũ, vài thanh nhạt được đục hơn chút (cuối `base.css`); 3D xem trực tiếp vẽ 30 hình/giây
   (`LITE` trong `preview3d.js`), ảnh chụp và render giữ nguyên. Khử răng cưa 3D vẫn bật: tắt thì đường
   nối nắp–thân thành chấm. Máy có card đồ họa không đổi gì.
+- **Nút ↻ + Render ở 2D** (2/12): cùng viên thuốc như ở 3D (`#canvas2dHud`): ↻ về 100% giữa khung,
+  Render mở hộp render (không có camera: góc chụp sản phẩm mặc định, mặt in quay ra trước). Nằm giữa
+  đáy như ở 3D nhưng không đè thanh zoom (giữa viên cách phía thanh zoom ít nhất 300px, cả khi viết
+  từ phải sang trái); trên điện thoại (≤760px) dựng đứng ở góc đối diện cột zoom, Render chỉ còn biểu
+  tượng, để không che đáy tuýp. Ẩn, hiện cùng thanh zoom khi đổi 2D/3D.
 
 ## Việc còn dở
 
-- Video đầu trang chủ `assets/video/hero.mp4` nặng 16 MB (1080p, 26 s, khoảng 4,9 Mbit/s), tải hết
-  (`preload: 'auto'`). Nén lại khoảng 2–4 MB sẽ nhẹ hơn hẳn, nhưng máy này chưa có ffmpeg (2/12).
 - Render cloud (AI qua worker `coslab-atelier`) vẫn tắt (`renderApi` rỗng), vì Google chặn khóa ở gói
   Free. Gói Google AI Pro không mở được hạn mức API: phải bật billing cho project của khóa. Chủ dự án
   chọn render ngay trên máy, kể cả điện thoại (2/12).
@@ -124,10 +131,12 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
-  `lipstick-svg.js` v=59, `preview3d.js` v=102, `hq-render.js` v=138, `editor.js` v=113,
+  `lipstick-svg.js` v=59, `preview3d.js` v=102, `hq-render.js` v=138, `editor.js` v=114,
   `design.js` v=28, `pantone-picker.js` v=13, `gallery.js` v=51, `base.css` v=24, `layout.css` v=47, `pages.css` v=42,
-  `home.css` v=64, `editor.css` v=86, `dark.css` v=16.
+  `home.css` v=64, `editor.css` v=88, `dark.css` v=16.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
+- Video đầu trang chủ `assets/video/hero.mp4` giữ bản gốc (16 MB, 1080p): đã thử nén (1080p 4,3 MB,
+  720p 2 MB, khớp từng khung), chủ dự án chọn giữ gốc cho đẹp (2/12). Đừng nén lại.
 - Không ghi đè bản nháp Studio (localStorage `coslab.draft`). Test trong tab riêng, không điều
   khiển tab trình duyệt người dùng đang dùng.
 - Render 1 ảnh thử trước mọi đợt render dài.
