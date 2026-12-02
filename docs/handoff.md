@@ -47,6 +47,11 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
   quay lại ở chân Studio, Save/Export khi thanh trên chỉ còn icon). Biến `--h`, `--px`, `--icon` trên
   `.btn` trong `base.css`; các nút riêng của Studio ở cuối `editor.css`. Nút góc vuông của bảng logo
   dùng `.btn-rect` (padding đều). Điện thoại không đổi, trừ nút quay lại ở chân trang.
+- **Thẻ Archive, bo góc lồng nhau** (2/12): bán kính trong = bán kính ngoài − khoảng cách, không dưới
+  `--r-xs` (4px). Thẻ 16px, thanh tên cách 10px → 6px (đã đúng). Nút +/× cách mép thanh 7px → 6 − 7 < 0
+  nên bo 4px (trước là hình tròn, khoảng hở ở góc gấp đôi ở cạnh); nút tải xuống ngay trên nó cũng 4px.
+  Khi mở chỉ hai nét của dấu + xoay thành ×. Đường kẻ trên tên khi mở thụt 18px như các hàng trên.
+  Các số suy ra từ `--r-card`, `--sc-gap`, `--bar-pad` trong `pages.css`.
 
 ## Việc còn dở
 
@@ -60,7 +65,7 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
   `lipstick-svg.js` v=58, `preview3d.js` v=97, `hq-render.js` v=135, `editor.js` v=105,
-  `gallery.js` v=51, `base.css` v=22, `layout.css` v=46, `pages.css` v=39, `home.css` v=63,
+  `gallery.js` v=51, `base.css` v=22, `layout.css` v=46, `pages.css` v=40, `home.css` v=63,
   `editor.css` v=80.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
 - Không ghi đè bản nháp Studio (localStorage `coslab.draft`). Test trong tab riêng, không điều

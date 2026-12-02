@@ -297,9 +297,14 @@
 
 /* ---------- Archive: showcase cards (expand in place) ---------- */
 #galleryGrid { align-items: start; }
+/* Nested corners share a centre: each inner radius is its parent's less the gap between them,
+   but never under the smallest token (--r-xs). Card 16px, name bar 10px in → 6px; the bar's
+   buttons 7px in → 6 - 7 < 0, so 4px (a full circle there left twice the gap at the corner). */
 .sc-card {
+  --r-card: 16px;
+  --sc-gap: 10px;
   position: relative;
-  border-radius: 16px; /* around the name bar (6px + 10px gap) */
+  border-radius: var(--r-card);
   background: var(--surface);
   border: 1px solid transparent;
   overflow: hidden;
@@ -310,7 +315,7 @@
 .sc-media {
   position: relative;
   aspect-ratio: 4 / 5;
-  border-radius: 16px;
+  border-radius: var(--r-card);
   background: var(--tint, var(--surface-2));
   overflow: hidden;
   cursor: pointer;
@@ -336,23 +341,26 @@
    while it moves, so the motion stays smooth. */
 .sc-glass {
   --pill: 46px;
+  --r-glass: calc(var(--r-card) - var(--sc-gap));
+  --bar-pad: 7px;
+  --r-btn: max(var(--r-glass) - var(--bar-pad), var(--r-xs));
   position: absolute;
-  inset-inline: 10px;
-  bottom: 10px;
+  inset-inline: var(--sc-gap);
+  bottom: var(--sc-gap);
   display: flex;
   flex-direction: column;
-  border-radius: 6px;
+  border-radius: var(--r-glass);
   color: #111;
   /* glass look without a live backdrop blur (that re-blurred the moving picture every frame and
      lagged): frosted white with a soft sheen; the picture behind is a ready-blurred copy */
   background:
     linear-gradient(135deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.1) 46%, rgba(255, 255, 255, 0.32)),
     rgba(255, 255, 255, 0.55);
-  clip-path: inset(calc(100% - var(--pill)) 0 0 0 round 6px);
+  clip-path: inset(calc(100% - var(--pill)) 0 0 0 round var(--r-glass));
   transition: clip-path 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .sc-card.is-open .sc-glass {
-  clip-path: inset(0 0 0 0 round 6px);
+  clip-path: inset(0 0 0 0 round var(--r-glass));
 }
 /* name bar: the bottom of the glass, with its own bright rim while it is a pill */
 .sc-bar {
@@ -361,9 +369,9 @@
   justify-content: space-between;
   gap: 10px;
   height: var(--pill);
-  padding-block: 7px;
-  padding-inline: 18px 7px; /* the name sits clear of the round end on the labels' edge, the + button nests in the other */
-  border-radius: 6px;
+  padding-block: var(--bar-pad);
+  padding-inline: 18px var(--bar-pad); /* the name on the labels' edge, the + button nested in the other end */
+  border-radius: var(--r-glass);
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.5),
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
@@ -374,15 +382,14 @@
 .sc-title h2 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sc-title p { font-size: 12px; color: var(--muted); }
 
-/* + that turns into × */
+/* + that turns into ×: the two strokes turn, not the button (its corners would spin with it) */
 .sc-toggle {
   position: relative;
   flex-shrink: 0;
   width: 32px;
   height: 32px;
-  border-radius: 50%;
+  border-radius: var(--r-btn);
   background: #000;
-  transition: transform 0.5s cubic-bezier(0.34, 1.4, 0.64, 1);
 }
 .sc-toggle i {
   position: absolute;
@@ -393,9 +400,11 @@
   margin: -0.8px 0 0 -6px;
   border-radius: 2px;
   background: #fff;
+  transition: transform 0.5s cubic-bezier(0.34, 1.4, 0.64, 1);
 }
 .sc-toggle i:last-child { transform: rotate(90deg); }
-.sc-card.is-open .sc-toggle { transform: rotate(135deg); }
+.sc-card.is-open .sc-toggle i:first-child { transform: rotate(135deg); }
+.sc-card.is-open .sc-toggle i:last-child { transform: rotate(225deg); }
 
 /* the details, above the name inside the glass; rows rise in one after another */
 .sc-inner { padding: 4px 18px 0; cursor: default; }
@@ -404,10 +413,10 @@
 .sc-glass .sc-actions { padding: 12px 0 6px; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
 /* the action row keeps to the edges of the rows above it: the button runs from their left edge with
    its name in the middle (as a pill of its own width, the name stood in from the labels above);
-   the round download button matches the × below and sits directly above it (both centres 23px
+   the download button matches the × below (size and corners) and sits directly above it (both centres 23px
    from the bar's end: the rows' 18px inset - 11px = the toggle's 7px inset) */
 .sc-glass .sc-actions .btn { flex: 1; --h: 36px; }
-.sc-glass .sc-actions .icon-btn { width: 32px; height: 32px; margin-inline-end: -11px; border-radius: 50%; color: #111; background: rgba(0, 0, 0, 0.07); }
+.sc-glass .sc-actions .icon-btn { width: 32px; height: 32px; margin-inline-end: -11px; border-radius: var(--r-btn); color: #111; background: rgba(0, 0, 0, 0.07); }
 .sc-glass .sc-actions .icon-btn:hover { background: rgba(0, 0, 0, 0.13); }
 /* open: the pill's rim goes; the line between the details and the name is the action row's own
    (above), inset and coloured as the rows' lines */
@@ -455,7 +464,7 @@
 .sc-card.is-open .sc-actions { transition-delay: 0.28s; }
 
 @media (prefers-reduced-motion: reduce) {
-  .sc-card, .sc-row, .sc-actions, .sc-toggle, .sc-tube, .sc-tube .sc-blur, .sc-glass, .sc-bar { transition: none !important; }
+  .sc-card, .sc-row, .sc-actions, .sc-toggle i, .sc-tube, .sc-tube .sc-blur, .sc-glass, .sc-bar { transition: none !important; }
 }
 
 /* ---------- Settings: one column, four plain groups ---------- */
