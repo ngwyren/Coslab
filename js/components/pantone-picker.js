@@ -187,9 +187,14 @@
       pasted = true;
       typed.focus();
       typed.setSelectionRange(typed.value.length, typed.value.length);
-      // used once: the button goes until another code is copied
-      pasteBtn.hidden = true;
+      // used once: the button goes until another code is copied; it shrinks away and the code fades in
+      delete pasteBtn.dataset.code;
       CL.copiedColour = null;
+      if (pasteBtn.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        typed.animate([{ opacity: 0, transform: 'translateX(-4px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+        pasteBtn.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.7)', filter: 'blur(2px)' }], { duration: 160, easing: 'ease-in' })
+          .onfinish = () => { if (!pasteBtn.dataset.code) pasteBtn.hidden = true; };
+      } else pasteBtn.hidden = true;
     });
     const onCopied = (e) => {
       if (!typed.isConnected) return;
@@ -228,9 +233,10 @@
       box.classList.toggle('is-opening', opening && !from);
       box.open = true;
       const to = opening ? body.scrollHeight : 0;
+      // unhurried and even: a gentle start and a long settle; folding is a little quicker
       anim = body.animate(
         [{ height: from + 'px', opacity: op }, { height: to + 'px', opacity: opening ? 1 : 0 }],
-        { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+        { duration: opening ? 620 : 440, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' });
       anim.onfinish = () => {
         anim = null;
         box.classList.remove('is-closing', 'is-opening');

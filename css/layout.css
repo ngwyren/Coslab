@@ -10,7 +10,7 @@
   backdrop-filter: blur(18px) saturate(180%);
   -webkit-backdrop-filter: blur(18px) saturate(180%);
   border-bottom: 1px solid var(--border);
-  transition: all 0.25s var(--ease);
+  transition: background-color 0.25s var(--ease), box-shadow 0.25s var(--ease), border-color 0.25s var(--ease);
 }
 .site-header.scrolled {
   background: rgba(255, 255, 255, 0.95);
@@ -260,7 +260,7 @@ body.nav-ov-open .nav-ov-foot { opacity: 1; }
   color: var(--text);
   font-size: 11px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, scale 0.25s var(--ease-ps5);
   user-select: none;
 }
 .lang-btn:hover,
@@ -383,7 +383,7 @@ body.nav-ov-open .nav-ov-foot { opacity: 1; }
   letter-spacing: 0.08em;
   color: var(--text);
   cursor: pointer;
-  transition: all 0.22s var(--ease-ps5);
+  transition: border-color 0.22s var(--ease-ps5), box-shadow 0.22s var(--ease-ps5), transform 0.22s var(--ease-ps5);
 }
 .footer-back-to-top:hover {
   border-color: var(--text);
@@ -465,14 +465,14 @@ a:hover > .roll .roll-ch > span + span, a:focus-visible > .roll .roll-ch > span 
 @media (prefers-reduced-motion: reduce) { #app, #app.is-entering { transition: none; transform: none; } }
 /* entering or leaving the Studio (app-mode): the header and footer fade with #app, on its curve,
    instead of popping in or out at the swap (app.js navigate) */
-.site-header { transition: all 0.25s var(--ease), opacity 0.28s cubic-bezier(0.33, 0, 0.67, 1); }
+.site-header { transition: background-color 0.25s var(--ease), box-shadow 0.25s var(--ease), border-color 0.25s var(--ease), opacity 0.28s cubic-bezier(0.33, 0, 0.67, 1); }
 .site-footer { transition: opacity 0.28s cubic-bezier(0.33, 0, 0.67, 1); }
 body.route-leaving .site-header, body.route-leaving .site-footer,
 body.route-entering .site-header, body.route-entering .site-footer { opacity: 0; }
 body.route-entering .site-header, body.route-entering .site-footer { transition: none; }
 
 /* ---------- Light / dark switch ---------- */
-.theme-btn { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: var(--text); }
+.theme-btn { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: var(--text); transition: background-color 0.18s ease, color 0.18s ease, scale 0.25s var(--ease-ps5); }
 .theme-btn:hover { background: var(--surface-2); }
 .theme-btn svg { width: 17px; height: 17px; }
 /* small Contact link on the right of the header */

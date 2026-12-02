@@ -286,7 +286,9 @@
           if (!p || p.code === 'Clear') return null;
           const code = p.code; // the code alone ("7430 C"), without the word Pantone
           return CL.h('button.icon-btn.sm.copy-colour', {
-            type: 'button', title: t('ui.copyColour'), 'aria-label': `${t('ui.copyColour')}: ${code}`, html: CL.icon('copy'),
+            type: 'button', title: t('ui.copyColour'), 'aria-label': `${t('ui.copyColour')}: ${code}`,
+            // both icons stay in the button: copying cross-fades to the tick and back (editor.css)
+            html: `<span class="cc-ico cc-copy">${CL.icon('copy')}</span><span class="cc-ico cc-check">${CL.icon('check')}</span>`,
             onclick: (e) => {
               e.stopPropagation();
               const btn = e.currentTarget;
@@ -295,8 +297,9 @@
                 // the "Type a code" field offers it back with a paste button
                 CL.copiedColour = code;
                 window.dispatchEvent(new CustomEvent('cl:colour-copied', { detail: code }));
-                btn.classList.add('is-copied'); btn.innerHTML = CL.icon('check');
-                setTimeout(() => { btn.classList.remove('is-copied'); btn.innerHTML = CL.icon('copy'); }, 1400);
+                btn.classList.add('is-copied');
+                clearTimeout(btn._copiedT);
+                btn._copiedT = setTimeout(() => btn.classList.remove('is-copied'), 1400);
               };
               const fallback = () => {
                 const ta = CL.h('textarea', { readonly: true, style: { position: 'fixed', opacity: '0' } });
@@ -1655,6 +1658,21 @@
           if (m.text && el.setSelectionRange) el.setSelectionRange(el.value.length, el.value.length);
         }
 
+        // The chosen swatch, card or slot of a redrawn panel is a new element, so it would just appear
+        // chosen. The one that was not chosen before settles in with a small spring instead (the
+        // switches need none: their highlight slides, js/core/slide-pill.js).
+        const ON_SEL = '.is-active, [aria-pressed="true"], [aria-checked="true"]';
+        const SLIDES = '.fg-seg-btn, .segmented button, .canvas-part-chip, .studio-step-pill, .cp-nav-btn';
+        const onKey = (el) => (el.getAttribute('class') || '').replace(/\bis-active\b/g, '').trim() + '|' + (el.getAttribute('aria-label') || el.textContent.trim().slice(0, 40));
+        const onKeys = () => new Set([...stepBody.querySelectorAll(ON_SEL)].map(onKey));
+        function popPicked(was) {
+          if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+          stepBody.querySelectorAll(ON_SEL).forEach((el) => {
+            if (was.has(onKey(el)) || el.matches(SLIDES) || !el.animate) return;
+            el.animate([{ scale: 0.88 }, { scale: 1 }], { duration: 420, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' });
+          });
+        }
+
         function renderStepPanel() {
           const step = STEPS[activeStepIdx];
           // the dots are about to be replaced: their tip (and a pending show) goes with them
@@ -1679,12 +1697,14 @@
           shownStep = step.id;
           stepBody.classList.toggle('is-still', same);
           const keepFocus = same ? focusMark() : null;
+          const wasOn = same ? onKeys() : null;
           stepBody.innerHTML = '';
           if (step.id === 'colors') buildColorStep();
           else if (step.id === 'text') buildTextStep();
           else if (step.id === 'graphics') buildLogoStep();
           stepBody.scrollTop = keepScroll;
           if (keepFocus) focusBack(keepFocus);
+          if (wasOn) popPicked(wasOn);
 
           // Clean Footer Navigation
           stepFooter.innerHTML = '';

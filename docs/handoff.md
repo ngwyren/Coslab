@@ -53,6 +53,15 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
   với viên thuốc thì thẻ phải 33px như trước 2/12. Khi mở chỉ hai nét của dấu + xoay thành ×. Đường kẻ
   trên tên khi mở thụt 18px như các hàng trên. Các số suy ra từ `--r-card`, `--sc-gap`, `--r-bar`,
   `--bar-pad` trong `pages.css`.
+- **Chuyển động khi rê chuột và nhấn** (2/12): bỏ hết `transition: all` (16 chỗ), chỉ chuyển những thuộc
+  tính thật sự đổi. Nút nào chưa có thì thêm cái bóp nhẹ khi nhấn bằng thuộc tính `scale` (không đụng
+  `transform` sẵn có): 0,96 nút thường, 0,92 nút tròn nhỏ (ô màu, nút giao diện, nút + của thẻ
+  Archive), 0,98 thẻ và hàng rộng. Khối quy tắc ở cuối `editor.css`. Vòng quanh ô màu khi rê chuột giờ
+  hiện dần (danh sách bóng phải bắt đầu bằng bóng inset của ô thì mới chuyển mượt). Bảng màu vẽ lại
+  sau mỗi lần chọn, nên ô / thẻ vừa chọn "nảy" nhẹ (`popPicked` trong `editor.js`); công tắc có thanh
+  trượt thì không cần. Nút copy màu đổi sang dấu tích bằng cross-fade và không còn tụt khi nhấn; nút
+  dán màu mờ đi sau khi bấm; bảng "Drag your own colour" mở chậm, êm hơn (0,62s); nút trong hộp
+  thoại Render HQ còn 34px.
 
 ## Việc còn dở
 
@@ -65,9 +74,9 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
-  `lipstick-svg.js` v=58, `preview3d.js` v=97, `hq-render.js` v=135, `editor.js` v=105,
-  `gallery.js` v=51, `base.css` v=22, `layout.css` v=46, `pages.css` v=41, `home.css` v=63,
-  `editor.css` v=80.
+  `lipstick-svg.js` v=58, `preview3d.js` v=97, `hq-render.js` v=135, `editor.js` v=106,
+  `pantone-picker.js` v=13, `gallery.js` v=51, `base.css` v=23, `layout.css` v=47, `pages.css` v=42,
+  `home.css` v=64, `editor.css` v=81.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
 - Không ghi đè bản nháp Studio (localStorage `coslab.draft`). Test trong tab riêng, không điều
   khiển tab trình duyệt người dùng đang dùng.

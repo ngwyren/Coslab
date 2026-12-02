@@ -93,7 +93,8 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   white-space: nowrap;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+  /* transform too: a .btn squeezes when pressed (editor.css), and it should not snap */
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), transform 0.28s var(--ease-ps5);
 }
 .lp-hero-cta svg { width: 11px; height: 11px; transition: transform var(--dur-fast) var(--ease); }
 .lp-hero-cta:hover { background: var(--text); color: var(--bg); border-color: var(--text); box-shadow: none; }
@@ -234,7 +235,7 @@
   color: #fff;
   font-weight: 600;
   font-size: 14px;
-  transition: gap var(--dur-fast) var(--ease);
+  transition: gap var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease), scale 0.25s var(--ease-ps5);
 }
 .lp-ss-cta:hover { gap: 12px; }
 .lp-ss-cta svg { width: 16px; height: 16px; }
@@ -375,7 +376,7 @@
   border-radius: 16px;
   text-align: start;
   cursor: pointer;
-  transition: background 0.3s var(--ease);
+  transition: background 0.3s var(--ease), box-shadow 0.3s var(--ease), scale 0.25s var(--ease-ps5);
 }
 .lp-ct-thumb { height: 100%; width: 40px; flex-shrink: 0; display: grid; place-items: center; min-height: 0; overflow: hidden; }
 /* same backdrop as the 3D card, so the clear plastic reads */

@@ -68,7 +68,7 @@
   font-size: 13.5px;
   font-weight: 600;
   color: var(--fg-text);
-  transition: all 0.2s var(--ease-framer);
+  transition: color 0.2s var(--ease-framer), background-color 0.2s var(--ease-framer), border-color 0.2s var(--ease-framer), scale 0.25s var(--ease-ps5);
 }
 .studio-back-link:hover {
   border-color: #c8c8ce;
@@ -136,7 +136,7 @@
   border: none;
   background: transparent;
   cursor: pointer;
-  transition: all 0.2s var(--ease-framer);
+  transition: color 0.2s var(--ease-framer), background-color 0.2s var(--ease-framer), box-shadow 0.2s var(--ease-framer), scale 0.25s var(--ease-ps5);
   white-space: nowrap;
 }
 .studio-step-pill:hover {
@@ -154,7 +154,7 @@
   place-items: center;
   background: rgba(0, 0, 0, 0.06);
   color: var(--fg-text-2);
-  transition: all 0.2s var(--ease-framer);
+  transition: color 0.2s var(--ease-framer), background-color 0.2s var(--ease-framer);
 }
 .studio-step-pill.is-done {
   color: var(--fg-text);
@@ -231,7 +231,7 @@
   border: none;
   background: transparent;
   cursor: pointer;
-  transition: all 0.2s var(--ease-framer);
+  transition: color 0.2s var(--ease-framer), background-color 0.2s var(--ease-framer), box-shadow 0.2s var(--ease-framer), scale 0.25s var(--ease-ps5);
 }
 .canvas-part-chip:hover {
   color: var(--fg-text);
@@ -636,7 +636,7 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  transition: all 0.18s var(--ease-framer);
+  transition: color 0.18s var(--ease-framer), background-color 0.18s var(--ease-framer), box-shadow 0.18s var(--ease-framer), scale 0.25s var(--ease-ps5);
   white-space: nowrap;
 }
 .fg-seg-btn:hover {
@@ -801,7 +801,7 @@
   font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s var(--ease-framer);
+  transition: color 0.2s var(--ease-framer), background-color 0.2s var(--ease-framer), border-color 0.2s var(--ease-framer), scale 0.25s var(--ease-ps5);
 }
 .finish-card-btn:hover {
   border-color: #b4b4be;
@@ -876,7 +876,7 @@
   background: var(--fg-bg);
   cursor: pointer;
   text-align: left;
-  transition: all 0.2s var(--ease-framer);
+  transition: color 0.2s var(--ease-framer), background-color 0.2s var(--ease-framer), border-color 0.2s var(--ease-framer), scale 0.25s var(--ease-ps5);
 }
 .studio-font-card:hover {
   border-color: #b4b4be;
@@ -946,7 +946,7 @@
   background: var(--fg-field);
   cursor: pointer;
   text-align: center;
-  transition: all 0.2s var(--ease-framer);
+  transition: background-color 0.2s var(--ease-framer), border-color 0.2s var(--ease-framer), scale 0.25s var(--ease-ps5);
 }
 .studio-upload-dropzone:hover {
   border-color: var(--fg-accent);
@@ -991,7 +991,7 @@
   font-weight: 600;
   color: var(--fg-text);
   cursor: pointer;
-  transition: all 0.2s var(--ease-framer);
+  transition: color 0.2s var(--ease-framer), background-color 0.2s var(--ease-framer), border-color 0.2s var(--ease-framer), scale 0.25s var(--ease-ps5);
 }
 .studio-accent-btn:hover {
   border-color: #18181b;
@@ -1318,7 +1318,7 @@
   border-radius: 12px;
   border: 1.5px solid var(--fg-border);
   background: var(--fg-bg);
-  transition: border-color 0.2s ease, background 0.2s ease;
+  transition: border-color 0.2s ease, background 0.2s ease, scale 0.25s var(--ease-ps5);
 }
 .surface-card:hover { background: var(--fg-field); }
 .surface-card.is-active { border-color: var(--fg-text); background: var(--fg-field); }
@@ -1338,7 +1338,9 @@
   border-radius: 10px;
   border: 1.5px solid var(--fg-border);
   text-align: start;
+  transition: border-color 0.18s ease, background-color 0.18s ease, scale 0.25s var(--ease-ps5);
 }
+@media (hover: hover) { .colour-slot:hover { background: var(--fg-field); } }
 .colour-slot.is-active { border-color: var(--fg-text); }
 .colour-slot i { grid-row: 1 / 3; width: 26px; height: 26px; border-radius: 7px; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.1); }
 .colour-slot span { font-size: 11px; color: var(--fg-text-2); }
@@ -1349,7 +1351,7 @@
 .easy-label { font-size: 13.5px; font-weight: 600; color: var(--fg-text-2); }
 .easy-hint { margin: 0; padding: 18px 22px; font-size: 14px; line-height: 1.5; color: var(--fg-text-2); }
 .easy-advanced { padding: 0 24px; }
-.easy-advanced > summary { padding: 16px 0; font-size: 13.5px; font-weight: 600; color: var(--fg-text-2); cursor: pointer; }
+.easy-advanced > summary { padding: 16px 0; font-size: 13.5px; font-weight: 600; color: var(--fg-text-2); cursor: pointer; transition: color 0.15s ease; }
 .easy-advanced > summary:hover { color: var(--fg-text); }
 .easy-advanced > * + * { margin-bottom: 12px; }
 .fg-section .easy-advanced { padding: 0; }
@@ -1385,7 +1387,7 @@
 
 /* Colour disclaimer, folded to one line */
 .color-note-mini { font-size: 12.5px; color: var(--fg-text-2); }
-.color-note-mini > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font-weight: 600; cursor: pointer; list-style: none; }
+.color-note-mini > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font-weight: 600; cursor: pointer; list-style: none; transition: color 0.15s ease; }
 .color-note-mini > summary::-webkit-details-marker { display: none; }
 .color-note-mini > summary::before { content: 'i'; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid currentColor; font-size: 10px; font-weight: 700; }
 .color-note-mini > summary:hover { color: var(--fg-text); }
@@ -1412,21 +1414,25 @@
 .cl-layer, .cl-transform-gizmo { touch-action: none; }
 
 /* ---------- Drag a colour → closest Pantone ---------- */
-.pp { border: 1px solid var(--fg-border); border-radius: 22px; } /* round: a pill while folded (44px tall) */
+.pp { border: 1px solid var(--fg-border); border-radius: 22px; transition: border-color 0.18s ease; } /* round: a pill while folded (44px tall) */
+/* its rim darkens under the pointer, as the lip slot's does */
+@media (hover: hover) { .pp:has(> summary:hover) { border-color: var(--fg-text-2); } }
 .pp > summary { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; list-style: none; }
 .pp > summary::-webkit-details-marker { display: none; }
 .pp > summary i { width: 22px; height: 22px; border-radius: 50%; background: conic-gradient(#e4002b, #ffcd00, #00b140, #00a3e0, #753bbd, #e4002b); }
 .pp > summary:focus-visible { outline: 2px solid var(--fg-text); outline-offset: -2px; border-radius: 22px; }
-.pp > summary i { transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+.pp > summary i { transition: transform 0.62s cubic-bezier(0.4, 0, 0.2, 1); }
 .pp[open]:not(.is-closing) > summary i { transform: rotate(180deg); }
 .pp-body { overflow: hidden; }
 .pp-inner { display: grid; gap: 12px; padding: 0 12px 12px; }
 .pp-inner > * { margin: 0; }
-.pp.is-opening .pp-inner > * { animation: pp-rise 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
-.pp.is-opening .pp-inner > :nth-child(2) { animation-delay: 0.04s; }
-.pp.is-opening .pp-inner > :nth-child(3) { animation-delay: 0.08s; }
-.pp.is-opening .pp-inner > :nth-child(4) { animation-delay: 0.12s; }
-@keyframes pp-rise { from { opacity: 0; transform: translateY(6px); } }
+/* the parts rise in one after another while the panel opens (0.62s), each done before it is open:
+   the class goes when the slide ends, and a rise still running then would jump to its end */
+.pp.is-opening .pp-inner > * { animation: pp-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.pp.is-opening .pp-inner > :nth-child(2) { animation-delay: 0.05s; }
+.pp.is-opening .pp-inner > :nth-child(3) { animation-delay: 0.1s; }
+.pp.is-opening .pp-inner > :nth-child(4) { animation-delay: 0.15s; }
+@keyframes pp-rise { from { opacity: 0; transform: translateY(8px); filter: blur(2px); } }
 .pp-wrap { display: grid; gap: 10px; }
 /* type a colour: a Pantone code or a HEX */
 .pp-type-row { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; border: 1px solid var(--fg-border); border-radius: 999px; cursor: text; transition: border-color 0.2s, box-shadow 0.2s; }
@@ -1505,7 +1511,7 @@
 .combo-grid .surface-card { padding: 6px 0; border-radius: 10px; }
 .combo-grid .surface-thumb { height: 56px; }
 .dots { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
-.dot { position: relative; aspect-ratio: 1; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); }
+.dot { position: relative; aspect-ratio: 1; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); transition: box-shadow 0.2s ease, scale 0.25s var(--ease-ps5); }
 .dot:hover { transform: scale(1.06); }
 .dot.is-active { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12), 0 0 0 2px var(--fg-bg), 0 0 0 4px var(--fg-text); }
 .dot:focus-visible { outline: 2px solid var(--fg-focus); outline-offset: 4px; }
@@ -1692,6 +1698,8 @@
 /* the actions never run past the dialog edge, whatever the language */
 .hq-modal .modal-actions { flex-wrap: wrap; }
 .hq-modal .modal-actions .btn { min-width: 0; white-space: nowrap; }
+/* the dialog's text is small (13px): its buttons are the small size, as Save / Export in the top bar */
+@media (min-width: 761px) { .hq-modal .modal-actions .btn { --h: 34px; --px: 14px; font-size: 12px; } }
 /* Studio controls are pills, like the top bar */
 .fg-seg, .fg-seg .fg-seg-btn { border-radius: 999px; }
 .studio-step-footer .btn, .studio-back-link { border-radius: 999px; }
@@ -1816,16 +1824,22 @@
 .fg-section-head:has(.copy-colour) { justify-content: center; gap: 4px; }
 .colour-slot-wrap { position: relative; }
 .colour-slot-wrap .colour-slot { width: 100%; padding-inline-end: 40px; }
-.colour-slot-wrap .copy-colour { position: absolute; inset-inline-end: 8px; top: 50%; transform: translateY(-50%); }
-.copy-colour { color: var(--fg-text-2); transition: color 0.15s ease, background 0.15s ease; }
+/* centred by its insets, not a transform: pressing squeezes it (scale) without it dropping half its height */
+.colour-slot-wrap .copy-colour { position: absolute; inset-inline-end: 8px; inset-block: 0; margin-block: auto; }
+.copy-colour { color: var(--fg-text-2); transition: color 0.15s ease, background 0.15s ease, transform 0.25s var(--ease-ps5); }
 .copy-colour:hover { color: var(--fg-text); }
 .copy-colour svg { width: 15px; height: 15px; }
+/* copy → tick: the two icons cross-fade (opacity, scale, a little blur) instead of swapping at once */
+.copy-colour .cc-ico { grid-area: 1 / 1; display: grid; place-items: center; transition: opacity 0.2s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.2s ease; }
+.copy-colour .cc-check,
+.copy-colour.is-copied .cc-copy { opacity: 0; transform: scale(0.4); filter: blur(2px); }
+.copy-colour.is-copied .cc-check { opacity: 1; transform: none; filter: none; }
 .copy-colour.is-copied { color: #0a7a3c; }
 [data-theme="dark"] .copy-colour.is-copied { color: #4ade80; }
 
 /* Lip colour (what is inside the body): its row on the body's panel, and the note shown when the
    body is solid plastic and so hides it */
-.lip-slot { width: 100%; border-radius: 16px; cursor: pointer; transition: border-color 0.18s ease, background 0.18s ease; }
+.lip-slot { width: 100%; border-radius: 16px; cursor: pointer; transition: border-color 0.18s ease, background-color 0.18s ease, scale 0.25s var(--ease-ps5); }
 .lip-slot:hover { border-color: var(--fg-text); background: var(--fg-field); }
 .lip-slot i { border-radius: 50%; }
 .lip-hint { display: grid; gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--fg-field); font-size: 12.5px; line-height: 1.5; color: var(--fg-text-2); }
@@ -1916,3 +1930,16 @@
 .view-inside { gap: 8px; padding-inline: 8px 13.4px; }
 /* the 3D bar's Render: 34px, 14px icon, 16px padding */
 .preview-3d-hud .hud-render { gap: 11px; padding-inline: 10px 19.7px; }
+
+/* ---------- Motion pass (2/12): ease every change, give under every press ----------
+   Hover rings on swatches start from the swatch's own inset rim: shadow lists only blend when their
+   inset shadows line up, otherwise the ring snaps in (light and dark). */
+.dot:not(.is-active):hover { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12), 0 0 0 2px var(--surface, #fff), 0 0 0 3.5px rgba(0, 0, 0, 0.28); }
+[data-theme="dark"] .dot:not(.is-active):hover { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 0 0 2px #1c1c1e, 0 0 0 3.5px rgba(255, 255, 255, 0.45); }
+/* Press: a small squeeze, as .btn and .icon-btn have. The `scale` property, not `transform`, so it adds
+   to whatever transform a control already has; each control's transition lists `scale`. Small round
+   controls give more, wide cards and rows less. */
+:is(.segmented button, .chip, .lang-btn, .studio-back-link, .studio-step-pill, .canvas-part-chip, .fg-seg-btn,
+  .finish-card-btn, .studio-accent-btn, .lp-ss-cta):active:not(:disabled) { scale: 0.96; }
+:is(.theme-btn, .sc-toggle, .dot):active:not(:disabled) { scale: 0.92; }
+:is(.surface-card, .colour-slot, .studio-font-card, .studio-upload-dropzone, .lp-ct):active:not(:disabled) { scale: 0.98; }
