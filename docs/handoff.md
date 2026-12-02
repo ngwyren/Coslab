@@ -17,27 +17,24 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
   màu đó, và màu với độ trong cùng chạy theo một midpoint. Đã áp dụng cho thanh blend, 2D, 3D và
   HQ (`CLEAR_INK`, `fadeColour` trong `js/render/lipstick-svg.js`). 2D lệch bản Illustrator 1–2/255.
 - **3D**: cổ của thân đặc chìm dưới nắp mờ dần, không còn hình ellipse hay vệt trong nắp.
+- **HQ, thân mờ dần**: hết vệt tối khoảng 1/3 dải màu. Nguyên nhân là lớp lót trắng được studio chiếu
+  sáng: ánh sáng nó hắt lại tụt hẳn ở một độ cao. Lớp lót giờ tự sáng đều (`LINING_GLOW`), đường mở giữ
+  nguyên. Đo trên `peach-fizz` (thân Clear → `#e5554f`, 600×750, 160 samples): G hết tụt 7,8 → còn
+  trong mức nhiễu, màu vùng đậm lệch dưới 4/255. Đổi đường mở (tuyến tính, smoothstep, theo
+  `skinAlpha`) chỉ giảm được khoảng 1/4 vệt.
 - **HQ**: chỗ còn màu thì không thấy ren cổ, cây cọ hay ruột bên trong. Cách làm: lớp lót trắng ngay
   dưới lớp màu, mở dần theo cùng "veil" với 3D, và thân được cắt đúng mặt phẳng seam (`cutAt`).
 
 ## Việc còn dở
 
-1. **HQ, thân: có một vệt chuyển hơi gắt** ở chỗ lớp lót trắng bắt đầu mở, khoảng 30% từ đầu màu đậm
-   xuống. Ví dụ: mẫu `peach-fizz` trên `cl-sc04`, nắp `#e5554f` → Clear, thân Clear → `#e5554f`,
-   ảnh 600×750, 160 samples: ở y≈395–412 giữa thân, R tụt từ 177 xuống 168.
-   - Chỗ sửa: `js/render/hq-render.js`, đoạn "white lining" trong vòng lặp parts
-     (`tex[lining] = greyMap(...)`).
-   - Hướng sửa: cho lớp lót mở chậm và dài hơn, hoặc cho độ mở của lót bám theo độ dày lớp màu
-     (`skinAlpha`) thay vì `smoothstep` VEIL `[0.1, 0.75]`.
-   - Kiểm tra: render thử 1 ảnh rồi đo màu cột giữa thân, phải đổi đều, không có bậc.
-2. **Ảnh Archive vẫn là gradient cũ**, cần render lại theo `docs/archive-renders.md`. Render 1 ảnh
-   thử cho chủ dự án xem trước rồi mới chạy cả loạt.
+1. **Ảnh Archive vẫn là gradient cũ**, cần render lại theo `docs/archive-renders.md`. Đã render thử
+   `red-cap` (1/12, chưa đưa vào repo), chờ chủ dự án duyệt rồi mới chạy cả loạt.
 
 ## Quy ước làm việc
 
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
-  `lipstick-svg.js` v=57, `preview3d.js` v=95, `hq-render.js` v=131, `editor.js` v=103.
+  `lipstick-svg.js` v=57, `preview3d.js` v=95, `hq-render.js` v=132, `editor.js` v=103.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
 - Không ghi đè bản nháp Studio (localStorage `coslab.draft`). Test trong tab riêng, không điều
   khiển tab trình duyệt người dùng đang dùng.

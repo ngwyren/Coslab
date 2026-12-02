@@ -375,6 +375,9 @@
   // and needs much less (SKIN_LINED, measured against the 2D drawing); in between it goes by the
   // lining's share.
   const SKIN_GAIN = 1.9, SKIN_LINED = 1.6;
+  // the white lining's own brightness (it is self-lit, see the parts loop): this keeps dense colour
+  // over it as it was with a lit white lining (measured on peach-fizz: within 4 of 255)
+  const LINING_GLOW = 0.8;
   // a fading cap's clear plastic: no refraction, a glossy coat for its edges (see the parts loop)
   const CAP_CLEAR = { ior: 1, clearcoat: 1, clearcoatRoughness: 0.03 };
   /* The walls have vertices only near their ends, so anything set per vertex (colour, or a uv that
@@ -593,7 +596,11 @@
         }
         const lining = '__lining_' + key;
         tex[lining] = greyMap(T, 4, BLEND_ROWS, (u, v) => 1 - I.veilAt(V, veilY(key, y0, y1, rowHeight(v))));
-        tube.add(new T.Mesh(g, mat({ color: 0xffffff, roughness: 0.6, transparent: true, alphaMap: tex[lining] })));
+        // The lining shines evenly by itself, like the page under the 2D drawing. Lit by the studio,
+        // the light it gave back fell away within a few pixels at one height down the body, and the
+        // blend had a darker step about a third of the way in (peach-fizz with a body fading into
+        // Clear: G 121 → 114 and R 182 → 172 over 12 px, where coat and lining change evenly).
+        tube.add(new T.Mesh(g, mat({ color: 0x000000, emissive: 0xffffff, emissiveIntensity: LINING_GLOW, roughness: 1, transparent: true, alphaMap: tex[lining] })));
       }
       if (tex[texKey]) {
         const src = raw['art_' + key];
