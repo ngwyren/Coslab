@@ -298,8 +298,10 @@
 /* ---------- Archive: showcase cards (expand in place) ---------- */
 #galleryGrid { align-items: start; }
 /* Nested corners share a centre: each inner radius is its parent's less the gap between them,
-   but never under the smallest token (--r-xs). Card 16px, name bar 10px in → 6px; the bar's
-   buttons 7px in → 6 - 7 < 0, so 4px (a full circle there left twice the gap at the corner). */
+   never under the smallest token (--r-xs). The closed name bar is a pill and its buttons round,
+   concentric in its ends (23 - 7 = 16px, a circle); opened, the glass takes the card's corner less
+   the gap (16 - 10 = 6px). The card keeps 16px (less round, the owner's choice), though around the
+   pill a concentric corner would be 23 + 10 = 33px. */
 .sc-card {
   --r-card: 16px;
   --sc-gap: 10px;
@@ -342,8 +344,9 @@
 .sc-glass {
   --pill: 46px;
   --r-glass: calc(var(--r-card) - var(--sc-gap));
+  --r-bar: calc(var(--pill) / 2);
   --bar-pad: 7px;
-  --r-btn: max(var(--r-glass) - var(--bar-pad), var(--r-xs));
+  --r-btn: max(var(--r-bar) - var(--bar-pad), var(--r-xs));
   position: absolute;
   inset-inline: var(--sc-gap);
   bottom: var(--sc-gap);
@@ -356,7 +359,7 @@
   background:
     linear-gradient(135deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.1) 46%, rgba(255, 255, 255, 0.32)),
     rgba(255, 255, 255, 0.55);
-  clip-path: inset(calc(100% - var(--pill)) 0 0 0 round var(--r-glass));
+  clip-path: inset(calc(100% - var(--pill)) 0 0 0 round var(--r-bar));
   transition: clip-path 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .sc-card.is-open .sc-glass {
@@ -371,7 +374,7 @@
   height: var(--pill);
   padding-block: var(--bar-pad);
   padding-inline: 18px var(--bar-pad); /* the name on the labels' edge, the + button nested in the other end */
-  border-radius: var(--r-glass);
+  border-radius: var(--r-bar);
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.5),
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
