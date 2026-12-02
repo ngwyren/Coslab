@@ -24,16 +24,24 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
   `skinAlpha`) chỉ giảm được khoảng 1/4 vệt.
 - **HQ**: chỗ còn màu thì không thấy ren cổ, cây cọ hay ruột bên trong. Cách làm: lớp lót trắng ngay
   dưới lớp màu, mở dần theo cùng "veil" với 3D, và thân được cắt đúng mặt phẳng seam (`cutAt`).
+- **HQ, đường nối nắp–thân** (2/12): hết vạch sáng đứt nét khi nắp và thân cùng mờ dần. Lớp màu của thân
+  giờ chạy lên tới đúng mép nắp. Lớp màu và lớp lót cũng tách khỏi mặt nhựa ở các mặt phẳng (vai,
+  vành nắp), trước đây chúng nằm cùng mặt phẳng nên bộ render chọn ngẫu nhiên.
+  Đo trên `peach-fizz`: chênh lệch giữa hai hàng liền nhau ở chỗ nối giảm từ 23,9 xuống 1,6.
+- **Thẻ Archive và Saved bớt bo góc** (2/12): góc thẻ còn 16px (trước là 33px), thanh tên còn 6px.
 
 ## Việc còn dở
 
 - Không còn. Ảnh Archive giữ kiểu hiện tại (chủ dự án chọn 2/12, không render lại theo kiểu ngả xám).
+- Render cloud (AI qua worker `coslab-atelier`) vẫn tắt (`renderApi` rỗng), vì Google chặn khóa ở gói
+  Free. Gói Google AI Pro không mở được hạn mức API: phải bật billing cho project của khóa. Chủ dự án
+  chọn render ngay trên máy, kể cả điện thoại (2/12).
 
 ## Quy ước làm việc
 
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
-  `lipstick-svg.js` v=57, `preview3d.js` v=95, `hq-render.js` v=132, `editor.js` v=103.
+  `lipstick-svg.js` v=57, `preview3d.js` v=95, `hq-render.js` v=133, `editor.js` v=103, `pages.css` v=37.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
 - Không ghi đè bản nháp Studio (localStorage `coslab.draft`). Test trong tab riêng, không điều
   khiển tab trình duyệt người dùng đang dùng.

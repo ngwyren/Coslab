@@ -171,7 +171,7 @@
 .gallery-media {
   position: relative;
   aspect-ratio: 4 / 5;
-  border-radius: 33px; /* same corners as the Archive cards (.sc-media) */
+  border-radius: 16px; /* same corners as the Archive cards (.sc-media) */
   background: var(--tint, var(--surface-2));
   overflow: hidden;
   cursor: pointer;
@@ -299,7 +299,7 @@
 #galleryGrid { align-items: start; }
 .sc-card {
   position: relative;
-  border-radius: 33px; /* round, around the pill (23px + 10px gap) */
+  border-radius: 16px; /* around the name bar (6px + 10px gap) */
   background: var(--surface);
   border: 1px solid transparent;
   overflow: hidden;
@@ -310,7 +310,7 @@
 .sc-media {
   position: relative;
   aspect-ratio: 4 / 5;
-  border-radius: 33px;
+  border-radius: 16px;
   background: var(--tint, var(--surface-2));
   overflow: hidden;
   cursor: pointer;
@@ -341,18 +341,18 @@
   bottom: 10px;
   display: flex;
   flex-direction: column;
-  border-radius: 23px;
+  border-radius: 6px;
   color: #111;
   /* glass look without a live backdrop blur (that re-blurred the moving picture every frame and
      lagged): frosted white with a soft sheen; the picture behind is a ready-blurred copy */
   background:
     linear-gradient(135deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.1) 46%, rgba(255, 255, 255, 0.32)),
     rgba(255, 255, 255, 0.55);
-  clip-path: inset(calc(100% - var(--pill)) 0 0 0 round 23px);
+  clip-path: inset(calc(100% - var(--pill)) 0 0 0 round 6px);
   transition: clip-path 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .sc-card.is-open .sc-glass {
-  clip-path: inset(0 0 0 0 round 23px);
+  clip-path: inset(0 0 0 0 round 6px);
 }
 /* name bar: the bottom of the glass, with its own bright rim while it is a pill */
 .sc-bar {
@@ -363,7 +363,7 @@
   height: var(--pill);
   padding-block: 7px;
   padding-inline: 18px 7px; /* the name sits clear of the round end on the labels' edge, the + button nests in the other */
-  border-radius: 23px;
+  border-radius: 6px;
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.5),
     inset 0 1px 0 rgba(255, 255, 255, 0.9),

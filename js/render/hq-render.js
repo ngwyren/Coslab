@@ -417,8 +417,17 @@
     const [ra, rb] = I.rangeOf(part.fill);
     heightUV(T, g, y0, y1);
     const pos = g.attributes.position, nor = g.attributes.normal;
+    // The body's wall stops just short of the seam (its shoulder turns in under the cap). When the
+    // cap is coated too, the body's coat runs on up to the seam and the two coats meet: through the
+    // gap a thin light line showed across the colour where the two blends join.
+    const capEnds = I.isClear(P.cap) ? clearEnds(P.cap) : [false, false];
+    const meet = key === 'body' && capEnds[0] !== capEnds[1];
     for (let i = 0; i < pos.count; i++) {
-      pos.setXYZ(i, pos.getX(i) + nor.getX(i) * 0.012, pos.getY(i), pos.getZ(i) + nor.getZ(i) * 0.012); // just outside the clear wall
+      let y = pos.getY(i);
+      if (meet && Math.abs(nor.getY(i)) < 0.5 && y < y1 && y > y1 - 0.2) y = y1;
+      // just outside the clear wall, flat faces too: a coat in the same plane as the plastic (and
+      // the lining) was hit at random by the tracer, a speckled light line along the shoulder
+      pos.setXYZ(i, pos.getX(i) + nor.getX(i) * 0.012, y + nor.getY(i) * 0.012, pos.getZ(i) + nor.getZ(i) * 0.012);
     }
     // The outside skin only. The inner walls come first (up to src.outer); the stretch after them
     // also holds the body's fine bore, its neck, the cap's thread socket and ledges (I.skinOf tells
@@ -592,7 +601,7 @@
         const V = I.veilOf(P, m);
         const g = skin.geometry.clone(), pos = g.attributes.position, nor = g.attributes.normal;
         for (let i = 0; i < pos.count; i++) {
-          pos.setXYZ(i, pos.getX(i) - nor.getX(i) * 0.006, pos.getY(i), pos.getZ(i) - nor.getZ(i) * 0.006);
+          pos.setXYZ(i, pos.getX(i) - nor.getX(i) * 0.006, pos.getY(i) - nor.getY(i) * 0.006, pos.getZ(i) - nor.getZ(i) * 0.006);
         }
         const lining = '__lining_' + key;
         tex[lining] = greyMap(T, 4, BLEND_ROWS, (u, v) => 1 - I.veilAt(V, veilY(key, y0, y1, rowHeight(v))));
