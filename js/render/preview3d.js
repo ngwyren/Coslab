@@ -260,8 +260,10 @@
     if (!a.on && !b.on) return null;
     return { clVeilA: { value: a.v }, clVeilB: { value: b.v }, clVeilOn: { value: new THREE.Vector2(a.on, b.on) }, clVeilP: { value: new THREE.Vector2(a.p, b.p) }, clSeam: { value: m.seam } };
   }
-  /** How much of something inside shows at height y (0 hidden … 1 fully there); the shader below does the same per pixel. */
-  function veilAt(veil, y) {
+  /** How much of something inside shows at height y (0 hidden … 1 fully there); the shader below does the same per pixel.
+   *  `own`: over the part's own blend only, as the colour itself clears (the HQ render's white lining
+   *  under the coat), not on past it to the cap's edge. */
+  function veilAt(veil, y, own = false) {
     if (!veil) return 1;
     const body = y < veil.clSeam.value;
     const s = (body ? veil.clVeilA : veil.clVeilB).value, on = body ? veil.clVeilOn.value.x : veil.clVeilOn.value.y;
@@ -270,15 +272,16 @@
     let h = (y - s.x) / (s.y - s.x);
     // the colour follows the blend's midpoint (as patchClearGradient does). In the cap x runs on past
     // the blend to the cap's edge, so the warp is applied to the height inside the blend first.
-    if (!body) {
+    const past = !body && !own;
+    if (past) {
       const t = Math.pow(CL.clamp((h - s.z) / (s.w - s.z), 0, 1), p);
       if (on > 0 && h < s.w) h = s.z + (s.w - s.z) * t;
       else if (on < 0 && h > s.z) h = s.w - (s.w - s.z) * (1 - t);
     }
     // x: 0 at the coloured end, 1 at the clear end (in the cap: at the cap's edge on the clear side)
-    const len = body ? s.w - s.z : on > 0 ? 1 - s.z : s.w;
+    const len = !past ? s.w - s.z : on > 0 ? 1 - s.z : s.w;
     let x = CL.clamp(on > 0 ? (h - s.z) / len : (s.w - h) / len, 0, 1);
-    if (body) x = on > 0 ? Math.pow(x, p) : 1 - Math.pow(1 - x, p);
+    if (!past) x = on > 0 ? Math.pow(x, p) : 1 - Math.pow(1 - x, p);
     const range = body ? VEIL : VEIL_NECK;
     const e = CL.clamp((CL.render.clearFade(x) - range[0]) / (range[1] - range[0]), 0, 1);
     return 1 - e * e * (3 - 2 * e);

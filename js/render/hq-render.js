@@ -436,11 +436,12 @@
     const skin = [];
     flags.forEach((on, t) => { if (on) { const i = src.outer + t * 3; skin.push(src.x[i], src.x[i + 1], src.x[i + 2]); } });
     g.setIndex(skin);
-    // skinAlpha(t): t is 0 at the coloured end and 1 at the clear end; range and midpoint per row
+    // skinAlpha(t): t is 0 at the coloured end and 1 at the clear end; range and midpoint per row.
+    // The lining's share goes by the part's own blend (veilAt's `own`), as the lining itself does.
     const V = I.veilOf(P, m);
     tex['__fade_' + key] = greyMap(T, 4, BLEND_ROWS, (u, v) => {
       const h = rowHeight(v), t = CL.render.midWarp((h - ra) / (rb - ra), part.fill);
-      return skinAlpha(ends[1] ? t : 1 - t, I.veilAt(V, veilY(key, y0, y1, h)));
+      return skinAlpha(ends[1] ? t : 1 - t, I.veilAt(V, veilY(key, y0, y1, h), true));
     });
     const solid = I.colorsOf(part.fill)[ends[0] ? 1 : 0];
     // the colour runs towards white, the clear stop's colour, as it thins (CL.render.fadeColour)
@@ -596,7 +597,10 @@
       // it. A white lining just under the coat (between it and the clear wall) covers what is inside,
       // like the white page under the 2D drawing and under Illustrator's gradient, and thins away
       // with the same veil as in the live view (veilAt): fully there under dense colour, gone where
-      // the colour has cleared, so what is inside comes up there softly.
+      // the colour has cleared, so what is inside comes up there softly. It reads the part's own
+      // blend (`own`), in the cap too: run on to the cap's edge like the veil over what stands
+      // inside, it stayed after a short blend had cleared and the cap's clear end came out frosted
+      // white, where the body's is clear (and so are the 2D drawing's and the live view's).
       if (skin) {
         const V = I.veilOf(P, m);
         const g = skin.geometry.clone(), pos = g.attributes.position, nor = g.attributes.normal;
@@ -604,7 +608,7 @@
           pos.setXYZ(i, pos.getX(i) - nor.getX(i) * 0.006, pos.getY(i) - nor.getY(i) * 0.006, pos.getZ(i) - nor.getZ(i) * 0.006);
         }
         const lining = '__lining_' + key;
-        tex[lining] = greyMap(T, 4, BLEND_ROWS, (u, v) => 1 - I.veilAt(V, veilY(key, y0, y1, rowHeight(v))));
+        tex[lining] = greyMap(T, 4, BLEND_ROWS, (u, v) => 1 - I.veilAt(V, veilY(key, y0, y1, rowHeight(v)), true));
         // The lining shines evenly by itself, like the page under the 2D drawing. Lit by the studio,
         // the light it gave back fell away within a few pixels at one height down the body, and the
         // blend had a darker step about a third of the way in (peach-fizz with a body fading into
