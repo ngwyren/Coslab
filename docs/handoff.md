@@ -62,6 +62,14 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
   trượt thì không cần. Nút copy màu đổi sang dấu tích bằng cross-fade và không còn tụt khi nhấn; nút
   dán màu mờ đi sau khi bấm; bảng "Drag your own colour" mở chậm, êm hơn (0,62s); nút trong hộp
   thoại Render HQ còn 34px.
+- **Lần đầu bật 3D và lần đầu vào trang Design không còn khựng** (2/12): trước đây đúng lúc bấm 3D
+  (hay lúc trang Design vừa hiện) máy mới tải three.js (600 kB), tạo WebGL và ánh sáng, dựng ống và
+  biên dịch shader: đo trên máy bàn nhanh 30 + 93 + 60 + 114 ms, máy yếu hơn 1 s. Giờ Studio làm sẵn
+  từng phần lúc máy rảnh, bắt đầu 1,5 s sau khi mở (`warm3D` trong `editor.js`), và vẽ khung đầu tiên
+  khi còn ẩn để shader biên dịch trước; bấm 3D chỉ còn việc hiện ra. Trang Design chờ trang vào xong
+  (0,6 s) rồi mới dựng 3D từng phần lúc rảnh (`make3D` trong `design.js`), ảnh tĩnh hiện trong lúc
+  đó. Không làm sẵn khi bật tiết kiệm dữ liệu hoặc mạng 2G. Dựng mỗi trang chỉ mất 3–22 ms, không
+  phải nguyên nhân giật.
 
 ## Việc còn dở
 
@@ -74,8 +82,8 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
-  `lipstick-svg.js` v=58, `preview3d.js` v=97, `hq-render.js` v=135, `editor.js` v=106,
-  `pantone-picker.js` v=13, `gallery.js` v=51, `base.css` v=23, `layout.css` v=47, `pages.css` v=42,
+  `lipstick-svg.js` v=58, `preview3d.js` v=97, `hq-render.js` v=135, `editor.js` v=107,
+  `design.js` v=28, `pantone-picker.js` v=13, `gallery.js` v=51, `base.css` v=23, `layout.css` v=47, `pages.css` v=42,
   `home.css` v=64, `editor.css` v=81.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
 - Không ghi đè bản nháp Studio (localStorage `coslab.draft`). Test trong tab riêng, không điều

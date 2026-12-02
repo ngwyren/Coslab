@@ -823,6 +823,56 @@
         }
         if (!(CL.store.settings || {}).seen3dTip) setTimeout(introduce3D, 1200);
 
+        /** The 3D view (made once; the Studio keeps it, hidden, while in 2D). */
+        function make3D(host) {
+          const s = CL.store.settings || {};
+          preview3DInstance = new CL.Preview3D(host, {
+            // the Studio always has the body or the cap chosen: the lipstick holds still for it,
+            // it turns by itself on entering 3D, and again 6 s after the last touch
+            autoRotate: false,
+            idleSpin: 6000,
+            highQuality: s.highQuality3D !== false,
+            bloom: s.studioBloom !== false,
+            interactive: true,
+            // a tap on the cap or the body picks that part, like its chip above the view
+            onPick: (pId) => {
+              if (pId === activePart && !lipTarget) return;
+              const chip = partQuickBar.querySelector(`[data-part-chip="${pId}"]`);
+              if (chip && partQuickBar.style.display !== 'none') chip.click();
+            },
+          });
+        }
+
+        // The first switch to 3D stalled: at the tap three.js (600 kB) was fetched and run, the WebGL
+        // view and its light made, the tube built and every shader compiled (about 0.3 s on a fast
+        // desktop, a second or more on a slow laptop or phone, longer still with no shader cache).
+        // That is now done ahead, unseen: once the Studio has settled, one piece per idle moment.
+        // The switch then only shows the view. Not on a data saver or a very slow link.
+        const warmHost = document.getElementById('preview3dHost');
+        function warm3D() {
+          const net = navigator.connection;
+          if (net && (net.saveData || /^(slow-2g|2g)$/.test(net.effectiveType || ''))) return;
+          const idle = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 4000 }) : setTimeout(r, 300)));
+          const here = () => warmHost && warmHost.isConnected;
+          (async () => {
+            await idle();
+            if (!here()) return;
+            try { await CL.loadThree(); } catch (e) { return; } // the switch tries (and tells) again
+            await idle();
+            if (!here() || preview3DInstance || !window.THREE) return; // left, or the switch got there first
+            make3D(warmHost);
+            preview3DInstance.paused = activeView !== '3d';
+            await idle();
+            const view = preview3DInstance;
+            if (!here() || !view) return;
+            await show3D(false);
+            await idle();
+            // the first frame compiles the shaders: drawn now, while nobody looks
+            if (here() && view === preview3DInstance && activeView !== '3d' && view.ok && !view._disposed) view.renderer.render(view.scene, view.camera);
+          })();
+        }
+        setTimeout(warm3D, 1500);
+
         let viewSeq = 0;
         async function switchView(view) {
           const prev = activeView, seq = ++viewSeq;
@@ -877,24 +927,9 @@
               p3d.classList.remove('is-loading');
             }
             if (activeView !== '3d' || !p3d.isConnected) return; // switched back or left meanwhile
-            if (!preview3DInstance && window.THREE) {
-              const s = CL.store.settings || {};
-              preview3DInstance = new CL.Preview3D(p3d, {
-                // the Studio always has the body or the cap chosen: the lipstick holds still for it,
-                // it turns by itself on entering 3D, and again 6 s after the last touch
-                autoRotate: false,
-                idleSpin: 6000,
-                highQuality: s.highQuality3D !== false,
-                bloom: s.studioBloom !== false,
-                interactive: true,
-                // a tap on the cap or the body picks that part, like its chip above the view
-                onPick: (pId) => {
-                  if (pId === activePart && !lipTarget) return;
-                  const chip = partQuickBar.querySelector(`[data-part-chip="${pId}"]`);
-                  if (chip && partQuickBar.style.display !== 'none') chip.click();
-                },
-              });
-            }
+            if (!preview3DInstance && window.THREE) make3D(p3d);
+            // made ahead while in 2D (warm3D): it was kept still until now
+            if (preview3DInstance) preview3DInstance.paused = false;
             // built again only if the design changed while in 2D: rebuilding during the fade stuttered
             show3D(false);
           }
@@ -902,15 +937,16 @@
 
         /** Puts the design into the 3D view, unless that very design is already there: building the
          *  same tube again for nothing made the view hitch (on every Body / Cap tap, on coming back
-         *  from 2D). `fade`: the old tube blends into the new one. */
+         *  from 2D). `fade`: the old tube blends into the new one. Resolves once this build is in
+         *  (at once when nothing is built, or when a build already running takes this one over). */
         function show3D(fade) {
           const view = preview3DInstance;
-          if (!view) return;
+          if (!view) return Promise.resolve();
           // one build at a time, the latest wins: a knob drag asks for a tube on every move, and
           // builds that overlapped each other were thrown away after costing their full price
-          if (view._building) { view._queued = { fade: fade || !!(view._queued && view._queued.fade) }; return; }
+          if (view._building) { view._queued = { fade: fade || !!(view._queued && view._queued.fade) }; return Promise.resolve(); }
           const key = JSON.stringify(design);
-          if (view._shownKey === key) return;
+          if (view._shownKey === key) return Promise.resolve();
           view._shownKey = key;
           view._building = true;
           const done = (ok) => {
@@ -921,7 +957,7 @@
             view._queued = null;
             if (q && view === preview3DInstance) show3D(q.fade);
           };
-          Promise.resolve(view.setDesign(design, { fade })).then(done, () => done(false));
+          return Promise.resolve(view.setDesign(design, { fade })).then(done, () => done(false));
         }
 
         function updateUndoRedoUI() {

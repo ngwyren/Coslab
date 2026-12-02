@@ -73,27 +73,52 @@
       );
 
       let preview = null;
+      let making = null; // the page's one 3D view, while it is being made
       let shown = -1;
       let timer = 0;
       let alive = true;
+      const idle = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 600 }) : setTimeout(r, 120)));
+
+      /** The page's 3D view, made once. Made at once, loading three.js, making the WebGL view and its
+       *  light and compiling the shaders stalled the page coming in (about 0.3 s on a fast desktop,
+       *  far more on a slow one). The still is up meanwhile, so the view waits for the page to settle,
+       *  takes one piece per idle moment, and its first frame is drawn unseen (load3D). */
+      function make3D() {
+        if (!making) making = (async () => {
+          await new Promise((r) => setTimeout(r, 600)); // the page's own entrance first (#app, 0.5 s)
+          await idle();
+          if (!alive) return null;
+          try { await CL.loadThree(); } catch (e) { return null; } // the still stays
+          await idle();
+          if (!alive) return null;
+          try { preview = new CL.Preview3D(glHost, { autoRotate: true }); } catch (e) { preview = { ok: false }; }
+          if (!preview.ok) return null;
+          preview.paused = true; // still until its first tube has been drawn
+          return preview;
+        })();
+        return making;
+      }
 
       /** Swap the still for the live 3D container once it is ready (the still stays if 3D is unavailable). */
       function load3D(i) {
         clearTimeout(timer);
         timer = setTimeout(async () => {
           if (!alive) return;
-          try { await CL.loadThree(); } catch (e) { return; } // the still stays
-          if (!alive || i !== active) return;
-          if (!preview) {
-            try { preview = new CL.Preview3D(glHost, { autoRotate: true }); } catch (e) { preview = { ok: false }; }
-          }
-          if (!preview.ok) return;
+          const view = await make3D();
+          if (!view || !alive || i !== active) return;
           // another container: the one shown blends into it
-          const done = await preview.setDesign(looks[i], { fade: visual.classList.contains('is-3d') });
-          if (alive && done && i === active) {
-            visual.classList.add('is-3d');
-            preloadRest();
+          const done = await view.setDesign(looks[i], { fade: visual.classList.contains('is-3d') });
+          if (!alive || !done || i !== active) return;
+          if (view.paused) {
+            // the first frame compiles the shaders: drawn while the still is up, then the view runs
+            await idle();
+            if (!alive || view._disposed) return;
+            view.renderer.render(view.scene, view.camera);
+            view.paused = false;
+            if (i !== active) return; // a newer choice shows it (its own load3D)
           }
+          visual.classList.add('is-3d');
+          preloadRest();
         }, shown < 0 ? 0 : 60);
       }
 
