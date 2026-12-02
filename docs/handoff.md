@@ -74,13 +74,16 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
   lại như ở bước Màu (cả hai dùng `details.color-note-mini`; PDF vẫn in đủ). Rê chuột vào bảng "Drag
   your own colour" giờ chỉ tô nền nhạt hàng tiêu đề, không viền đậm. Thẻ đang chọn (chất liệu, cặp màu)
   có viền trắng và nền xám đậm hơn lúc rê chuột một chút, thay cho viền đen.
-- **Đường nối nắp–thân trong ảnh Render HQ** (2/12): mô hình có khe 0,08 mm cao, sâu khoảng 5 mm
+- **Đường nối nắp–thân ở HQ và 3D trực tiếp** (2/12): mô hình có khe 0,08 mm cao, sâu khoảng 5 mm
   giữa vai thân và đáy nắp. Ánh sáng không lọt vào nên HQ vẽ thành vạch gần đen, đứt quãng (trên vỏ
-  nhạt màu trông như vết xước). Giờ phần nào không trong suốt thì khe được đóng lại và thay bằng một
-  rãnh nhỏ ở mép (`seamGroove` trong `hq-render.js`). Rãnh cao 0,15% chiều cao vỏ mỗi bên và sâu gấp
-  đôi số đó, nên ảnh nào cũng ra một đường mảnh, liền, cùng tông màu vỏ nhưng đậm hơn, giống đường nối
-  ở bản 2D. Nhựa trong vẫn giữ nguyên mô hình (ánh sáng đi qua được). 3D trực tiếp tô màu phẳng nên
-  vốn không có vạch này.
+  nhạt màu trông như vết xước); 3D trực tiếp tô màu phẳng nên không có đường nối nào. Giờ phần nào
+  không trong suốt thì khe được đóng lại và thay bằng một rãnh nhỏ ở mép (`seamGroove` trong
+  `preview3d.js`, HQ dùng chung). Rãnh cao 0,15% chiều cao vỏ mỗi bên và sâu gấp đôi số đó. HQ tự
+  chiếu sáng rãnh thành một đường mảnh, liền, cùng tông màu vỏ nhưng đậm hơn, giống đường nối ở bản
+  2D. 3D trực tiếp tô rãnh bằng tông đó (`SEAM_TONE` nhân với chính màu vỏ, không tối hơn
+  `SEAM_FLOOR`, nên vỏ màu tối có đường nhẹ hơn), đậm nhất ở đáy rãnh và nhạt dần ra mép nên mảnh
+  như ở HQ. Nhựa trong vẫn giữ nguyên mô hình (ánh sáng đi qua được). Nhờ vậy vạch sáng lốm đốm ở chỗ
+  nối của các mẫu nắp trong phai màu (như peach-fizz) ở 3D cũng mất.
 
 ## Việc còn dở
 
@@ -93,7 +96,7 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
-  `lipstick-svg.js` v=58, `preview3d.js` v=97, `hq-render.js` v=137, `editor.js` v=108,
+  `lipstick-svg.js` v=58, `preview3d.js` v=99, `hq-render.js` v=138, `editor.js` v=108,
   `design.js` v=28, `pantone-picker.js` v=13, `gallery.js` v=51, `base.css` v=23, `layout.css` v=47, `pages.css` v=42,
   `home.css` v=64, `editor.css` v=82, `dark.css` v=16.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.

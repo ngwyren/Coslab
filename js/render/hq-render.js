@@ -330,97 +330,6 @@
     return g;
   }
 
-  /* Where cap meets body. The models leave a slot between the body's shoulder and the cap's bottom
-     face, 0.08 mm high and about 5 mm deep. No light gets into it, so the render drew it as a broken,
-     near-black line round the tube (on a pale tube, a dark scratch). An opaque part has the slot
-     closed and a small groove in its place: the edge at the seam is cut back SEAM_BEVEL of the
-     container's height along the wall and SEAM_DEPTH times that into the part (each container fills
-     the frame, so the groove is the same few pixels in every render), and its flat face under the
-     cap (on the cap, over the body) moves up against the other part. The groove takes the light in
-     and shows as one fine, even line in a deeper tone of the part's own colour, like the seam the 2D
-     drawing draws. Clear plastic lets the light into the slot, so it keeps the model as it is. */
-  const SEAM_BEVEL = 0.0015, SEAM_DEPTH = 2;
-  const grooved = new WeakMap();
-  /** A copy of a part's raw data (raw.body or raw.cap) with the seam closed and grooved. Positions
-   *  are in 1/200 mm: the faces end one unit from the seam (a 0.01 mm gap, nothing to see). */
-  function seamGroove(raw, key, m) {
-    if (grooved.has(raw)) return grooved.get(raw);
-    const S = Math.round(m.seam * 200), b = Math.max(4, Math.round(SEAM_BEVEL * m.h * 200));
-    const side = key === 'body' ? -1 : 1; // the part lies below (body) or above (cap) the seam
-    const { q, n, x } = raw, nv = q.length / 3;
-    const at = (i) => q[i * 3] + ',' + q[i * 3 + 1] + ',' + q[i * 3 + 2];
-    // the outside skin's corners within 0.3 mm of the seam: its wall (normal level and turned out)
-    // and the flat face turned to the other part (up on the body, down on the cap)
-    const walls = [], faces = [], wallAt = new Map();
-    new Set(x.subarray(raw.outer)).forEach((i) => {
-      if (Math.abs(q[i * 3 + 1] - S) > 60) return;
-      const ny = n[i * 4 + 1] / 127;
-      if (Math.abs(ny) < 0.5 && n[i * 4] * q[i * 3] + n[i * 4 + 2] * q[i * 3 + 2] > 0) { walls.push(i); wallAt.set(at(i), i); }
-      else if (ny * side < -0.9) faces.push(i);
-    });
-    // the face's corners on the outside edge share their place with a corner of the wall
-    const rim = new Map();
-    faces.forEach((f) => { const w = wallAt.get(at(f)); if (w !== undefined) rim.set(f, w); });
-    if (!rim.size) { grooved.set(raw, raw); return raw; }
-    const cols = new Set([...rim.values()].map((w) => q[w * 3] + ',' + q[w * 3 + 2]));
-    // every edge between two rim corners that only one face triangle has: the outside edge
-    const edges = new Map();
-    for (let t = raw.outer; t < x.length; t += 3) {
-      for (let k = 0; k < 3; k++) {
-        const a = x[t + k], c = x[t + (k + 1) % 3];
-        if (!rim.has(a) || !rim.has(c)) continue;
-        const id = Math.min(a, c) + ',' + Math.max(a, c);
-        const e = edges.get(id);
-        if (e) e.count++; else edges.set(id, { a, c, count: 1 });
-      }
-    }
-    const Q = new Int16Array((nv + rim.size * 2) * 3), N = new Int8Array((nv + rim.size * 2) * 4);
-    Q.set(q); N.set(n);
-    // the wall runs on to the groove; the face closes the slot
-    walls.forEach((w) => {
-      if (!cols.has(q[w * 3] + ',' + q[w * 3 + 2])) return;
-      const y = q[w * 3 + 1];
-      if (side < 0 ? y > S - b && y <= S + 2 : y < S + b && y >= S - 2) Q[w * 3 + 1] = S + side * b;
-    });
-    // (the body's shoulder rises to just under the seam; the cap's face, level with it at the
-    // edge, steps just clear of it)
-    faces.forEach((f) => {
-      const d = (Q[f * 3 + 1] - S) * side; // how far into its own part
-      if (side < 0 ? d > 1 : d < 1) Q[f * 3 + 1] = S + side;
-    });
-    // the face's edge moves in by the groove's depth, along the wall's normal; each rim corner gets
-    // two new corners for the groove's side (on the wall's edge and on the face's), with its normal
-    const extra = new Map();
-    let k = nv;
-    rim.forEach((w, f) => {
-      const wx = n[w * 4], wz = n[w * 4 + 2], l = Math.hypot(wx, wz) || 1;
-      Q[f * 3] = Math.round(q[f * 3] - (b * SEAM_DEPTH * wx) / l);
-      Q[f * 3 + 2] = Math.round(q[f * 3 + 2] - (b * SEAM_DEPTH * wz) / l);
-      const bx = wx / l, by = -side * SEAM_DEPTH, bz = wz / l, bl = Math.hypot(bx, by, bz);
-      const nb = [Math.round((127 * bx) / bl), Math.round((127 * by) / bl), Math.round((127 * bz) / bl), 0];
-      extra.set(f, [k, k + 1]);
-      for (const [src, dst] of [[w, k], [f, k + 1]]) { Q.set(Q.subarray(src * 3, src * 3 + 3), dst * 3); N.set(nb, dst * 4); }
-      k += 2;
-    });
-    const add = [];
-    const P = (i) => [Q[i * 3], Q[i * 3 + 1], Q[i * 3 + 2]];
-    edges.forEach(({ a, c, count }) => {
-      if (count !== 1) return;
-      const [wa, fa] = extra.get(a), [wc, fc] = extra.get(c);
-      // turned outwards, the same way as the groove side's normal
-      const A = P(wa), B = P(wc), C = P(fc);
-      const u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], v = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
-      const cr = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-      const outward = cr[0] * N[wa * 4] + cr[1] * N[wa * 4 + 1] + cr[2] * N[wa * 4 + 2] > 0;
-      add.push(...(outward ? [wa, wc, fc, wa, fc, fa] : [wa, fc, wc, wa, fa, fc]));
-    });
-    const X = new Uint32Array(x.length + add.length);
-    X.set(x); X.set(add, x.length);
-    const out = { q: Q, n: N, x: X, outer: raw.outer };
-    grooved.set(raw, out);
-    return out;
-  }
-
   /** Cuts a geometry at the height Y: [the part below, the part above], each without an index.
    *  Long triangles run across the seam (the bore of the body's neck goes from inside the body up
    *  into the cap in one piece), so sorting whole triangles left them standing in the cap. */
@@ -648,7 +557,9 @@
 
     [['body', P.base, 'base', 0, m.seam, m.artBody], ['cap', P.cap, 'cap', m.seam, m.h, m.artCap]].forEach(([key, part, texKey, y0, y1, art]) => {
       const clear = I.isClear(part);
-      let geo = geometry(T, clear ? raw[key] : seamGroove(raw[key], key, m));
+      // an opaque part has the slot at the seam closed and a fine groove in its place (seamGroove in
+      // preview3d.js): the render's light shows it as a fine line in a deeper tone of the colour
+      let geo = geometry(T, clear ? raw[key] : I.seamGroove(raw[key], key, m));
       const colour = paint(T, geo, part, y0, y1, clear, tex, key);
       let f = clear ? ACRYLIC : FINISH[(part && part.finish) || 'gloss'] || FINISH.gloss;
       // A cap fading into Transparent is a thick block of clear plastic over a coloured coat: with

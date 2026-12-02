@@ -93,6 +93,102 @@
     src.outer = keep.length;
   }
 
+  /* Where cap meets body. The models leave a slot between the body's shoulder and the cap's bottom
+     face, 0.08 mm high and about 5 mm deep. No light gets into it, so the HQ render drew it as a
+     broken, near-black line round the tube (on a pale tube, a dark scratch), and the live view, all
+     flat colour, showed no seam at all. An opaque part has the slot closed and a small groove in its
+     place: the edge at the seam is cut back SEAM_BEVEL of the container's height along the wall and
+     SEAM_DEPTH times that into the part (each container fills the frame, so the groove is the same
+     few pixels in every picture), and its flat face under the cap (on the cap, over the body) moves
+     up against the other part. In the render the groove takes the light in and shows as one fine,
+     even line in a deeper tone of the part's own colour, like the seam the 2D drawing draws; the
+     live view paints it so (_opaque): SEAM_TONE times the colour itself, at least SEAM_FLOOR of it
+     (a dark part gets a softer line, as in the render), fully at the bottom of the groove and
+     fading out to the wall's edge, so it is as fine as the render's. Clear plastic lets the light
+     into the slot, so it keeps the model as it is. */
+  const SEAM_BEVEL = 0.0015, SEAM_DEPTH = 2, SEAM_TONE = 0.64, SEAM_FLOOR = 0.4;
+  const grooved = new WeakMap();
+  /** A copy of a part's raw data (raw.body or raw.cap) with the seam closed and grooved; its corners
+   *  from `seam` on are the groove's, by twos: on the wall's edge, then at the bottom of the groove.
+   *  Positions are in 1/200 mm: the faces end one unit from the seam (a 0.01 mm gap, nothing to see). */
+  function seamGroove(raw, key, m) {
+    if (grooved.has(raw)) return grooved.get(raw);
+    const S = Math.round(m.seam * 200), b = Math.max(4, Math.round(SEAM_BEVEL * m.h * 200));
+    const side = key === 'body' ? -1 : 1; // the part lies below (body) or above (cap) the seam
+    const { q, n, x } = raw, nv = q.length / 3;
+    const at = (i) => q[i * 3] + ',' + q[i * 3 + 1] + ',' + q[i * 3 + 2];
+    // the outside skin's corners within 0.3 mm of the seam: its wall (normal level and turned out)
+    // and the flat face turned to the other part (up on the body, down on the cap)
+    const walls = [], faces = [], wallAt = new Map();
+    new Set(x.subarray(raw.outer)).forEach((i) => {
+      if (Math.abs(q[i * 3 + 1] - S) > 60) return;
+      const ny = n[i * 4 + 1] / 127;
+      if (Math.abs(ny) < 0.5 && n[i * 4] * q[i * 3] + n[i * 4 + 2] * q[i * 3 + 2] > 0) { walls.push(i); wallAt.set(at(i), i); }
+      else if (ny * side < -0.9) faces.push(i);
+    });
+    // the face's corners on the outside edge share their place with a corner of the wall
+    const rim = new Map();
+    faces.forEach((f) => { const w = wallAt.get(at(f)); if (w !== undefined) rim.set(f, w); });
+    if (!rim.size) { grooved.set(raw, raw); return raw; }
+    const cols = new Set([...rim.values()].map((w) => q[w * 3] + ',' + q[w * 3 + 2]));
+    // every edge between two rim corners that only one face triangle has: the outside edge
+    const edges = new Map();
+    for (let t = raw.outer; t < x.length; t += 3) {
+      for (let k = 0; k < 3; k++) {
+        const a = x[t + k], c = x[t + (k + 1) % 3];
+        if (!rim.has(a) || !rim.has(c)) continue;
+        const id = Math.min(a, c) + ',' + Math.max(a, c);
+        const e = edges.get(id);
+        if (e) e.count++; else edges.set(id, { a, c, count: 1 });
+      }
+    }
+    const Q = new Int16Array((nv + rim.size * 2) * 3), N = new Int8Array((nv + rim.size * 2) * 4);
+    Q.set(q); N.set(n);
+    // the wall runs on to the groove; the face closes the slot
+    walls.forEach((w) => {
+      if (!cols.has(q[w * 3] + ',' + q[w * 3 + 2])) return;
+      const y = q[w * 3 + 1];
+      if (side < 0 ? y > S - b && y <= S + 2 : y < S + b && y >= S - 2) Q[w * 3 + 1] = S + side * b;
+    });
+    // (the body's shoulder rises to just under the seam; the cap's face, level with it at the
+    // edge, steps just clear of it)
+    faces.forEach((f) => {
+      const d = (Q[f * 3 + 1] - S) * side; // how far into its own part
+      if (side < 0 ? d > 1 : d < 1) Q[f * 3 + 1] = S + side;
+    });
+    // the face's edge moves in by the groove's depth, along the wall's normal; each rim corner gets
+    // two new corners for the groove's side (on the wall's edge and on the face's), with its normal
+    const extra = new Map();
+    let k = nv;
+    rim.forEach((w, f) => {
+      const wx = n[w * 4], wz = n[w * 4 + 2], l = Math.hypot(wx, wz) || 1;
+      Q[f * 3] = Math.round(q[f * 3] - (b * SEAM_DEPTH * wx) / l);
+      Q[f * 3 + 2] = Math.round(q[f * 3 + 2] - (b * SEAM_DEPTH * wz) / l);
+      const bx = wx / l, by = -side * SEAM_DEPTH, bz = wz / l, bl = Math.hypot(bx, by, bz);
+      const nb = [Math.round((127 * bx) / bl), Math.round((127 * by) / bl), Math.round((127 * bz) / bl), 0];
+      extra.set(f, [k, k + 1]);
+      for (const [src, dst] of [[w, k], [f, k + 1]]) { Q.set(Q.subarray(src * 3, src * 3 + 3), dst * 3); N.set(nb, dst * 4); }
+      k += 2;
+    });
+    const add = [];
+    const P = (i) => [Q[i * 3], Q[i * 3 + 1], Q[i * 3 + 2]];
+    edges.forEach(({ a, c, count }) => {
+      if (count !== 1) return;
+      const [wa, fa] = extra.get(a), [wc, fc] = extra.get(c);
+      // turned outwards, the same way as the groove side's normal
+      const A = P(wa), B = P(wc), C = P(fc);
+      const u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], v = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+      const cr = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      const outward = cr[0] * N[wa * 4] + cr[1] * N[wa * 4 + 1] + cr[2] * N[wa * 4 + 2] > 0;
+      add.push(...(outward ? [wa, wc, fc, wa, fc, fa] : [wa, fc, wc, wa, fa, fc]));
+    });
+    const X = new Uint32Array(x.length + add.length);
+    X.set(x); X.set(add, x.length);
+    const out = { q: Q, n: N, x: X, outer: raw.outer, seam: nv };
+    grooved.set(raw, out);
+    return out;
+  }
+
   function makeGeometry(raw) {
     const g = new THREE.BufferGeometry();
     const n = raw.q.length / 3;
@@ -657,11 +753,25 @@
           applyVeil(sh, sink);
           // everything round the seam but the outside wall: the neck, its thread and the flat shoulder
           // ring under the cap, which lies a hair below the seam (clSkin counts it as skin, so that
-          // goes by facing up)
-          sh.vertexShader = 'attribute float clSkin; varying float vVeilSkin;\n' + sh.vertexShader.replace('vVeilY = position.y;', 'vVeilY = position.y; vVeilSkin = abs(normal.y) > 0.5 ? 0.0 : clSkin;');
+          // goes by facing up). The groove at the seam faces up too, but it is outside wall.
+          sh.vertexShader = 'attribute float clSkin; varying float vVeilSkin;\n' + sh.vertexShader.replace('vVeilY = position.y;', 'vVeilY = position.y; vVeilSkin = clGroove > 0.25 ? 1.0 : abs(normal.y) > 0.5 ? 0.0 : clSkin;');
           sh.fragmentShader = 'varying float vVeilSkin;\n' + sh.fragmentShader.replace('diffuseColor.a *= clVeilShare(vVeilY);', `if (vVeilY > clSeam - 1.0 && vVeilSkin < 0.5) diffuseColor.a *= clVeilShare(max(vVeilY, clSeam));`);
         };
         m.customProgramCacheKey = () => key() + '-n';
+      }
+      {
+        // the groove where cap meets body (seamGroove): flat colour would hide it, so it is painted
+        // the tone the render's light gives it, a deeper shade of the part's own colour
+        const lit = m.onBeforeCompile, key = m.customProgramCacheKey;
+        m.onBeforeCompile = (sh) => {
+          lit(sh);
+          sh.vertexShader = 'attribute float clGroove; varying float vClGroove;\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vClGroove = clGroove;\n#include <begin_vertex>');
+          sh.fragmentShader = 'varying float vClGroove;\n' + sh.fragmentShader.replace('outgoingLight = diffuseColor.rgb;', `
+            float clG = clamp(vClGroove * 2.0 - 1.0, 0.0, 1.0); // 0 on the wall's edge, 1 at the bottom
+            diffuseColor.rgb *= mix(vec3(1.0), max(${SEAM_TONE.toFixed(2)} * diffuseColor.rgb, vec3(${SEAM_FLOOR.toFixed(2)})), clG);
+            outgoingLight = diffuseColor.rgb;`);
+        };
+        m.customProgramCacheKey = () => key() + '-s';
       }
       this.disposables.push(m);
       return m;
@@ -1001,7 +1111,8 @@
         ['cap', P.cap, 'cap', m.seam, m.h, m.artCap, 3],
       ];
       parts.forEach(([key, part, texKey, y0, y1, art, order]) => {
-        const src = raw[key];
+        // an opaque part has the slot at the seam closed and a fine groove in its place (seamGroove)
+        const src = isClear(part) ? raw[key] : seamGroove(raw[key], key, m);
         const geo = makeGeometry(src);
         // which triangles after src.outer really are the outside skin (not bore, neck, thread, ledges)
         const skin = skinOf(src, key === 'body' ? m.body : m.cap, y0, y1, (m.shape || m.silhouette) === 'square');
@@ -1028,6 +1139,10 @@
           add(geo, [this._glass(part, true, y0, y1, sink, key), this._glass(part, false, y0, y1, sink, key)], order).userData.part = texKey;
         } else {
           paintGeometry(geo, part, y0, y1);
+          // the groove's corners take the seam's tone (_opaque): 0.5 on the wall's edge, 1 at the bottom
+          const groove = new Float32Array(src.q.length / 3);
+          if (src.seam) for (let i = src.seam; i < groove.length; i++) groove[i] = (i - src.seam) % 2 ? 1 : 0.5;
+          geo.setAttribute('clGroove', new THREE.BufferAttribute(groove, 1));
           const sink = key === 'body' && veil && veil.clVeilOn.value.y !== 0 ? veil : null; // the neck, inside a fading cap
           if (sink) geo.setAttribute('clSkin', new THREE.BufferAttribute(skinAttribute(src, skin), 1));
           add(geo, this._opaque(part, y0, y1, sink), 0).userData.part = texKey; // 'base' or 'cap': what a tap on it picks
@@ -1126,6 +1241,6 @@
 
   Preview3D.preload = (id) => loadModel(id).catch(() => {});
   // shared with the high quality renderer (js/render/hq-render.js)
-  Preview3D.internals = { loadModel, colorsOf, rangeOf, isClear, isClearMaterial, skinOf, veilOf, veilAt, TUBE_H };
+  Preview3D.internals = { loadModel, colorsOf, rangeOf, isClear, isClearMaterial, skinOf, seamGroove, veilOf, veilAt, TUBE_H };
   CL.Preview3D = Preview3D;
 })(window.CL);
