@@ -157,6 +157,29 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
   sáng quanh nút "?" hai nhịp (`.is-ping`) để khách biết chỗ xem lại. Tiếng Ả Rập lật dấu hỏi
   (`:lang(ar)`). Bấm nút không kéo nền, không bỏ chọn, không về 100% (ba chỗ lọc `.canvas-top,
   .canvas-floating-controls, .canvas-help`). Lời ở `ui.tourReplay`; icon `help` trong `icons.js` (v=9).
+- **Lớp chỉ đổi chỗ thì trượt, không mờ chồng** (4/12, `placeKey` / `layerPlaces` / `glideLayers`
+  ngay trên `render2DCanvas` trong `editor.js`): Ctrl+Z, Ctrl+Shift+Z, nút góc xoay, mức cỡ chữ vẽ
+  lại hình với lớp ở chỗ mới. Trước đây hình cũ mờ dần đè lên (`fadeNext`) nên mỗi chữ hiện hai lần
+  trong nửa giây. Giờ `render2DCanvas` so `placeKey(design)` (thiết kế bỏ chỗ, góc, cỡ của từng lớp)
+  với lần vẽ trước: bằng nhau thì đọc chỗ lớp và khung xanh đang đứng trong hình cũ rồi cho lớp mới
+  chạy từ đó về (340 ms, đổi thuộc tính `transform` theo từng khung hình; không đụng dữ liệu thiết
+  kế). Khác nhau (màu, phông, chữ, thêm/xóa) thì vẫn mờ chuyển như cũ. Bấm chuột là hạ cánh ngay
+  (`landGlide`); hình vẽ lại thì cuộc trượt cũ dừng. Chỉ ở 2D; bật giảm chuyển động thì nhảy thẳng.
+- **Vùng in nắp đều trên dưới** (4/12, `artCap` trong `containers.js` v=10): cả 12 mẫu, vùng in
+  cách đường nối đúng bằng cách đỉnh nắp (ít nhất 1,16 mm), nên khung nét đứt nằm giữa nắp. Trước
+  đó 7 mẫu lệch (SC04, SC05, SC06 chỉ in được nửa trên nắp; SC01, SS03, SS04, SS05 lệch 3 đến 11
+  đơn vị). 2D, 3D, HQ và file xuất đều đọc `artCap` nên khớp nhau. Hai mẫu Archive có chữ trên nắp
+  SC06 (`mauve-line`, `graphite-red`) đặt `y: 0.332` để chữ đứng đúng chỗ cũ, khớp ảnh Archive.
+  Thiết kế đã lưu có chữ/logo trên nắp các mẫu vừa sửa sẽ dịch theo vùng in mới (vị trí lưu theo
+  phần trăm vùng in).
+- **Hộp thoại "Lưu trước khi thoát?"** (4/12, `askLeave` trong `editor.js`, `.leave-*` trong
+  `editor.css`): trên cùng là hình cây son đang thiết kế trên nền màu riêng (`renderTight` +
+  `tintOf`, như thẻ ở Saved), câu hỏi căn giữa, hai nút bằng nhau "Không lưu" / "Lưu", "Ở lại" là
+  dòng chữ bên dưới. Dưới 440px hai nút xếp dọc, Lưu ở trên; màn hình thấp (dưới 520px) thì hình
+  thấp lại. Escape và bấm ra ngoài vẫn là Ở lại; tiêu điểm vẫn vào nút Lưu.
+- **Ô kéo màu** (4/12): nền xám khi rê chuột lên tiêu đề "Drag your own colour" lúc đang mở giờ thu
+  vào quanh tiêu đề (`.pp > summary::before`, cách 4px/6px), không còn dính sát ô màu. Ghi chú ô
+  "Saved colours" bỏ phần "Up to 8." (8 ngôn ngữ).
 
 ## Việc còn dở
 
@@ -168,9 +191,9 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
-  `lipstick-svg.js` v=59, `preview3d.js` v=103, `hq-render.js` v=138, `editor.js` v=120,
+  `lipstick-svg.js` v=59, `preview3d.js` v=103, `hq-render.js` v=138, `editor.js` v=122,
   `design.js` v=28, `pantone-picker.js` v=14, `gallery.js` v=51, `base.css` v=25, `layout.css` v=47, `pages.css` v=42,
-  `home.css` v=64, `editor.css` v=95, `dark.css` v=16.
+  `home.css` v=64, `editor.css` v=98, `dark.css` v=16.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
 - Video đầu trang chủ `assets/video/hero.mp4` giữ bản gốc (16 MB, 1080p): đã thử nén (1080p 4,3 MB,
   720p 2 MB, khớp từng khung), chủ dự án chọn giữ gốc cho đẹp (2/12). Đừng nén lại.

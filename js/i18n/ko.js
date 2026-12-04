@@ -333,7 +333,7 @@
       colourSaved: "저장됨: {code}",
       colourUnsaved: "저장 취소됨: {code}",
       savedColours: "저장한 색상",
-      savedColoursHint: "북마크를 누르면 색상이 여기에 저장됩니다. 최대 8개.",
+      savedColoursHint: "북마크를 누르면 색상이 여기에 저장됩니다.",
     },
   });
 })();

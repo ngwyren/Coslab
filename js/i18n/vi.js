@@ -341,7 +341,7 @@
       colourSaved: "Đã lưu màu: {code}",
       colourUnsaved: "Đã bỏ lưu: {code}",
       savedColours: "Màu đã lưu",
-      savedColoursHint: "Bấm dấu lưu để giữ màu ở đây. Tối đa 8 màu.",
+      savedColoursHint: "Bấm dấu lưu để giữ màu ở đây.",
     },
   });
 })();

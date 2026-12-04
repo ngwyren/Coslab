@@ -183,7 +183,7 @@
         function undo() {
           if (historyIdx > 0) {
             historyIdx--;
-            fadeNext = true; // the tube blends back instead of jumping
+            fadeNext = true; // the tube blends back instead of jumping (layers that only moved glide: glideLayers)
             design = CL.clone(history[historyIdx]);
             persistDraft();
             refreshAll();
@@ -414,13 +414,16 @@
               resolve(v);
             };
             const saveB = CL.h('button.btn.btn-primary', { type: 'button', text: t('editor.save'), onclick: () => close('save') });
-            const modal = CL.h('div.modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': t('ui.leaveTitle') },
-              CL.h('h3', { text: t('ui.leaveTitle') }),
-              CL.h('p', { text: t('ui.leaveMsg') }),
-              CL.h('div.modal-actions.leave-actions', null,
-                CL.h('button.btn.btn-ghost', { type: 'button', text: t('ui.leaveStay'), onclick: () => close('stay') }),
+            // The design itself heads the dialog, on its own tint as its card in Saved shows it. Under
+            // the question the two ways out are one even row; staying is the quiet line below them.
+            const modal = CL.h('div.modal.leave-modal', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'leaveTitle', 'aria-describedby': 'leaveMsg' },
+              CL.h('div.leave-art', { 'aria-hidden': 'true', style: { '--tint': CL.render.tintOf(design) }, html: CL.render.renderTight(design, { width: 120 }) }),
+              CL.h('h3#leaveTitle', { text: t('ui.leaveTitle') }),
+              CL.h('p#leaveMsg', { text: t('ui.leaveMsg') }),
+              CL.h('div.leave-actions', null,
                 CL.h('button.btn.btn-outline', { type: 'button', text: t('ui.leaveDiscard'), onclick: () => close('discard') }),
-                saveB));
+                saveB),
+              CL.h('button.btn.btn-ghost.leave-stay', { type: 'button', text: t('ui.leaveStay'), onclick: () => close('stay') }));
             const bd = CL.h('div.modal-backdrop', { onclick: (e) => { if (e.target === bd) close('stay'); } }, modal);
             host.replaceChildren(bd);
             release = CL.trapModal(modal, () => close('stay'));
@@ -1392,6 +1395,102 @@
           }
           return url;
         };
+        // ---- Layers that only went somewhere else glide there ----
+        // Undo and redo of a move, a turn preset, a size level: the picture is drawn again with the
+        // layers at their new places. Fading the old picture out over it (fadeNext) showed every moved
+        // layer twice for half a second. render2DCanvas() tells such a redraw by placeKey() (the design
+        // without each layer's place, turn and size), reads where the layers and the blue frame stand
+        // in the old picture (layerPlaces) and lets the new ones run from there (glideLayers).
+        let drawnKey = ''; // placeKey() of the design as it was last drawn
+        const placeKey = (d) => JSON.stringify(Object.assign({}, d, {
+          updatedAt: 0, createdAt: 0,
+          layers: (d.layers || []).map((l) => {
+            const c = Object.assign({}, l, { x: 0, y: 0, rotation: 0, free: 0, fit: 0 });
+            const own = l[l.type];
+            if (own) {
+              c[l.type] = Object.assign({}, own, l.type === 'text' ? { size: 0 } : { w: 0, h: 0, ratio: 0 });
+              // an uploaded logo can be megabytes long: its length and both ends tell two apart
+              if (typeof own.src === 'string' && own.src.length > 256) c[l.type].src = own.src.length + own.src.slice(0, 64) + own.src.slice(-64);
+            }
+            return c;
+          }),
+        }));
+        /** An element's own transform as one matrix. */
+        const affine = (el) => {
+          let m = el.ownerSVGElement.createSVGMatrix();
+          const list = el.transform.baseVal;
+          for (let i = 0; i < list.numberOfItems; i++) m = m.multiply(list.getItem(i).matrix);
+          return m;
+        };
+        const frameBox = (g) => {
+          const r = g.querySelector('.gizmo-box-main');
+          return r ? { x: Number(r.getAttribute('x')), y: Number(r.getAttribute('y')), width: Number(r.getAttribute('width')), height: Number(r.getAttribute('height')) } : null;
+        };
+        const standing = (el, box) => (box && box.width > 0 && box.height > 0 ? { m: affine(el), box: { x: box.x, y: box.y, width: box.width, height: box.height } } : null);
+        /** Where every layer of a drawn picture stands (a glide in flight: where it is right now), and the blue frame. */
+        function layerPlaces(root) {
+          const stood = { layers: new Map(), frame: null };
+          root.querySelectorAll('[data-layer]').forEach((el) => {
+            try { stood.layers.set(el.getAttribute('data-layer'), standing(el, el.getBBox())); } catch (err) {}
+          });
+          const g = root.querySelector('.cl-transform-gizmo');
+          if (g) stood.frame = { id: g.getAttribute('data-gizmo-layer'), at: standing(g, frameBox(g)) };
+          return stood;
+        }
+        let glideRun = 0, glideHome = null;
+        /** Ends a glide at once, every layer at its place (a press on the page: what it grabs is where it shows). */
+        function landGlide() {
+          if (!glideHome) return;
+          const home = glideHome;
+          glideHome = null;
+          glideRun++;
+          home();
+        }
+        function glideLayers(root, stood) {
+          // a transform as place, turn and size (layers are never skewed)
+          const parts = (m) => {
+            const sx = Math.hypot(m.a, m.b) || 1;
+            return { e: m.e, f: m.f, r: Math.atan2(m.b, m.a) * 180 / Math.PI, sx, sy: (m.a * m.d - m.b * m.c) / sx };
+          };
+          const moves = [];
+          const add = (el, from, box) => {
+            if (!from || !box || !(box.width > 0) || !(box.height > 0)) return;
+            // the new drawing laid over the old one's box: that is where it starts from
+            const fit = root.createSVGMatrix();
+            fit.a = from.box.width / box.width;
+            fit.d = from.box.height / box.height;
+            fit.e = from.box.x - fit.a * box.x;
+            fit.f = from.box.y - fit.d * box.y;
+            const p0 = parts(from.m.multiply(fit)), p1 = parts(affine(el));
+            p0.r = p1.r + ((p0.r - p1.r + 540) % 360 - 180); // the short way round
+            if (Math.abs(p0.e - p1.e) + Math.abs(p0.f - p1.f) < 0.05 && Math.abs(p0.r - p1.r) < 0.05
+              && Math.abs(p0.sx - p1.sx) + Math.abs(p0.sy - p1.sy) < 0.002) return; // it stayed
+            moves.push({ el, p0, p1, home: el.getAttribute('transform') });
+          };
+          root.querySelectorAll('[data-layer]').forEach((el) => {
+            try { add(el, stood.layers.get(el.getAttribute('data-layer')), el.getBBox()); } catch (err) {}
+          });
+          const g = root.querySelector('.cl-transform-gizmo');
+          if (g && stood.frame && stood.frame.id === g.getAttribute('data-gizmo-layer')) add(g, stood.frame.at, frameBox(g));
+          if (!moves.length) return;
+          const run = ++glideRun, MS = 340;
+          const put = (k) => moves.forEach(({ el, p0, p1 }) => {
+            const v = (key, digits) => CL.round(p0[key] + (p1[key] - p0[key]) * k, digits);
+            el.setAttribute('transform', `translate(${v('e', 3)} ${v('f', 3)}) rotate(${v('r', 3)}) scale(${v('sx', 4)} ${v('sy', 4)})`);
+          });
+          glideHome = () => moves.forEach(({ el, home }) => el.setAttribute('transform', home));
+          put(0); // before the next paint: the new picture never shows at its end first
+          let t0 = 0;
+          const step = (now) => {
+            if (run !== glideRun) return;
+            if (!t0) t0 = now;
+            const x = Math.min(1, (now - t0) / MS);
+            if (x >= 1) { landGlide(); return; }
+            put(1 - Math.pow(1 - x, 4));
+            requestAnimationFrame(step);
+          };
+          requestAnimationFrame(step);
+        }
         function render2DCanvas() {
           const holder = document.getElementById('canvasSvgHolder');
           if (!holder) return;
@@ -1412,7 +1511,13 @@
           // away, so the tube turns into its new colours instead of jumping
           const fadeThis = fadeNext;
           const oldRoot = holder.querySelector('svg.canvas-svg-root:not(.canvas-ghost)');
-          const oldSvg = fadeNext && !matchMedia('(prefers-reduced-motion: reduce)').matches && oldRoot;
+          const blend = fadeNext && !matchMedia('(prefers-reduced-motion: reduce)').matches && oldRoot;
+          // ... unless all the change did was put layers somewhere else: they glide there instead
+          const key = placeKey(design);
+          const stood = blend && activeView === '2d' && key === drawnKey ? layerPlaces(oldRoot) : null;
+          drawnKey = key;
+          glideRun++; glideHome = null; // a glide in flight ends with the picture it ran in
+          const oldSvg = stood ? null : blend;
           fadeNext = false;
           // a plain copy is enough: every renderSVG has its own uid in its ids, so the new picture's
           // gradients never change the fading one (serialising and reparsing cost ~90 ms with a big logo)
@@ -1891,6 +1996,7 @@
             });
           });
 
+          if (stood) glideLayers(svgEl, stood);
           if (activeView === '3d') show3D(fadeThis);
         }
 
@@ -3314,6 +3420,7 @@
         // Using the panel selects the text / logo again
         stepBody.addEventListener('pointerdown', reselect);
         stepBody.addEventListener('focusin', reselect);
+        root.addEventListener('pointerdown', landGlide, true);
 
         // Figma Workspace Keyboard Shortcuts (Undo/Redo, Zoom +/-/0, Space Pan, Arrow Nudge)
         let nudgePending = false;

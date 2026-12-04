@@ -333,7 +333,7 @@
       colourSaved: "已保存：{code}",
       colourUnsaved: "已取消保存：{code}",
       savedColours: "已保存的颜色",
-      savedColoursHint: "点击书签即可把颜色保存到这里，最多 8 个。",
+      savedColoursHint: "点击书签即可把颜色保存到这里。",
     },
   });
 })();

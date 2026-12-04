@@ -1402,10 +1402,14 @@
 
 /* ---------- Drag a colour → closest Pantone ---------- */
 .pp { border: 1px solid var(--fg-border); border-radius: 22px; } /* round: a pill while folded (44px tall) */
-.pp > summary { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; list-style: none; border-radius: 21px; transition: background-color 0.18s ease; }
+.pp > summary { position: relative; z-index: 0; display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 12px; font-size: 13.5px; font-weight: 600; cursor: pointer; list-style: none; border-radius: 21px; }
 /* under the pointer the header row takes a light fill, as the surface cards do (no darker rim); its
-   corners sit inside the panel's (22 - 1px rim) */
-@media (hover: hover) { .pp > summary:hover { background: var(--fg-field); } }
+   corners sit inside the panel's (22 - 1px rim). Folded, the fill is the whole pill. Open, it draws
+   in around the title (6px from the round icon on every side), so it never lies against the colour
+   field right under it. */
+.pp > summary::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 21px; background: var(--fg-field); opacity: 0; pointer-events: none; transition: opacity 0.18s ease, inset 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+@media (hover: hover) { .pp > summary:hover::before { opacity: 1; } }
+.pp[open]:not(.is-closing) > summary::before { inset: 4px 6px; border-radius: 17px; }
 .pp > summary::-webkit-details-marker { display: none; }
 .pp > summary i { width: 22px; height: 22px; border-radius: 50%; background: conic-gradient(#e4002b, #ffcd00, #00b140, #00a3e0, #753bbd, #e4002b); }
 .pp > summary:focus-visible { outline: 2px solid var(--fg-text); outline-offset: -2px; border-radius: 22px; }
@@ -1466,7 +1470,7 @@
 .pp-paste svg { width: 16px; height: 16px; }
 .pp-paste:focus-visible { outline: 2px solid var(--fg-focus); outline-offset: 2px; }
 @keyframes pp-shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
-@media (prefers-reduced-motion: reduce) { .pp-inner > *, .pp-type.is-wrong { animation: none !important; } .pp > summary i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .pp-inner > *, .pp-type.is-wrong { animation: none !important; } .pp > summary i, .pp > summary::before { transition: none; } }
 .pp-area { position: relative; height: 140px; border-radius: 10px; cursor: crosshair; touch-action: none; background-image: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent); }
 .pp-area:focus-visible { outline: 2px solid var(--fg-text); outline-offset: 2px; }
 .pp-dot { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3); pointer-events: none; }
@@ -1720,15 +1724,26 @@
   .canvas-floating-controls, .canvas-floating-controls.is-dim { transition: none; }
   .preview-3d-host.is-hiding, .canvas-floating-controls.is-dim { transform: none; }
 }
-/* three answers in the leave dialog: they wrap instead of running past the edge */
-.leave-actions { flex-wrap: wrap; }
-/* ...but a little more room keeps the longer languages (FR) on one row instead of orphaning Save */
-.modal:has(.leave-actions) { width: min(480px, 100%); }
-/* on phones three answers never fit one row: stack them full width, Save on top (DOM order and focus unchanged) */
-@media (max-width: 480px) {
-  .leave-actions { flex-direction: column-reverse; }
-  .leave-actions .btn { width: 100%; justify-content: center; }
+/* Leaving with unsaved changes (askLeave in editor.js). The design itself heads the dialog on its own
+   tint, as its card in Saved shows it; the question sits centred under it; the two ways out are one
+   even row and Stay is the quiet line below. The picture's corners follow the dialog's (32 - 12). */
+.leave-modal { width: min(392px, 100%); max-height: calc(100dvh - 40px); overflow-y: auto; padding: 12px 12px 10px; display: grid; justify-items: center; text-align: center; }
+.leave-art { width: 100%; height: 164px; display: grid; place-items: center; border-radius: 20px; background: var(--tint, var(--surface-2)); overflow: hidden; }
+.leave-art svg { display: block; width: auto; height: 136px; animation: leaveTube 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.06s backwards; }
+@keyframes leaveTube { from { opacity: 0; transform: translateY(10px) scale(0.97); } }
+.leave-modal h3 { margin: 22px 16px 6px; font-size: 19px; line-height: 1.3; letter-spacing: -0.01em; text-wrap: balance; }
+.leave-modal p { margin: 0 16px; font-size: 13.5px; text-wrap: pretty; }
+.leave-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: calc(100% - 32px); margin-top: 22px; }
+.leave-actions .btn { width: 100%; min-width: 0; padding-inline: 12px; }
+.leave-stay { --h: 38px; margin-top: 6px; }
+/* a phone: the two answers stack (the longest, FR, needs 153px each), Save on top (DOM order and focus unchanged) */
+@media (max-width: 440px) {
+  .leave-actions { grid-template-columns: 1fr; }
+  .leave-actions .btn-primary { order: -1; }
 }
+/* a low screen (a phone on its side): a shorter picture keeps every answer in view */
+@media (max-height: 520px) { .leave-art { height: 92px; } .leave-art svg { height: 76px; } .leave-modal h3 { margin-top: 14px; } .leave-actions { margin-top: 14px; } }
+@media (prefers-reduced-motion: reduce) { .leave-art svg { animation: none; } }
 /* the render dialog shrinks into the corner card (and back), so its backdrop fades for as long */
 .modal-backdrop.is-leaving:has(.hq-modal) { animation-duration: 0.34s; }
 

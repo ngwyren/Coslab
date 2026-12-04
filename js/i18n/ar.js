@@ -333,7 +333,7 @@
       colourSaved: "تم الحفظ: {code}",
       colourUnsaved: "تمت الإزالة من المحفوظة: {code}",
       savedColours: "الألوان المحفوظة",
-      savedColoursHint: "اضغط علامة الحفظ ليبقى اللون هنا. حتى 8 ألوان.",
+      savedColoursHint: "اضغط علامة الحفظ ليبقى اللون هنا.",
     },
   });
 })();

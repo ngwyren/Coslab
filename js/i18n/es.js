@@ -333,7 +333,7 @@
       colourSaved: "Guardado: {code}",
       colourUnsaved: "Quitado de los colores guardados: {code}",
       savedColours: "Colores guardados",
-      savedColoursHint: "Pulsa el marcador para guardar un color aquí. Hasta 8.",
+      savedColoursHint: "Pulsa el marcador para guardar un color aquí.",
     },
   });
 })();

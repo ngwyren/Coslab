@@ -333,7 +333,7 @@
       colourSaved: "Enregistrée : {code}",
       colourUnsaved: "Retirée des couleurs enregistrées : {code}",
       savedColours: "Couleurs enregistrées",
-      savedColoursHint: "Le signet garde une couleur ici. 8 au maximum.",
+      savedColoursHint: "Le signet garde une couleur ici.",
     },
   });
 })();

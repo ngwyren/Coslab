@@ -325,7 +325,7 @@
       colourSaved: "Saved: {code}",
       colourUnsaved: "Removed from saved colours: {code}",
       savedColours: "Saved colours",
-      savedColoursHint: "Bookmark a colour to keep it here. Up to 8.",
+      savedColoursHint: "Bookmark a colour to keep it here.",
     },
   });
 })();

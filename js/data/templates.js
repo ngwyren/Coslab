@@ -82,7 +82,7 @@
       parts: { cap: one('#844551', 'matte'), base: one('#a56e75', 'matte') },
       layers: [
         V('MAUVE', { y: 0.62, font: 'Montserrat', weight: 700, size: 40, spacing: 5, color: WHITE }),
-        T('cap', '06', { font: 'Montserrat', weight: 500, size: 18, color: '#eab8c3' }),
+        T('cap', '06', { y: 0.332, font: 'Montserrat', weight: 500, size: 18, color: '#eab8c3' }),
       ],
     },
     {
@@ -238,7 +238,7 @@
       parts: { cap: one('#53565a', 'matte'), base: one('#53565a', 'matte') },
       layers: [
         V('RED 01', { font: 'Montserrat', weight: 700, size: 40, spacing: 4, color: '#e5554f' }),
-        T('cap', '01', { font: 'Montserrat', weight: 500, size: 18, color: '#e5554f' }),
+        T('cap', '01', { y: 0.332, font: 'Montserrat', weight: 500, size: 18, color: '#e5554f' }),
       ],
     },
     {
