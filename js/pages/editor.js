@@ -2069,12 +2069,15 @@
           stepBody.classList.toggle('is-still', same);
           const keepFocus = same ? focusMark() : null;
           const wasOn = same ? onKeys() : null;
+          const wasBlend = same && step.id === 'colors' ? blendSnap() : null;
           stepBody.innerHTML = '';
           if (step.id === 'colors') buildColorStep();
           else if (step.id === 'text') buildTextStep();
           else if (step.id === 'graphics') buildLogoStep();
           stepBody.scrollTop = keepScroll;
           if (keepFocus) focusBack(keepFocus);
+          // Undo / Redo of a swap: the two colours travel back; the chosen end is the same one, so it does not pop
+          if (blendPlay(wasBlend)) stepBody.querySelectorAll('.colour-slot.is-active').forEach((el) => wasOn.add(onKey(el)));
           if (wasOn) popPicked(wasOn);
 
           // Clean Footer Navigation
@@ -2144,6 +2147,85 @@
           });
         }
 
+        // The two ends of a gradient changing places (the swap button, or Undo / Redo of it). The two
+        // cards travel to each other's place, the one coming down in front of the one going up; the bar fades from
+        // the old blend into the turned-over one, as the tube does, and its knobs glide to their
+        // mirrored places. blendSnap() notes what stands there now (as it shows, also in the middle
+        // of an earlier swap); blendPlay() runs once the panel shows the new blend and says whether
+        // the colours had changed places.
+        const SWAP_MS = 460, SWAP_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)'; // the curve of the tube's own fade
+        let swapMoves = [];
+        // a press on the bar takes a knob where it shows: the moves land first
+        const landSwap = () => { swapMoves.forEach((a) => a.finish()); swapMoves = []; };
+        function blendSnap() {
+          const el = stepBody.querySelector('.blend');
+          if (!el) return null;
+          const box = (x) => x.getBoundingClientRect();
+          return {
+            part: activePart,
+            bg: el.querySelector('.blend-bar').style.background,
+            knobs: [...el.querySelectorAll('.blend-handle, .blend-mid')].map(box),
+            ends: [...el.querySelectorAll('.colour-slot[data-slot]')].map((s) => ({
+              code: s.dataset.code,
+              card: box(s.parentNode),
+              dot: box(s.querySelector('i')),
+              name: box(s.querySelector('strong')),
+              fade: Number(getComputedStyle(s.querySelector('strong')).opacity),
+            })),
+          };
+        }
+        function blendPlay(was, pressed) {
+          const el = stepBody.querySelector('.blend');
+          if (!was || !el || was.part !== activePart) return false;
+          const slots = [...el.querySelectorAll('.colour-slot[data-slot]')];
+          if (slots.length !== 2 || was.ends.length !== 2) return false;
+          const swapped = slots[0].dataset.code !== slots[1].dataset.code
+            && slots[0].dataset.code === was.ends[1].code && slots[1].dataset.code === was.ends[0].code;
+          if (!swapped && !pressed) return false;
+          swapMoves.forEach((a) => a.cancel()); // measured below at rest; the new moves start where the old ones were
+          swapMoves = [];
+          if (!el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return swapped;
+          const run = (node, frames) => { swapMoves.push(node.animate(frames, { duration: SWAP_MS, easing: SWAP_EASE })); };
+          const px = (v) => CL.round(v, 2);
+
+          const bar = el.querySelector('.blend-bar');
+          if (was.bg && was.bg !== bar.style.background) {
+            // under the older ghosts (they hold what showed before this blend), at most two
+            const older = bar.querySelectorAll('.blend-ghost');
+            if (older.length >= 2) older[older.length - 1].remove();
+            const ghost = CL.h('i.blend-ghost', { 'aria-hidden': 'true' });
+            ghost.style.background = was.bg;
+            bar.prepend(ghost);
+            ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: SWAP_MS, easing: SWAP_EASE, fill: 'forwards' }).onfinish = () => ghost.remove();
+          }
+          [...el.querySelectorAll('.blend-handle, .blend-mid')].forEach((k, n) => {
+            const dy = was.knobs[n] ? was.knobs[n].top - k.getBoundingClientRect().top : 0;
+            if (Math.abs(dy) > 0.5) run(k, [{ translate: `0 ${px(dy)}px` }, { translate: '0 0' }]);
+          });
+          if (!swapped) return false;
+
+          // sampled along the way, so the side step and the size follow the travel itself
+          const SAMPLES = 10;
+          const along = (fn) => Array.from({ length: SAMPLES + 1 }, (_, k) => fn(k / SAMPLES, Math.sin(Math.PI * k / SAMPLES)));
+          // The whole card travels with its colour (swatch, code and buttons): each card slides from
+          // where its colour stood to its own place, the one coming down in front, a touch larger,
+          // stepping aside a little so the two pass each other.
+          slots.forEach((slot, j) => {
+            const from = was.ends[1 - j]; // this card's colour stood in the other card
+            const wrap = slot.parentNode, c = wrap.getBoundingClientRect();
+            const dx = from.card.left - c.left, dy = from.card.top - c.top;
+            const front = dy < 0 ? 1 : -1;
+            run(wrap, along((p, arc) => ({
+              transform: `translate(${px(dx * (1 - p) + front * 4 * arc)}px, ${px(dy * (1 - p))}px) scale(${CL.round(1 + front * 0.03 * arc, 3)})`,
+              zIndex: front > 0 ? 3 : 2,
+              boxShadow: `0 ${px(8 * arc)}px ${px(20 * arc)}px rgba(0, 0, 0, ${CL.round((front > 0 ? 0.16 : 0.06) * arc, 3)})`,
+              borderRadius: '10px',
+              backgroundColor: 'var(--fg-bg)', // solid while it travels: the two cards pass over each other
+            })));
+          });
+          return true;
+        }
+
         function buildColorStep() {
           const curPart = design.parts[activePart] || (design.parts[activePart] = { fill: CL.pantone.fillFor(CL.pantone.byCode.get('7418 C')), finish: 'matte' });
           const surface = curPart.surface || 'solid';
@@ -2183,10 +2265,12 @@
 
           // 0. Ready-made colour pairings (cap + body in one tap), taken from the Archive designs
           const same = (a, b) => ['cap', 'base'].every((k) => (a[k].surface || 'solid') === (b[k].surface || 'solid') && CL.pantone.describeFill(a[k].fill) === CL.pantone.describeFill(b[k].fill));
+          const comboParts = [];
           const comboRow = CL.h('div.combo-grid', null,
             COMBOS.map((id) => {
               const preview = CL.templates.createDesign(id, design.model);
               preview.layers = [];
+              comboParts.push(preview.parts);
               const on = same(preview.parts, design.parts);
               return CL.h('button.surface-card' + (on ? '.is-active' : ''), {
                 type: 'button',
@@ -2206,9 +2290,17 @@
             })
           );
 
+          // which pairing the design is now, read again after a change made in place (the swap)
+          const syncCombos = () => [...comboRow.children].forEach((card, k) => {
+            const on = same(comboParts[k], design.parts);
+            card.classList.toggle('is-active', on);
+            card.setAttribute('aria-pressed', String(on));
+          });
+
           // Solid or gradient. Clear / shimmer looks come from the ready-made designs and stay
           // until the customer switches kind.
-          const visible = colours[0].code === 'Clear' ? colours[1] : colours[0];
+          // (read when used: a swap changes which colour is the bottom one without drawing the panel again)
+          const visible = () => (colours[0].code === 'Clear' ? colours[1] : colours[0]);
           const modeRow = CL.h('div.fg-seg', { role: 'radiogroup', 'aria-label': t('ui.colourStyle') },
             [['solid', t('ui.solid')], ['gradient', t('ui.gradient')]].map(([id, label]) => CL.h('button.fg-seg-btn' + (id === mode ? '.is-active' : ''), {
               type: 'button',
@@ -2229,7 +2321,7 @@
                   curPart.fill = toLinear(c, c);
                   curPart.surface = 'clear-gradient';
                 } else {
-                  curPart.fill = toSolid(visible.code === 'Clear' ? CL.pantone.byCode.get('White') : visible);
+                  curPart.fill = toSolid(visible().code === 'Clear' ? CL.pantone.byCode.get('White') : visible());
                   curPart.surface = 'solid';
                 }
                 colorSlot = 0;
@@ -2402,6 +2494,7 @@
             // when the knobs are close; a press on the bar beside a knob takes it too.
             bar.addEventListener('pointerdown', (e) => {
               if (e.button) return;
+              landSwap();
               const els = bar.classList.contains('is-tight') ? handles : [...handles, midHandle];
               let best = 0, bestD = Infinity;
               els.forEach((el, k) => {
@@ -2410,12 +2503,14 @@
               });
               startDrag(best, els[best], e, e.target === bar);
             });
+            bar._paint = paint; // the swap paints the bar again in place
             paint();
             return bar;
           };
+          const blendBar = twoColour ? blendSlider() : null;
           const slotSwitch = twoColour
             ? CL.h('div.blend', null,
-                blendSlider(),
+                blendBar,
                 CL.h('div.blend-ends', { role: 'radiogroup', 'aria-label': t('ui.colourToChange') },
                   [1, 0].map((i) => CL.h('div.colour-slot-wrap', null,
                     CL.h('button.colour-slot' + (colorSlot === i ? '.is-active' : ''), {
@@ -2425,29 +2520,70 @@
                       'aria-checked': String(colorSlot === i),
                       onclick: () => chooseSlot(i),
                     },
-                      CL.h('i', { style: { background: swatch(colours[i]) } }),
+                      CL.h('i'),
                       CL.h('span', { text: END[i] }),
-                      CL.h('strong', { text: CL.pantone.label(colours[i]) })
+                      CL.h('strong')
                     ),
-                    colourBtns(colours[i])))),
+                    // copy and bookmark read their end's colour when pressed, so they stay when the ends
+                    // change places; paste puts a copied colour on this end
+                    CL.copyColourBtn(() => colours[i]), CL.pasteColourBtn({ take: (p) => pasteEnd(i, p) }), CL.saveColourBtn(() => colours[i])))),
                 CL.h('button.icon-btn.sm', {
                   type: 'button',
                   title: t('ui.swap'),
                   'aria-label': t('ui.swap'),
                   html: CL.icon('flipV'),
-                  // the midpoint turns over with the colours, so the blend is the same one upside down
-                  // the stops mirror too (0.3-1 becomes 0-0.7), so a moved range turns over with it
-                  onclick: () => {
-                    settle();
-                    const [a, b] = liveRange();
-                    const f = toLinear(colours[1], colours[0], 1 - CL.render.midOf(curPart.fill));
-                    f.stops[0].o = CL.round(1 - b, 2);
-                    f.stops[1].o = CL.round(1 - a, 2);
-                    curPart.fill = f;
-                    commit();
-                  },
+                  onclick: (e) => swapEnds(e.currentTarget),
                 }))
             : null;
+          // What each end's card shows: its swatch, its code, and its buttons. Transparent has no code
+          // to copy or keep, so only paste is left there (.is-clear, editor.css).
+          const syncEnds = () => slotSwitch.querySelectorAll('.colour-slot-wrap').forEach((wrap) => {
+            const slot = wrap.firstElementChild, c = colours[Number(slot.dataset.slot)];
+            slot.dataset.code = c.code;
+            slot.querySelector('i').style.background = swatch(c);
+            // the chosen card's frame takes its colour (none for Transparent: the usual frame)
+            if (c.code === 'Clear') slot.style.removeProperty('--c'); else slot.style.setProperty('--c', c.screen);
+            slot.querySelector('strong').textContent = CL.pantone.label(c);
+            wrap.classList.toggle('is-clear', c.code === 'Clear');
+            wrap.querySelectorAll('.copy-colour, .save-colour').forEach((btn) => btn._sync());
+          });
+          if (slotSwitch) syncEnds();
+          // a pasted colour goes on its end, which becomes the chosen one (as a tap on a swatch would leave it)
+          const pasteEnd = (i, p) => {
+            CL.toast(t('ui.colourPasted', { code: CL.pantone.label(p) }));
+            if (colours[i].code === p.code) return chooseSlot(i); // the same colour: nothing to undo
+            settle(); colorSlot = i; setColour(p); commit();
+          };
+          // The two ends change places. The midpoint turns over with the colours, so the blend is the
+          // same one upside down; the stops mirror too (0.3-1 becomes 0-0.7), so a moved range turns
+          // over with it. Done in place, as choosing an end is: the button stays the one under the
+          // pointer (drawn anew it lost its hover for a moment) and the colours can travel (blendPlay).
+          let turning = null;
+          const swapEnds = (btn) => {
+            settle();
+            const [a, b] = liveRange();
+            const f = toLinear(colours[1], colours[0], 1 - CL.render.midOf(curPart.fill));
+            f.stops[0].o = CL.round(1 - b, 2);
+            f.stops[1].o = CL.round(1 - a, 2);
+            const stood = blendSnap(), was = onKeys(), keepScroll = stepBody.scrollTop;
+            hideColourTip(true); // the kept colours are drawn again: a tip over one goes with it
+            curPart.fill = f;
+            colours.reverse();
+            pushHistory(); syncPartChips(); fadeNext = true; render2DCanvas();
+            syncEnds(); blendBar._paint(); syncCombos(); showTools(colours[colorSlot]);
+            stepBody.scrollTop = keepScroll;
+            // the chosen end is still the chosen end: its new colour arrives, the card does not pop
+            was.add(onKey(slotSwitch.querySelector('.colour-slot.is-active')));
+            popPicked(was);
+            blendPlay(stood, true);
+            // the icon flips over top to bottom (a half turn about its middle line): it reads the same
+            // upside down, so it ends as it began. Pressed again while flipping, it flips once more.
+            const ico = btn.firstElementChild;
+            if (!ico || !ico.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            if (turning) turning.cancel();
+            turning = ico.animate([{ transform: 'perspective(40px) rotateX(0deg)' }, { transform: 'perspective(40px) rotateX(180deg)' }], { duration: SWAP_MS, easing: SWAP_EASE });
+            turning.onfinish = () => { turning = null; };
+          };
           // 4. Pantone palette (grouped); a chip sets the whole colour, or the active slot of a gradient
           const setColour = (p) => {
             settle();
@@ -2479,7 +2615,7 @@
           // a solid body turned clear: the colour it had becomes the lip colour inside, unless one is chosen already
           const makeBodyClear = () => {
             settle();
-            const keep = ['White', 'Clear'].includes(visible.code) ? null : visible;
+            const keep = ['White', 'Clear'].includes(visible().code) ? null : visible();
             if (keep && !curPart.product) curPart.product = { color: keep.screen, pantone: keep.code };
             CL.pantone.normalizeDesign(design);
             curPart.fill = toLinear(CLEAR, CLEAR);
@@ -2491,6 +2627,7 @@
             const noneOn = !!(cur && cur.code === 'Clear');
             const noneDot = colourTip(CL.h('button.dot.dot-none' + (noneOn ? '.is-active' : ''), {
               type: 'button',
+              'data-code': 'Clear',
               'aria-label': productMode ? t('ui.lipNone') : t('ui.transparent'),
               'aria-pressed': String(noneOn),
               onclick: () => {
@@ -2515,7 +2652,7 @@
               CL.pantone.LIST.filter((p) => (p.group === 'tint' || p.group === 'pack') && p.code !== 'Clear' && !(productMode && p.material)).map((p) => {
                 const on = !!(cur && cur.code === p.code);
                 return colourTip(CL.h('button.dot' + (on ? '.is-active' : ''), {
-                  type: 'button', 'aria-label': label(p), 'aria-pressed': String(on),
+                  type: 'button', 'data-code': p.code, 'aria-label': label(p), 'aria-pressed': String(on),
                   style: { '--c': p.screen },
                   onclick: () => pick(p),
                 }), p);
@@ -2534,10 +2671,22 @@
             Object.keys(set).forEach((k) => { set[k].dataset.flip = k; });
             return set;
           };
-          let tools = toolsFor(current);
+          const tools = toolsFor(current);
+          // The tools turn to another colour of the same panel (the other end, or the ends changed
+          // places). The swatches stay and only move their ring, which eases over; the kept colours
+          // and the picker are built again.
+          const showTools = (cur) => {
+            tools.palette.querySelectorAll('.dot').forEach((d) => {
+              const on = d.dataset.code === cur.code;
+              d.classList.toggle('is-active', on);
+              d.setAttribute('aria-pressed', String(on));
+            });
+            const next = { saved: makeSaved(cur), picker: makePicker(cur) };
+            Object.keys(next).forEach((k) => { next[k].dataset.flip = k; tools[k].replaceWith(next[k]); tools[k] = next[k]; });
+          };
           const chooseSlot = (i) => {
             if (i === colorSlot) return;
-            hideColourTip(true); // the dots are replaced: their tip goes with them
+            hideColourTip(true); // the kept colours are drawn again: a tip over one goes with it
             const was = onKeys(), keepScroll = stepBody.scrollTop;
             colorSlot = i;
             slotSwitch.querySelectorAll('[data-slot]').forEach((el) => {
@@ -2545,9 +2694,7 @@
               el.classList.toggle('is-active', on);
               el.setAttribute('aria-checked', String(on));
             });
-            const next = toolsFor(colours[i]);
-            Object.keys(next).forEach((k) => tools[k].replaceWith(next[k]));
-            tools = next;
+            showTools(colours[i]);
             stepBody.scrollTop = keepScroll;
             popPicked(was);
           };

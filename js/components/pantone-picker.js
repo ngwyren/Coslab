@@ -93,6 +93,53 @@
     document.querySelectorAll('.save-colour, .saved-colours').forEach((el) => { if (el._sync) el._sync(e.detail); });
   });
 
+  /* ---- A colour written as text: a Pantone code ("7416 C", "7416c", "Pantone 186") or a HEX
+     ("#e5554f", "e5554f"). `allowed(entry)` says which codes may be used where it is read. ---- */
+  const findCode = (s, allowed) => {
+    const q = s.replace(/^pantone\s*/i, '').replace(/\s+/g, ' ').trim().toUpperCase();
+    if (!q) return null;
+    const tries = [q, q + ' C', q.replace(/^(\d+)\s*([A-Z]+)$/, '$1 $2')];
+    for (const p of CL.pantone.LIST) if (tries.includes(p.code.toUpperCase()) && allowed(p)) return p;
+    return null;
+  };
+  /** { p }: a code we know · { hex }: a HEX colour · null: neither */
+  const readColour = (text, allowed) => {
+    const s = String(text || '').slice(0, 64).trim();
+    if (!s) return null;
+    const hex = s.replace(/^#/, '');
+    if (s.startsWith('#') && /^([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex)) return { hex };
+    const p = findCode(s, allowed);
+    if (p) return { p };
+    if (/^[0-9a-f]{6}$/i.test(hex)) return { hex };
+    return null;
+  };
+  const fullHex = (h) => '#' + (h.length === 3 ? h.replace(/./g, '$&$&') : h).toLowerCase();
+
+  /** A small button that puts a copied colour where it stands: what the clipboard holds (a Pantone
+      code or a HEX) when the browser lets the page read it, else the code last copied with a copy
+      button here. take(entry) uses the colour; with nothing to paste, a line says so. */
+  CL.pasteColourBtn = function ({ ink = false, materials = !ink, take }) {
+    const btn = CL.h('button.icon-btn.sm.paste-colour', {
+      type: 'button', title: t('ui.pasteHere'), 'aria-label': t('ui.pasteHere'), html: CL.icon('paste'),
+      onclick: async (e) => {
+        e.stopPropagation();
+        const tries = [];
+        // The clipboard is read without a question when the browser has said yes before, and is
+        // asked for only when the Studio has no copied code of its own to offer.
+        let state = '';
+        try { state = (await navigator.permissions.query({ name: 'clipboard-read' })).state; } catch (err) { /* this browser asks in its own way */ }
+        if (navigator.clipboard && navigator.clipboard.readText && window.isSecureContext && (state === 'granted' || (!CL.copiedColour && state !== 'denied'))) {
+          try { tries.push(await navigator.clipboard.readText()); } catch (err) { /* not allowed: the Studio's own copy is left */ }
+        }
+        tries.push(CL.copiedColour);
+        const p = tries.map((s) => s && CL.PantonePicker.read(s, ink, materials)).find(Boolean);
+        if (!btn.isConnected) return; // the panel was drawn again meanwhile
+        if (p) take(p); else CL.toast(t('ui.nothingToPaste'), 'info');
+      },
+    });
+    return btn;
+  };
+
   /**
    * value: current Pantone entry · ink: print colour (text) or material
    * materials: may pick clear / white plastic (packaging parts yes, the lip colour inside no)
@@ -198,30 +245,14 @@
 
     paint();
 
-    // a typed colour: a Pantone code ("7416 C", "7416c", "Pantone 186") or a HEX ("#e5554f")
+    // a typed colour: a Pantone code ("7416 C", "7416c", "Pantone 186") or a HEX ("#e5554f"), see readColour
     const typed = CL.h('input.pp-type', {
       type: 'text', spellcheck: false, autocomplete: 'off', enterkeyhint: 'done',
       placeholder: t('ui.typeColour'), 'aria-label': t('ui.typeColour'),
     });
     const typedDot = CL.h('i.pp-type-dot', { 'aria-hidden': 'true' });
-    function findCode(s) {
-      const q = s.replace(/^pantone\s*/i, '').replace(/\s+/g, ' ').trim().toUpperCase();
-      if (!q) return null;
-      const tries = [q, q + ' C', q.replace(/^(\d+)\s*([A-Z]+)$/, '$1 $2')];
-      for (const p of CL.pantone.LIST) if (tries.includes(p.code.toUpperCase()) && allowed(p)) return p;
-      return null;
-    }
-    function readTyped() {
-      const s = typed.value.trim();
-      if (!s) return null;
-      const hex = s.replace(/^#/, '');
-      if (s.startsWith('#') && /^([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex)) return { hex };
-      const p = findCode(s);
-      if (p) return { p };
-      if (/^[0-9a-f]{6}$/i.test(hex)) return { hex };
-      return null;
-    }
-    const full = (h) => '#' + (h.length === 3 ? h.replace(/./g, '$&$&') : h).toLowerCase();
+    const readTyped = () => readColour(typed.value, allowed);
+    const full = fullHex;
     typed.addEventListener('input', () => {
       const r = readTyped();
       typed.classList.remove('is-wrong');
@@ -256,7 +287,7 @@
     // A colour code copied in the Studio (the copy buttons) comes back here as a paste button
     const pasteBtn = CL.h('button.pp-paste', { type: 'button', hidden: true });
     const showPaste = (c) => {
-      const p = c && findCode(c);
+      const p = c && findCode(c, allowed);
       pasteBtn.hidden = !p;
       if (!p) return;
       pasteBtn.dataset.code = p.code;
@@ -342,6 +373,14 @@
   /** May this entry be used here? Never Transparent (it has its own swatch); print (`ink`) takes no
       packaging material and a part takes no print ink; without `materials` (the lip colour) no
       plastic either. The Studio's saved colours go by the same rule. */
+  /** The entry a written colour stands for where it is pasted: the code itself, or the closest
+      code to a HEX; null when the text is neither, or names a code that may not be used there. */
+  CL.PantonePicker.read = (text, ink = false, materials = !ink) => {
+    const allowed = (p) => CL.PantonePicker.usable(p, ink, materials);
+    const r = readColour(text, allowed);
+    return !r ? null : r.p || CL.pantone.closest(fullHex(r.hex), 7, { ink }).filter(allowed)[0] || null;
+  };
+
   CL.PantonePicker.usable = (p, ink, materials) =>
     !!p && p.code !== 'Clear' && !(p.special && (p.material ? ink : !ink)) && !(p.material && !materials);
 })(window.CL);

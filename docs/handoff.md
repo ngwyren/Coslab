@@ -214,6 +214,15 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
   ảnh mới mờ dần vào, việc nặng đợi `SWITCH_MS` (260 ms) cho viên chọn trượt xong; cuối render dò
   tia thì thay ngay không mờ (canvas dò tia trắng đi đúng lúc đó). Phần trống quanh ảnh lấy màu
   giấy nền của ảnh (`job.paper`), nên theme tối không còn hai dải đen bên ảnh.
+- **Hai đầu gradient** (4/12): nút đổi Top / Bottom làm tại chỗ (`swapEnds`, không vẽ lại panel): cả
+  hai ô màu trượt sang chỗ nhau (`blendSnap` / `blendPlay`, ô đi xuống ở trên), thanh blend mờ từ
+  màu cũ sang, núm trượt về chỗ mới, icon ⇅ lật dọc; Undo / Redo cũng chạy như vậy. Mỗi ô có ba nút
+  cùng hàng: chép · dán · lưu (`CL.pasteColourBtn`: đọc clipboard nếu trình duyệt cho, không thì lấy
+  mã vừa chép trong Studio; nhận mã Pantone hoặc HEX → mã gần nhất). Ô đang chọn có viền theo màu
+  của nó; vòng chọn của ô màu trong bảng cũng theo màu đó.
+- **Zoom trong hộp render** (4/12): lăn chuột / chụm hai ngón về phía con trỏ, kéo để xem, nút − % +
+  ở góc ảnh, phím + - 0, nhấp đúp 100% ↔ 250%; chạy cả lúc đang render và khi đổi chất lượng
+  (`zoomable` trong `hq-render.js`, ảnh nằm trong lớp `.hq-pics`).
 
 ## Việc còn dở
 
@@ -225,9 +234,9 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
-  `lipstick-svg.js` v=59, `preview3d.js` v=103, `hq-render.js` v=139, `editor.js` v=124,
-  `design.js` v=28, `pantone-picker.js` v=14, `gallery.js` v=51, `base.css` v=25, `layout.css` v=47, `pages.css` v=42,
-  `home.css` v=64, `editor.css` v=100, `dark.css` v=16.
+  `lipstick-svg.js` v=59, `preview3d.js` v=103, `hq-render.js` v=140, `editor.js` v=130,
+  `design.js` v=28, `pantone-picker.js` v=15, `gallery.js` v=51, `base.css` v=25, `layout.css` v=47, `pages.css` v=42,
+  `home.css` v=64, `editor.css` v=105, `dark.css` v=17.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
 - Video đầu trang chủ `assets/video/hero.mp4` giữ bản gốc (16 MB, 1080p): đã thử nén (1080p 4,3 MB,
   720p 2 MB, khớp từng khung), chủ dự án chọn giữ gốc cho đẹp (2/12). Đừng nén lại.

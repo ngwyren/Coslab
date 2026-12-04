@@ -1282,7 +1282,7 @@
   }
   /** Leave the dialog: a running or finished render goes on in the corner. */
   function toDock() {
-    const from = dialogEl && dialogEl.querySelector('.hq-modal'), stage = from && from.querySelector('.hq-stage');
+    const from = dialogEl && dialogEl.querySelector('.hq-modal'), stage = from && from.querySelector('.hq-pics');
     const ghost = job && ghostOf(job.canvas);
     showDialog(false);
     if (job && job.state !== 'failed') {
@@ -1298,6 +1298,110 @@
     showDialog(true);
     if (thumb && ghost) thumb.replaceChildren(ghost);
     morph(from, dialogEl && dialogEl.querySelector('.hq-modal'));
+  }
+
+  /* ---- zoom on the dialog's picture: wheel or pinch toward the pointer, drag to look around, the
+     − / % / + pill, keys + - 0, double click 100% <-> 250%. It glides as the Studio's canvas does
+     (zoom by ratios, eased each frame), and keeps going while the picture is traced and when the
+     quality changes. No will-change, so the picture is drawn sharp at every size. ---- */
+  const ZOOM_MAX = 6, ZOOM_STEP = 1.5;
+  function zoomable(stage, pics, onKeys) {
+    let z = 1, x = 0, y = 0, goal = null, raf = 0;
+    const lvl = CL.h('button.hq-zoom-level', { type: 'button', title: t('ui.zoomReset'), 'aria-label': t('ui.zoomReset'), onclick: () => to(1, 0, 0) });
+    const outB = CL.h('button.icon-btn.sm', { type: 'button', title: t('ui.zoomOut'), 'aria-label': t('ui.zoomOut'), html: CL.icon('zoomOut'), onclick: () => by(1 / ZOOM_STEP) });
+    const inB = CL.h('button.icon-btn.sm', { type: 'button', title: t('ui.zoomIn'), 'aria-label': t('ui.zoomIn'), html: CL.icon('zoomIn'), onclick: () => by(ZOOM_STEP) });
+    const pill = CL.h('div.hq-zoom', null, outB, lvl, inB);
+    const clamp = (nz, nx, ny) => {
+      const r = stage.getBoundingClientRect(), mx = (nz - 1) * r.width / 2, my = (nz - 1) * r.height / 2;
+      return [nz, Math.max(-mx, Math.min(mx, nx)), Math.max(-my, Math.min(my, ny))];
+    };
+    const apply = () => {
+      pics.style.transform = z === 1 && !x && !y ? '' : `translate(${CL.round(x, 2)}px, ${CL.round(y, 2)}px) scale(${CL.round(z, 4)})`;
+      const g = goal ? goal[0] : z;
+      lvl.textContent = Math.round(g * 100) + '%';
+      outB.setAttribute('aria-disabled', String(g <= 1.001));
+      inB.setAttribute('aria-disabled', String(g >= ZOOM_MAX - 0.001));
+      stage.classList.toggle('is-zoomed', g > 1.001);
+    };
+    const frame = () => {
+      raf = 0;
+      if (!goal) return;
+      const k = 0.25, lz = Math.log(z) + (Math.log(goal[0]) - Math.log(z)) * k;
+      z = Math.exp(lz); x += (goal[1] - x) * k; y += (goal[2] - y) * k;
+      if (Math.abs(z - goal[0]) < 0.001 && Math.abs(x - goal[1]) < 0.3 && Math.abs(y - goal[2]) < 0.3) { [z, x, y] = goal; goal = null; }
+      apply();
+      if (goal) raf = requestAnimationFrame(frame);
+    };
+    const to = (nz, nx, ny, now) => {
+      goal = clamp(Math.max(1, Math.min(ZOOM_MAX, nz)), nx, ny);
+      if (now || matchMedia('(prefers-reduced-motion: reduce)').matches) { [z, x, y] = goal; goal = null; apply(); return; }
+      apply();
+      if (!raf) raf = requestAnimationFrame(frame);
+    };
+    // zoom by a ratio about a point of the stage (from its centre), so that point stays put
+    const by = (f, px = 0, py = 0) => {
+      const [gz, gx, gy] = goal || [z, x, y];
+      const nz = Math.max(1, Math.min(ZOOM_MAX, gz * f)), r = nz / gz;
+      to(nz, px - (px - gx) * r, py - (py - gy) * r);
+    };
+    const at = (e) => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2]; };
+    stage.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const d = Math.max(-140, Math.min(140, e.deltaMode ? e.deltaY * 33 : e.deltaY));
+      by(Math.exp(-d * (e.ctrlKey ? 0.012 : 0.0024)), ...at(e));
+    }, { passive: false });
+    // drag to look around; two fingers pinch
+    const pts = new Map();
+    let last = null, pinch = null;
+    stage.addEventListener('pointerdown', (e) => {
+      if (e.button || e.target.closest('.hq-zoom')) return;
+      pts.set(e.pointerId, [e.clientX, e.clientY]);
+      stage.setPointerCapture(e.pointerId);
+      if (goal) { [z, x, y] = goal; goal = null; apply(); }
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z }; }
+      last = [e.clientX, e.clientY];
+      if (z > 1) stage.classList.add('is-panning');
+    });
+    stage.addEventListener('pointermove', (e) => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (pinch && pts.size === 2) {
+        const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
+        const mid = at({ clientX: (a[0] + b[0]) / 2, clientY: (a[1] + b[1]) / 2 });
+        const nz = Math.max(1, Math.min(ZOOM_MAX, pinch.z * d / pinch.d)), r = nz / z;
+        [z, x, y] = clamp(nz, mid[0] - (mid[0] - x) * r, mid[1] - (mid[1] - y) * r);
+        apply();
+        return;
+      }
+      if (z <= 1 || !last) return;
+      [z, x, y] = clamp(z, x + e.clientX - last[0], y + e.clientY - last[1]);
+      last = [e.clientX, e.clientY];
+      apply();
+    });
+    const up = (e) => {
+      pts.delete(e.pointerId);
+      if (pts.size < 2) pinch = null;
+      last = pts.size ? [...pts.values()][0] : null;
+      if (!pts.size) stage.classList.remove('is-panning');
+    };
+    stage.addEventListener('pointerup', up);
+    stage.addEventListener('pointercancel', up);
+    stage.addEventListener('dblclick', (e) => {
+      if (e.target.closest('.hq-zoom')) return;
+      const [gz] = goal || [z];
+      if (gz > 1.001) to(1, 0, 0); else by(2.5, ...at(e));
+    });
+    onKeys((e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea')) return;
+      if (e.key === '+' || e.key === '=') by(ZOOM_STEP);
+      else if (e.key === '-' || e.key === '_') by(1 / ZOOM_STEP);
+      else if (e.key === '0') to(1, 0, 0);
+      else return;
+      e.preventDefault();
+    });
+    apply();
+    pill.hidden = true;
+    return { pill, show: (on) => { pill.hidden = !on; } };
   }
 
   /* ---- dialog ---- */
@@ -1322,7 +1426,8 @@
     mode = 'dialog';
     CL.Preview3D.hold = true; // the live 3D view behind the dialog stops drawing
     dialogOpener = document.activeElement;
-    const stage = CL.h('div.ex-preview.hq-stage');
+    const pics = CL.h('div.hq-pics');
+    const stage = CL.h('div.ex-preview.hq-stage', null, pics);
     const bar = CL.h('i.hq-bar-fill');
     const status = CL.h('p.hq-status', { 'aria-live': 'polite' });
     const saveBtn = CL.h('button.btn.btn-primary', { type: 'button', html: CL.icon('download') + `<span>${t('ui.savePng')}</span>`, onclick: savePng });
@@ -1354,6 +1459,8 @@
         status,
         CL.h('div.modal-actions', null, stopBtn, bgBtn, saveBtn)));
     const bd = CL.h('div.modal-backdrop', { onclick: (e) => { if (e.target === bd) toDock(); } }, modal);
+    const zoom = zoomable(stage, pics, (fn) => modal.addEventListener('keydown', fn));
+    stage.append(zoom.pill);
     let shown = false; // the dialog has been drawn once: from then on a new picture fades in
     bd._sync = () => {
       if (!job) return;
@@ -1370,14 +1477,15 @@
       // where the picture does not fill the stage (phones show all of it, with room at the sides),
       // the room around it is its own backdrop paper: no dark bars beside a light picture
       stage.style.background = pic ? job.paper : '';
-      if (!pic) stage.replaceChildren();
-      else if (pic.parentNode !== stage) {
-        const top = stage.lastElementChild;
+      zoom.show(!!pic);
+      if (!pic) pics.replaceChildren();
+      else if (pic.parentNode !== pics) {
+        const top = pics.lastElementChild;
         if (shown && pic === job.canvas && !(top && top === job.live) && pic.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-          stage.append(pic);
+          pics.append(pic);
           pic.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' })
             .finished.then(() => { while (pic.previousElementSibling) pic.previousElementSibling.remove(); }, () => {});
-        } else stage.replaceChildren(pic);
+        } else pics.replaceChildren(pic);
       }
       shown = true;
       paintBar(bar);

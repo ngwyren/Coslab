@@ -1507,9 +1507,11 @@
 .dots { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; }
 .dot { position: relative; aspect-ratio: 1; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); transition: box-shadow 0.2s ease, scale 0.25s var(--ease-ps5); }
 .dot:hover { transform: scale(1.06); }
-.dot.is-active { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12), 0 0 0 2px var(--fg-bg), 0 0 0 4px var(--fg-text); }
+/* the chosen swatch: a ring in its own colour around a thin gap (a faint edge keeps a white ring seen) */
+.dot.is-active { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12), 0 0 0 2px var(--fg-bg), 0 0 0 4px var(--c, var(--fg-text)), 0 0 0 4.5px rgba(0, 0, 0, 0.1); }
 .dot:focus-visible { outline: 2px solid var(--fg-focus); outline-offset: 4px; }
 .blend .colour-slot { padding: 6px 10px; }
+.blend .colour-slot.is-active { border-color: var(--c, var(--fg-text)); }
 
 
 /* Step bar as one rounded island */
@@ -1569,6 +1571,9 @@
 /* where these overlap, the knob nearest the press wins (blendSlider); stops very close together win
    over the diamond, which then moves with the keys only */
 .blend-bar.is-tight .blend-mid { pointer-events: none; }
+/* the blend the bar showed before its ends changed places lies over the new one and fades away
+   (blendPlay in editor.js): under the knobs, with the bar's own rim, so the rim stays put */
+.blend-ghost { position: absolute; inset: 0; border-radius: inherit; box-shadow: inherit; pointer-events: none; }
 @media (pointer: coarse) {
   .blend { grid-template-columns: 44px minmax(0, 1fr) auto; }
   .blend-bar { min-height: 120px; }
@@ -1637,7 +1642,18 @@
 
 /* High quality render dialog */
 /* the render fills its side of the dialog edge to edge (the saved PNG keeps its full frame) */
-.hq-stage { background: #f0f0f0; padding: 0; overflow: hidden; display: block; }
+.hq-stage { background: #f0f0f0; padding: 0; overflow: hidden; display: block; touch-action: none; }
+/* the pictures zoom and move as one layer (hq-render.js zoomable) */
+.hq-pics { position: absolute; inset: 0; transform-origin: 50% 50%; }
+.hq-stage.is-zoomed { cursor: grab; }
+.hq-stage.is-panning { cursor: grabbing; }
+.hq-zoom { position: absolute; inset-inline-start: 12px; bottom: 12px; z-index: 2; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.94); border: 1px solid var(--border); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08); cursor: default; }
+.hq-zoom .icon-btn { border-radius: 50%; }
+.hq-zoom .icon-btn[aria-disabled="true"] { opacity: 0.35; pointer-events: none; }
+.hq-zoom-level { min-width: 46px; height: 30px; padding: 0 4px; border-radius: 999px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); transition: background 0.15s ease; }
+.hq-zoom-level:hover { background: var(--surface-2); }
+[data-theme="dark"] .hq-zoom { background: rgba(28, 28, 28, 0.94); }
+@media (max-width: 760px) { .hq-zoom { inset-inline-start: 8px; bottom: 8px; } }
 /* (laid over one another, so a new picture can fade in over the one before it) */
 .hq-stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; }
 /* phones: the dialog is stacked and the stage is short and wide, so show the whole picture */
@@ -1919,13 +1935,26 @@
 .fg-section-head:has(.copy-colour) { justify-content: center; gap: 4px; }
 .fg-section-head .save-colour { margin-inline-start: -4px; } /* the two stand side by side */
 .colour-slot-wrap { position: relative; }
-.colour-slot-wrap .colour-slot { width: 100%; padding-inline-end: 72px; }
+/* each end of a gradient: copy · paste · bookmark, one button's width apart (--cb) */
+.colour-slot-wrap { --cb: 30px; }
+.colour-slot-wrap .colour-slot { width: 100%; padding-inline-end: calc(var(--cb) * 3 + 12px); }
 /* centred by their insets, not a transform: pressing squeezes one (scale) without it dropping half its height */
-.colour-slot-wrap :is(.copy-colour, .save-colour) { position: absolute; inset-inline-end: 8px; inset-block: 0; margin-block: auto; }
-.colour-slot-wrap .copy-colour { inset-inline-end: 38px; }
-:is(.copy-colour, .save-colour) { color: var(--fg-text-2); transition: color 0.15s ease, background 0.15s ease, transform 0.25s var(--ease-ps5); }
-:is(.copy-colour, .save-colour):hover { color: var(--fg-text); }
-:is(.copy-colour, .save-colour) svg { width: 15px; height: 15px; }
+.colour-slot-wrap :is(.copy-colour, .paste-colour, .save-colour) { position: absolute; inset-inline-end: 8px; inset-block: 0; margin-block: auto; }
+.colour-slot-wrap .paste-colour { inset-inline-end: calc(8px + var(--cb)); }
+.colour-slot-wrap .copy-colour { inset-inline-end: calc(8px + var(--cb) * 2); }
+:is(.copy-colour, .paste-colour, .save-colour) { color: var(--fg-text-2); transition: color 0.15s ease, background 0.15s ease, transform 0.25s var(--ease-ps5); }
+:is(.copy-colour, .paste-colour, .save-colour):hover { color: var(--fg-text); }
+:is(.copy-colour, .paste-colour, .save-colour) svg { width: 15px; height: 15px; }
+/* A Transparent end has no code to copy or keep: those two fade out and paste glides to the corner
+   (its own `translate`, so the press squeeze on `transform` is left alone). */
+.colour-slot-wrap :is(.copy-colour, .save-colour) { transition: color 0.15s ease, background 0.15s ease, transform 0.25s var(--ease-ps5), opacity 0.2s ease, visibility 0.2s; }
+.colour-slot-wrap .paste-colour { transition: color 0.15s ease, background 0.15s ease, transform 0.25s var(--ease-ps5), translate 0.32s var(--ease-ps5); }
+.colour-slot-wrap.is-clear :is(.copy-colour, .save-colour) { opacity: 0; visibility: hidden; pointer-events: none; }
+.colour-slot-wrap.is-clear .paste-colour { translate: var(--cb) 0; }
+[dir="rtl"] .colour-slot-wrap.is-clear .paste-colour { translate: calc(var(--cb) * -1) 0; }
+@media (prefers-reduced-motion: reduce) {
+  .colour-slot-wrap :is(.copy-colour, .paste-colour, .save-colour) { transition: none; }
+}
 /* copy → tick: the two icons cross-fade (opacity, scale, a little blur) instead of swapping at once */
 .copy-colour .cc-ico { grid-area: 1 / 1; display: grid; place-items: center; transition: opacity 0.2s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.2s ease; }
 .copy-colour .cc-check,
@@ -2004,8 +2033,11 @@
   /* the part chips grow with the 2D / 3D buttons, so the two stage bars stay one height on phones */
   .view-toggle button, .canvas-part-chip { height: 36px; }
   .icon-btn.sm { width: 36px; height: 36px; }
-  .colour-slot-wrap .colour-slot { padding-inline-end: 84px; }
-  .colour-slot-wrap .copy-colour { inset-inline-end: 44px; }
+  .colour-slot-wrap { --cb: 36px; }
+  .colour-slot-wrap .colour-slot { padding-inline-end: calc(var(--cb) * 3 + 8px); }
+  .colour-slot-wrap :is(.copy-colour, .paste-colour, .save-colour) { inset-inline-end: 4px; }
+  .colour-slot-wrap .paste-colour { inset-inline-end: calc(4px + var(--cb)); }
+  .colour-slot-wrap .copy-colour { inset-inline-end: calc(4px + var(--cb) * 2); }
   .pp-paste { height: 34px; }
   /* a 22px hit band around the same 14px track: padding plus content-box keeps the bar thin */
   .pp .pp-hue { height: 22px; padding-block: 4px; background-clip: content-box; }
