@@ -564,10 +564,11 @@
       let geo = geometry(T, clear ? raw[key] : I.seamGroove(raw[key], key, m));
       const colour = paint(T, geo, part, y0, y1, clear, tex, key);
       let f = clear ? ACRYLIC : FINISH[(part && part.finish) || 'gloss'] || FINISH.gloss;
-      // A square pack's faces are flat: a mirror-smooth coat showed the studio's floor across the
-      // lower part of each face (a solid black cap came out black above, grey below, and read as a
-      // gradient). Its coat reflects little and softly, so a solid colour reads as one colour.
-      if (!clear && f.clearcoat && (m.shape || m.silhouette) === 'square') {
+      // A mirror-smooth coat showed the studio's floor as a hard light block across the lower part
+      // of a cap (square faces and round tubes alike: a solid black cap came out black above, grey
+      // below, and read as a gradient). The coat reflects little and softly, so a solid colour
+      // reads as one colour.
+      if (!clear && f.clearcoat) {
         f = Object.assign({}, f, { roughness: Math.max(f.roughness, 0.4), clearcoat: Math.min(f.clearcoat, 0.3), clearcoatRoughness: Math.max(f.clearcoatRoughness, 0.35) });
       }
       // A cap fading into Transparent is a thick block of clear plastic over a coloured coat: with
