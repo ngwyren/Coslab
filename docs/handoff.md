@@ -1,4 +1,4 @@
-# Ghi chú làm tiếp (1/12/2026)
+# Ghi chú làm tiếp (4/12/2026)
 
 ## Lấy code về máy khác
 
@@ -225,6 +225,27 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
   (`zoomable` trong `hq-render.js`, ảnh nằm trong lớp `.hq-pics`).
 - **Dòng màu cố định** (4/12): rê chuột lên ô màu thì mã hiện ở dòng ngay trên bảng màu (`colourLine` trong `editor.js`), không còn nhãn nổi che hàng trên; rời chuột thì về màu đang chọn.
 - **Ghi chú màu** (4/12): mở / đóng mượt (chiều cao trượt, chữ mờ vào), bấm giữa chừng thì quay lại.
+- **Bảng chọn mã Pantone** (4/12): ô "mã gần nhất" rê chuột cả ô, viền theo màu của chính nó. Phần đầu
+  "Drag your own colour" bỏ nền xám. Vòng kéo nằm trọn trong ô màu (`RING = 11` trong
+  `pantone-picker.js`), ô màu cách phần đầu 16px. Ô "Type a code" và vòng kéo chỉ hiện khung focus khi
+  dùng bàn phím (lớp `by-pointer`), bấm chuột thì không.
+- **Lưới Studio** (4/12): thanh trên và hai thanh nổi trên canvas cùng lề 24px; nút Export thẳng mép
+  panel, ô màu thẳng hàng bảng màu. Đã quét căn lề toàn web (Home, Archive, Design, Saved): không còn
+  lệch.
+- **Tải lại trang** (4/12): viên trượt của các tab đặt thẳng vào chỗ, không trượt từ đầu (`booting` trong
+  `slide-pill.js`, chờ font + 400 ms); thanh menu hiện viên và chữ trắng cùng lúc (`no-anim` trong
+  `nav.js`). Icon đổi hai đầu gradient lật 180° và giữ nguyên mặt.
+- **Chân trang** (4/12): bấm email hoặc số điện thoại là chép và báo (`ui.phoneCopied`); trên máy bàn bấm
+  số chỉ chép, không mở app gọi. Hiệu ứng chữ cuộn chỉ chạy một lần khi rê vào, đã chạy thì chạy hết
+  (`CL.rollLetters` trong `app.js`), rời chuột không cuộn ngược.
+- **HQ, màu đặc bóng** (4/12): nắp / thân màu đặc phủ bóng (gloss, satin) từng phản chiếu sàn studio
+  thành một mảng sáng cạnh cứng ở nửa dưới, nên màu đặc trông như gradient (nắp đen thành đen trên,
+  xám dưới). Giờ lớp phủ phản chiếu ít và mềm (`roughness >= 0.4`, `clearcoat <= 0.3`,
+  `clearcoatRoughness >= 0.35`, trong `hq-render.js`), cho mọi dáng tube. Có script quét cục bộ
+  `zz-scan.js`: đo độ sáng dọc từng phần màu đặc trong ảnh Archive, lệch trên–dưới từ 10 trở lên là
+  lỗi (đã bắt được noir-cherry, velvet-wine, rose-quartz). Đã render lại 17 ảnh Archive có phần bóng
+  (danh sách trong `docs/archive-renders.md`), ảnh lên `?v=31`.
+- **Hộp thoại rời trang** (4/12): bỏ hình thiết kế ở đầu, chỉ còn câu hỏi, Lưu / Bỏ thay đổi và Ở lại.
 
 ## Việc còn dở
 
@@ -236,9 +257,10 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
-  `lipstick-svg.js` v=59, `preview3d.js` v=103, `hq-render.js` v=142, `editor.js` v=137,
-  `design.js` v=28, `pantone-picker.js` v=19, `gallery.js` v=51, `base.css` v=25, `layout.css` v=51, `pages.css` v=42,
-  `home.css` v=64, `editor.css` v=114, `dark.css` v=17.
+  `lipstick-svg.js` v=59, `preview3d.js` v=103, `hq-render.js` v=143, `editor.js` v=138,
+  `design.js` v=28, `pantone-picker.js` v=19, `gallery.js` v=52, `base.css` v=25, `layout.css` v=51, `pages.css` v=42,
+  `home.css` v=64, `editor.css` v=115, `dark.css` v=17,
+  `app.js` v=26, `nav.js` v=11, `slide-pill.js` v=5.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
 - Video đầu trang chủ `assets/video/hero.mp4` giữ bản gốc (16 MB, 1080p): đã thử nén (1080p 4,3 MB,
   720p 2 MB, khớp từng khung), chủ dự án chọn giữ gốc cho đẹp (2/12). Đừng nén lại.
