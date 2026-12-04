@@ -237,7 +237,7 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
   `lipstick-svg.js` v=59, `preview3d.js` v=103, `hq-render.js` v=140, `editor.js` v=137,
-  `design.js` v=28, `pantone-picker.js` v=19, `gallery.js` v=51, `base.css` v=25, `layout.css` v=50, `pages.css` v=42,
+  `design.js` v=28, `pantone-picker.js` v=19, `gallery.js` v=51, `base.css` v=25, `layout.css` v=51, `pages.css` v=42,
   `home.css` v=64, `editor.css` v=114, `dark.css` v=17.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
 - Video đầu trang chủ `assets/video/hero.mp4` giữ bản gốc (16 MB, 1080p): đã thử nén (1080p 4,3 MB,

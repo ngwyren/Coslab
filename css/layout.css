@@ -452,14 +452,15 @@ body.app-mode { overflow: hidden; }
 .roll { display: inline-flex; direction: ltr; unicode-bidi: isolate; } /* letters are flex items: keep them left to right on RTL pages (email, phone) */
 /* timing measured on the Framer site: each letter 0.3s, 30ms after the one before, rolls back on leave */
 .roll-ch { position: relative; display: inline-block; overflow: hidden; padding-bottom: 2px; line-height: 1.2; vertical-align: top; }
-/* leaving, every letter rolls back at once (a delayed tail kept rolling the wrong way and looked stuck) */
-.roll-ch > span { display: block; transition: transform 0.26s cubic-bezier(0.45, 0, 0.55, 1); }
-a.is-rolled > .roll .roll-ch > span, a:focus-visible > .roll .roll-ch > span { transition-duration: 0.3s; transition-delay: calc(var(--i) * var(--step, 30ms)); }
+/* one motion only, on the way in: leaving, the letters go back without moving (the two copies are the
+   same text, so the reset cannot be seen), once the wave has finished (app.js) */
+.roll-ch > span { display: block; transition: none; }
+a.is-rolled > .roll .roll-ch > span, a:focus-visible > .roll .roll-ch > span { transition: transform 0.3s cubic-bezier(0.45, 0, 0.55, 1) calc(var(--i) * var(--step, 30ms)); }
 .roll-ch > span + span { position: absolute; inset: 0; transform: translateY(120%); }
 /* .is-rolled comes and goes from app.js (rollLetters), so a started wave plays through */
 a.is-rolled > .roll .roll-ch > span:first-child, a:focus-visible > .roll .roll-ch > span:first-child { transform: translateY(-120%); }
 a.is-rolled > .roll .roll-ch > span + span, a:focus-visible > .roll .roll-ch > span + span { transform: none; }
-@media (prefers-reduced-motion: reduce) { .roll-ch > span { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .roll-ch > span { transition: none !important; } }
 
 /* ---------- Page change: the old page fades out, the new one rises in ---------- */
 #app { transition: opacity 0.28s cubic-bezier(0.33, 0, 0.67, 1), transform 0.5s cubic-bezier(0.33, 0, 0.67, 1); }
