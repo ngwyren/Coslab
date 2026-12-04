@@ -469,10 +469,9 @@
               resolve(v);
             };
             const saveB = CL.h('button.btn.btn-primary', { type: 'button', text: t('editor.save'), onclick: () => close('save') });
-            // The design itself heads the dialog, on its own tint as its card in Saved shows it. Under
-            // the question the two ways out are one even row; staying is the quiet line below them.
+            // The question heads the dialog; under it the two ways out are one even row, and staying
+            // is the quiet line below them.
             const modal = CL.h('div.modal.leave-modal', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'leaveTitle', 'aria-describedby': 'leaveMsg' },
-              CL.h('div.leave-art', { 'aria-hidden': 'true', style: { '--tint': CL.render.tintOf(design) }, html: CL.render.renderTight(design, { width: 120 }) }),
               CL.h('h3#leaveTitle', { text: t('ui.leaveTitle') }),
               CL.h('p#leaveMsg', { text: t('ui.leaveMsg') }),
               CL.h('div.leave-actions', null,
