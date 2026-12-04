@@ -19,7 +19,9 @@
       import(new URL('vendor/pathtracer/Pass.js', document.baseURI).href),
       import(new URL('vendor/pathtracer/three-mesh-bvh.module.js', document.baseURI).href),
     ]).finally(() => { if (prev === undefined) delete window.__THREE__; else window.__THREE__ = prev; })
-      .then(([T, PT, Pass, BVH]) => ({ T, PT, Pass, BVH }));
+      .then(([T, PT, Pass, BVH]) => ({ T, PT, Pass, BVH }))
+      // a load that failed (a dropped connection) is tried again by the next render
+      .catch((e) => { mods = null; throw e; });
   })());
 
   /** The path tracer's BVH, built in a worker (js/render/bvh-worker.js) so the page does not freeze
@@ -712,7 +714,9 @@
   /** Phones, tablets and low-memory devices: the render is sized down so their GPU can finish it. */
   const weakDevice = () => matchMedia('(hover: none) and (pointer: coarse)').matches || (navigator.deviceMemory || 8) <= 2;
 
-  /** No real graphics card: no WebGL 2, or WebGL drawn by the processor (SwiftShader, llvmpipe, Basic Render). */
+  /** No graphics card the path tracer can use: no WebGL 2, WebGL drawn by the processor (SwiftShader,
+   *  llvmpipe, Basic Render), or a card that cannot draw into float pictures (the tracer adds its
+   *  passes up in them: without, every frame comes out empty). Such a device gets the quick picture. */
   let gpuless = null;
   function noGpu() {
     if (gpuless !== null) return gpuless;
@@ -721,7 +725,7 @@
       if (!gl) return (gpuless = true);
       const info = gl.getExtension('WEBGL_debug_renderer_info');
       const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
-      gpuless = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+      gpuless = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name) || !gl.getExtension('EXT_color_buffer_float');
       const lose = gl.getExtension('WEBGL_lose_context');
       if (lose) lose.loseContext();
     } catch (e) {
@@ -740,6 +744,50 @@
    */
   /** The product angle (radians) a printed design is shot from: the print just right of the middle, like the archive pictures. */
   const PRINT_YAW = -0.28, PRINT_PLAY = 0.04;
+
+  /** Aim a camera for the product shot and return the angle (radians) the product is seen from.
+   *  The viewing angle comes from the live view (opts.camera); the distance is set so the container
+   *  fills about two thirds of the frame height (opts.fill), with air around it, centred.
+   *  Plain numbers, so it serves either copy of three.js: the traced render and the quick picture
+   *  each bring a camera of their own and frame the product alike. */
+  function aimShot(camera, design, opts, W, H) {
+    const TUBE_H = CL.Preview3D.internals.TUBE_H, ty = TUBE_H * 0.5;
+    let x = Math.sin(-0.28) * Math.cos(0.09), y = Math.sin(0.09), z = Math.cos(-0.28) * Math.cos(0.09);
+    if (opts.camera) {
+      const p = opts.camera.position, far = Math.sqrt(p.x * p.x + (p.y - ty) * (p.y - ty) + p.z * p.z);
+      // keep the eye close to level, like a product photo
+      x = p.x; y = CL.clamp(p.y - ty, -0.05 * far, 0.25 * far); z = p.z;
+      const len = Math.sqrt(x * x + y * y + z * z) || 1;
+      x /= len; y /= len; z /= len;
+    }
+    // The live view turns by itself, so the moment of the click could show the print from the
+    // side or the back: a design with print is always shot with the printed face to the camera.
+    if ((design.layers || []).some((l) => l.visible !== false)) {
+      const yaw = CL.clamp(Math.atan2(x, z), PRINT_YAW - PRINT_PLAY, PRINT_YAW + PRINT_PLAY), flat = Math.hypot(x, z);
+      x = Math.sin(yaw) * flat;
+      z = Math.cos(yaw) * flat;
+    }
+    const fill = opts.fill || 0.66, tan = Math.tan((camera.fov * Math.PI) / 360);
+    const D = (TUBE_H / fill) / (2 * tan);
+    // lift: raise the subject by this share of the frame height (room for an overlay at the bottom)
+    const aim = ty - (opts.lift || 0) * (TUBE_H / fill);
+    // The camera stays level (a shifted lens, as in product photography): it stands a little
+    // above the middle of the tube yet looks straight ahead, so the sides of the container stay
+    // upright and parallel instead of leaning in; the frame is slid down to keep it centred.
+    camera.position.set(x * D, aim + y * D, z * D);
+    camera.lookAt(0, aim + y * D, 0);
+    camera.aspect = W / H;
+    camera.setViewOffset(W, H, 0, Math.round(((H / 2) / tan) * (y / (Math.hypot(x, z) || 1))), W, H);
+    camera.updateProjectionMatrix();
+    return Math.atan2(x, z);
+  }
+
+  /** How long the tracer's shader may take to start drawing (ms) before the render gives up on it.
+   *  Long on purpose: a slow card that does work can need minutes for its first compile (a fast
+   *  desktop took one), and only a driver that never comes back should be cut off. */
+  const START_MAX = 300000;
+  /** A failure of the tracer itself on this device (not of the network or of one picture). */
+  const tracerError = (msg) => Object.assign(new Error(msg), { tracer: true });
 
   async function renderHQ(design, opts = {}) {
     // the live view's helpers (veilOf for clear fades) use the global three.js too: a Render
@@ -763,47 +811,17 @@
     renderer.setPixelRatio(1);
     renderer.setSize(W, H, false);
 
-    const I = CL.Preview3D.internals;
-    // product-shot framing: the viewing angle comes from the live view, the distance is set so the
-    // container fills about two thirds of the frame height (with air around it), centred
+    // product-shot framing (aimShot): the angle from the live view, the container centred in the frame
     const camera = new T.PerspectiveCamera(26, W / H, 0.1, 200);
-    const ty = I.TUBE_H * 0.5;
-    let dir = new T.Vector3(Math.sin(-0.28) * Math.cos(0.09), Math.sin(0.09), Math.cos(-0.28) * Math.cos(0.09));
-    if (opts.camera) {
-      const p = opts.camera.position;
-      dir = new T.Vector3(p.x, p.y - ty, p.z);
-      // keep the eye close to level, like a product photo
-      dir.y = CL.clamp(dir.y, -0.05 * dir.length(), 0.25 * dir.length());
-      dir.normalize();
-    }
-    // The live view turns by itself, so the moment of the click could show the print from the
-    // side or the back: a design with print is always shot with the printed face to the camera.
-    if ((design.layers || []).some((l) => l.visible !== false)) {
-      const yaw = CL.clamp(Math.atan2(dir.x, dir.z), PRINT_YAW - PRINT_PLAY, PRINT_YAW + PRINT_PLAY), flat = Math.hypot(dir.x, dir.z);
-      dir.x = Math.sin(yaw) * flat;
-      dir.z = Math.cos(yaw) * flat;
-    }
-    const fill = opts.fill || 0.66;
-    const D = (I.TUBE_H / fill) / (2 * Math.tan((camera.fov * Math.PI) / 360));
-    // lift: raise the subject by this share of the frame height (room for an overlay at the bottom)
-    const aim = ty - (opts.lift || 0) * (I.TUBE_H / fill);
-    // The camera stays level (a shifted lens, as in product photography): it stands a little
-    // above the middle of the tube yet looks straight ahead, so the sides of the container stay
-    // upright and parallel instead of leaning in; the frame is slid down to keep it centred.
-    const flatLen = Math.hypot(dir.x, dir.z) || 1;
-    camera.position.set(dir.x * D, aim + dir.y * D, dir.z * D);
-    camera.lookAt(0, aim + dir.y * D, 0);
-    camera.aspect = W / H;
-    camera.setViewOffset(W, H, 0, Math.round(((H / 2) / Math.tan((camera.fov * Math.PI) / 360)) * (dir.y / flatLen)), W, H);
-    camera.updateProjectionMatrix();
+    const facing = aimShot(camera, design, opts, W, H);
 
     const set = setOf(design);
     const look = LOOKS[opts.look] ? opts.look : set.look;
     if (opts.onLook) opts.onLook(look);
     const backdrop = opts.backdrop || set.paper;
-    const env = await studioEnv(T, look, Math.atan2(dir.x, dir.z));
+    const env = await studioEnv(T, look, facing);
     await breathe();
-    const { scene, textures } = await buildScene(T, design, backdrop, Math.atan2(dir.x, dir.z), env.userData.floor, opts.size || 1);
+    const { scene, textures } = await buildScene(T, design, backdrop, facing, env.userData.floor, opts.size || 1);
     scene.environment = env;
     scene.background = paperLight(T, backdrop); // same as the wall, should the frame ever look past it
 
@@ -872,7 +890,17 @@
         }
         gl.deleteSync(sync);
       };
-      let last = -1, shown = 0, batch = 1, slow = 0;
+      // The first whole pass must show the backdrop paper in the two top corners. A card that cannot
+      // run the tracer's shader fails without an error and leaves the frame black: that is caught
+      // here instead of being handed over as the render. (A dark backdrop of the caller's own
+      // gives nothing to tell by.)
+      const blank = () => {
+        if (!(CL.color.luminance(backdrop) > 0.5)) return false;
+        const px = new Uint8Array(4);
+        return [[2, H - 3], [W - 3, H - 3]].every(([x, y]) => { gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return Math.max(px[0], px[1], px[2]) < 40; });
+      };
+      let last = -1, shown = 0, batch = 1, slow = 0, checked = false;
+      const began = now();
       while (true) {
         if (stop()) throw new DOMException('cancelled', 'AbortError');
         // a dialog or card is animating: leave the GPU to it
@@ -893,6 +921,8 @@
         if (!hidden) await gpuDone();
         const dt = now() - t0;
         const traced = pt.samples !== before; // false while the shader is still compiling
+        // a card whose driver never gets through the tracer's shader: stop waiting for it
+        if (!traced && !pt.samples && now() - began > START_MAX) throw tracerError('the path tracer did not start');
         if (traced && hidden) { if (dt / pieces > 70) slow++; }
         else if (traced) {
           if (dt < 24) batch = Math.min(Math.ceil(batch * 1.5), tiles * tiles);
@@ -908,6 +938,7 @@
           slow = 0;
         }
         if (passDone || now() - shown > (light ? 1500 : 350)) { denoise(); shown = now(); }
+        if (passDone && !checked) { checked = true; if (blank()) throw tracerError('the path tracer drew an empty frame'); }
         const n = Math.floor(pt.samples);
         if (opts.onProgress && n !== last) { last = n; opts.onProgress(Math.min(n, total), total, canvas); }
         if (n >= total) break;
@@ -935,6 +966,124 @@
   }
 
   CL.renderHQ = renderHQ;
+
+  /** The quick picture: the same studio shot drawn by the live 3D view's own renderer, with no path
+   *  tracing, for a device that cannot trace (no real graphics card, or the tracer failed on it).
+   *  Same frame, angle and backdrop paper as renderHQ, with the live view's flat true colours and
+   *  its soft floor shadow. opts: { width, height, camera, signal, backdrop, fill, lift,
+   *  onProgress } (no `size`). Resolves with a 2D canvas. */
+  async function renderQuick(design, opts = {}) {
+    await CL.loadThree();
+    const W = opts.width || 1080, H = opts.height || 1350;
+    const host = CL.h('div', { 'aria-hidden': 'true', style: { position: 'fixed', left: '-10000px', top: '0', width: `${W}px`, height: `${H}px`, pointerEvents: 'none' } });
+    document.body.append(host);
+    let view = null;
+    try {
+      view = new CL.Preview3D(host, { autoRotate: false, interactive: false }); // throws where there is no WebGL
+      if (!view.ok || !(await view.setDesign(design))) throw new Error('3D view unavailable');
+      if (opts.signal && opts.signal.aborted) throw new DOMException('cancelled', 'AbortError');
+      cancelAnimationFrame(view._raf); // the one frame is drawn by hand below, so a hidden tab works too
+      const r = view.renderer, gl = r.getContext();
+      // drawn at twice the size where the device has the room, then scaled down: cleaner edges and print
+      const room = weakDevice() || noGpu() ? 4e6 : 9e6;
+      const twice = W * H * 4 <= room && Math.max(W, H) * 2 <= gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
+      r.setPixelRatio(twice ? 2 : 1);
+      r.setSize(W, H, false);
+      aimShot(view.camera, design, opts, W, H);
+      r.render(view.scene, view.camera);
+      const out = document.createElement('canvas');
+      out.width = W; out.height = H;
+      const ctx = out.getContext('2d');
+      ctx.fillStyle = opts.backdrop || setOf(design).paper;
+      ctx.fillRect(0, 0, W, H);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(r.domElement, 0, 0, W, H);
+      if (gl.isContextLost()) throw new Error('WebGL context lost');
+      if (opts.onProgress) opts.onProgress(1, 1, out);
+      return out;
+    } finally {
+      if (view && view.ok) { try { view.dispose(); } catch (e) { /* a view that never got a context has nothing to free */ } }
+      host.remove();
+    }
+  }
+  CL.renderQuick = renderQuick;
+
+  /** The last resort, for a browser with no WebGL at all: the 2D drawing on the backdrop paper, in
+   *  the same frame (the container takes the same share of the height). opts as renderQuick. */
+  async function renderFlat(design, opts = {}) {
+    const W = opts.width || 1080, H = opts.height || 1350;
+    const L = CL.models.layout(design.model);
+    const tube = L.baseShell.y + L.baseShell.h - L.capShell.y; // the container's height, in drawing units
+    const k = (H * (opts.fill || 0.66)) / tube; // pixels per unit
+    // renderTight keeps 34 units free beside the container, 10 above and 22 below
+    const vw = L.baseShell.w + 68, vh = tube + 32, w = Math.round(vw * k), h = Math.round((w * vh) / vw);
+    const fonts = await CL.exporter.fontCSS(design).catch(() => '');
+    if (opts.signal && opts.signal.aborted) throw new DOMException('cancelled', 'AbortError');
+    const img = await CL.exporter.rasterize(CL.render.renderTight(design, { width: w, fontCSS: fonts }), w, h);
+    const out = document.createElement('canvas');
+    out.width = W; out.height = H;
+    const ctx = out.getContext('2d');
+    ctx.fillStyle = opts.backdrop || setOf(design).paper;
+    ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(img, Math.round((W - w) / 2), Math.round(H / 2 - (tube * k) / 2 - 10 * k - (opts.lift || 0) * H));
+    if (opts.onProgress) opts.onProgress(1, 1, out);
+    return out;
+  }
+
+  /* A tracer that takes the whole page down with it (a phone that runs out of memory) throws
+     nothing to catch. So a trace is counted in this tab's sessionStorage while it runs in a tab
+     that is on screen, and the count is cleared when it ends, in any way, with the page still
+     alive. A count found at load means the page died in the middle of a trace: after one such
+     try on a phone or tablet, two elsewhere, this tab gets the quick picture from then on.
+     (Hidden and closing tabs are not counted: browsers end those for reasons of their own.) */
+  const TRIES = 'coslab.traceTries';
+  let strikes = 0, tracing = 0;
+  try { strikes = Number(sessionStorage.getItem(TRIES)) || 0; } catch (e) { /* storage closed: nothing is counted */ }
+  const noteTries = () => {
+    const n = strikes + (tracing && !document.hidden ? 1 : 0);
+    try { if (n) sessionStorage.setItem(TRIES, String(n)); else sessionStorage.removeItem(TRIES); } catch (e) { /* as above */ }
+  };
+  document.addEventListener('visibilitychange', () => { if (tracing) noteTries(); });
+  window.addEventListener('pagehide', () => { if (tracing) { tracing = 0; noteTries(); } });
+  // the tracer cannot start on this device, drew nothing or killed the page: it is not tried again on this page
+  let traceBroken = strikes >= (weakDevice() ? 1 : 2);
+  const canTrace = () => !traceBroken && !noGpu();
+
+  /** A picture on every device. The traced studio render where the device can make it; else the
+   *  quick picture from the 3D view; else, with no WebGL at all, the 2D drawing. A tracer that
+   *  fails on the way (a set-up error, a lost context, a card that draws nothing) hands over to the
+   *  next one instead of ending in "could not render". opts as renderHQ, plus onKind(kind), called
+   *  when the picture being made is no longer the studio one: 'quick' | 'flat'. */
+  async function renderBest(design, opts = {}) {
+    const say = (kind) => { if (opts.onKind) opts.onKind(kind); };
+    // a failure that came from Cancel stays a cancel
+    const pass = (e) => { if ((e && e.name === 'AbortError') || (opts.signal && opts.signal.aborted)) throw new DOMException('cancelled', 'AbortError'); };
+    if (canTrace()) {
+      tracing++;
+      noteTries();
+      try {
+        return await renderHQ(design, opts);
+      } catch (e) {
+        pass(e);
+        if (e && e.tracer) traceBroken = true;
+        console.warn('Studio render not possible here, making the quick picture:', e);
+      } finally {
+        // the page came through this try, whatever became of the picture
+        tracing = Math.max(0, tracing - 1);
+        strikes = 0;
+        noteTries();
+      }
+    }
+    say('quick');
+    try {
+      return await renderQuick(design, opts);
+    } catch (e) {
+      pass(e);
+      console.warn('3D picture not possible here, drawing the 2D one:', e);
+    }
+    say('flat');
+    return renderFlat(design, opts);
+  }
 
   /* ---------- Render: one job at a time, shown in a dialog or as a small card in a corner ----------
      Leaving the dialog (outside click, Esc, another page, "Run in background") keeps the render
@@ -966,11 +1115,14 @@
     if (job.state === 'failed') return t(job.q === 'ai' ? 'ui.aiFail' : 'ui.renderFail');
     if (job.state === 'done') return `${t('ui.done')} · ${job.W} × ${job.H}px`;
     if (job.q === 'ai') return t('ui.aiWorking');
-    if (!job.n) return t('ui.preparing');
+    if (!job.n) return t(job.kind === 'studio' ? 'ui.preparing' : 'ui.drawing');
     const left = job.n > 2 ? Math.round((((performance.now() - job.t0) / job.n) * (job.all - job.n)) / 1000) : null;
     return t('ui.pass', { n: job.n, all: job.all }) + (left != null ? ' · ' + t('ui.left', { s: left }) : '');
   }
-  const progress = () => (!job ? 0 : job.state === 'done' ? 100 : job.q === 'ai' ? (job.canvas ? 60 : 15) : (job.n / job.all) * 100);
+  const isQuick = (j) => j.kind === 'quick' || j.kind === 'flat';
+  // (a quick picture that takes the place of one already shown is there in a blink: its bar stays
+  // full instead of dropping to nothing and back)
+  const progress = () => (!job ? 0 : job.state === 'done' ? 100 : job.q === 'ai' ? (job.canvas ? 60 : 15) : isQuick(job) && job.ghost ? 100 : (job.n / job.all) * 100);
   // glide over about one pass so the bar creeps instead of hopping; jumps (first pass, AI, done) stay quick
   const passMs = () => (job && job.state === 'running' && job.q !== 'ai' && job.n > 1 ? Math.min(4000, (performance.now() - job.t0) / job.n) : 300);
   const paintBar = (bar) => {
@@ -1029,12 +1181,15 @@
     return out;
   }
 
-  /** wait: ms to leave the page alone first (an opening animation), before the heavy set-up starts. */
-  async function start(design, cam, q, wait = 0, look = null) {
+  /** wait: ms to leave the page alone first (an opening animation), before the heavy set-up starts.
+   *  ghost: the picture this render takes the place of (the same design at another quality): it
+   *  stays on the stage until the new one has a first frame. */
+  async function start(design, cam, q, wait = 0, look = null, ghost = null) {
     if (job && job.ctrl) job.ctrl.abort();
     const [, , W, H, total] = QUALITIES().find(([id]) => id === q);
     const ctrl = new AbortController();
-    const me = (job = { design, cam, q, ctrl, W, H, look, canvas: null, result: null, n: 0, all: total, t0: performance.now(), state: 'running' });
+    // kind: the picture being made: 'ai' | 'studio' (traced) | 'quick' (the 3D view's) | 'flat' (the 2D drawing)
+    const me = (job = { design, cam, q, kind: q === 'ai' ? 'ai' : canTrace() ? 'studio' : 'quick', ctrl, W, H, look, paper: setOf(design).paper, canvas: null, ghost, result: null, n: 0, all: total, t0: performance.now(), state: 'running' });
     emit();
     try {
       if (wait) { await new Promise((r) => setTimeout(r, wait)); if (job !== me) return; }
@@ -1043,26 +1198,29 @@
         const base = await snapshot(design, cam, W, H);
         if (job !== me) return;
         me.canvas = base; // shown while the worker is busy
+        me.ghost = null;
         emit();
         out = await aiFinish(base, ctrl.signal);
         if (job !== me) return;
         me.W = out.width; me.H = out.height;
       } else {
-        out = await renderHQ(design, {
+        out = await renderBest(design, {
           width: W, height: H, samples: total, camera: cam, signal: ctrl.signal,
           look: look || undefined, onLook: (name) => { me.look = name; },
+          // this device cannot trace (or the tracer gave up): the bar and the note start over for the quick picture
+          onKind: (kind) => { if (job === me) { Object.assign(me, { kind, n: 0, all: 1, canvas: null, look: null }); emit(); } },
           // in the corner card (or a hidden tab) the render gives way to the rest of the page
           light: () => mode !== 'dialog' || document.hidden,
           pause: () => performance.now() < busyUntil,
           onProgress: (n, all, canvas) => {
             if (job !== me) return;
-            me.n = n; me.all = all; me.canvas = canvas;
+            me.n = n; me.all = all; me.canvas = me.live = canvas; me.ghost = null;
             emit();
           },
         });
         if (job !== me) return;
       }
-      Object.assign(me, { result: out, canvas: out, state: 'done', ctrl: null });
+      Object.assign(me, { result: out, canvas: out, ghost: null, state: 'done', ctrl: null });
       emit();
     } catch (e) {
       if (e && e.name === 'AbortError') return;
@@ -1081,12 +1239,14 @@
   /* The dialog and the corner card are two sizes of the same thing: one shrinks or grows into
      the place of the other, instead of one vanishing and the other popping up. */
   const MORPH_MS = 340;
+  /** Picking another quality: the work waits this long (ms), so the highlight slides over first. */
+  const SWITCH_MS = 260;
   let busyUntil = 0; // until then the render loop rests (see renderHQ's pause)
   const busyFor = (ms) => { busyUntil = Math.max(busyUntil, performance.now() + ms + 80); };
   /** A small still of the render, for the view that is leaving (the live canvas moves to the new one). */
-  function ghostOf(canvas) {
+  function ghostOf(canvas, max = 480) {
     if (!canvas || !canvas.width) return null;
-    const g = document.createElement('canvas'), k = Math.min(1, 480 / canvas.width);
+    const g = document.createElement('canvas'), k = Math.min(1, max / canvas.width);
     g.width = Math.round(canvas.width * k); g.height = Math.round(canvas.height * k);
     try { g.getContext('2d').drawImage(canvas, 0, 0, g.width, g.height); } catch (e) { return null; }
     return g;
@@ -1175,7 +1335,11 @@
         onclick: () => {
           if (!job || job.q === id) return;
           CL.store.saveSettings({ renderPick: id }); // the visitor's own choice wins over the automatic one
-          start(job.design, job.cam, id, 0, job.look); // same studio, only the quality changes
+          // Same studio, only the quality changes. The picture on the stage stays until the new one
+          // shows: a finished one as it is, one still being traced as a still (its own canvas goes
+          // blank when that render is stopped). The work starts once the highlight has slid over.
+          const still = job.state === 'done' ? job.canvas : ghostOf(job.canvas, 1080) || job.ghost;
+          start(job.design, job.cam, id, SWITCH_MS, job.look, still);
         },
       }, label)));
     const modal = CL.h('div.modal.ex-modal.hq-modal', { role: 'dialog', 'aria-modal': 'true', 'aria-label': t('ui.renderTitle') },
@@ -1190,18 +1354,42 @@
         status,
         CL.h('div.modal-actions', null, stopBtn, bgBtn, saveBtn)));
     const bd = CL.h('div.modal-backdrop', { onclick: (e) => { if (e.target === bd) toDock(); } }, modal);
+    let shown = false; // the dialog has been drawn once: from then on a new picture fades in
     bd._sync = () => {
       if (!job) return;
-      note.textContent = t(job.q === 'ai' ? 'ui.aiNote' : 'ui.renderNote');
+      // not the studio render after all: the one line that says so shows on phones too (editor.css)
+      const quick = isQuick(job);
+      note.textContent = t(job.q === 'ai' ? 'ui.aiNote' : quick ? 'ui.quickNote' : 'ui.renderNote');
+      note.classList.toggle('is-quick', quick);
       pick.querySelectorAll('button').forEach((b) => { const on = b.dataset.id === job.q; b.classList.toggle('is-active', on); b.setAttribute('aria-checked', String(on)); });
-      if (job.canvas && job.canvas.parentNode !== stage) stage.replaceChildren(job.canvas);
-      if (!job.canvas) stage.replaceChildren();
+      // The stage is never empty between two renders of one design: the picture that was there
+      // (job.ghost) stays until the new one has a first frame, which then fades in over it.
+      // (Not when a traced render ends: its finished copy takes the place of the canvas it was
+      // traced on, job.live, which goes blank at that moment. A fade there dipped to nothing.)
+      const pic = job.state === 'failed' ? null : job.canvas || job.ghost;
+      // where the picture does not fill the stage (phones show all of it, with room at the sides),
+      // the room around it is its own backdrop paper: no dark bars beside a light picture
+      stage.style.background = pic ? job.paper : '';
+      if (!pic) stage.replaceChildren();
+      else if (pic.parentNode !== stage) {
+        const top = stage.lastElementChild;
+        if (shown && pic === job.canvas && !(top && top === job.live) && pic.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          stage.append(pic);
+          pic.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' })
+            .finished.then(() => { while (pic.previousElementSibling) pic.previousElementSibling.remove(); }, () => {});
+        } else stage.replaceChildren(pic);
+      }
+      shown = true;
       paintBar(bar);
       // which studio lit this picture (one is picked at random for every render)
-      status.textContent = statusText() + (job.look && job.q !== 'ai' ? ' · ' + job.look.replace('studio', t('ui.qualityStudio') + ' ') : '');
-      saveBtn.hidden = job.state !== 'done'; // running: Cancel + Run in background; done: Close + Save
-      bgBtn.hidden = job.state !== 'running';
-      stopBtn.textContent = job.state === 'running' ? t('common.cancel') : t('common.close');
+      status.textContent = statusText() + (job.look && job.kind === 'studio' ? ' · ' + job.look.replace('studio', t('ui.qualityStudio') + ' ') : '');
+      // running: Cancel + Run in background; done: Close + Save. A quick picture is there in a blink,
+      // so its row is the finished one from the start (no other pair of buttons flashing by): Save
+      // answers as soon as the picture is in.
+      const busy = job.state === 'running' && !quick;
+      saveBtn.hidden = job.state === 'failed' || busy;
+      bgBtn.hidden = !busy;
+      stopBtn.textContent = busy ? t('common.cancel') : t('common.close');
     };
     dialogEl = bd;
     views.add(bd._sync);
@@ -1210,7 +1398,7 @@
     // keys stay in the dialog: Tab loops, Escape docks, Studio shortcuts wait (focus goes back above)
     bd._release = CL.trapModal(modal, toDock);
     bd._sync();
-    (job && job.state === 'done' ? saveBtn : bgBtn).focus();
+    (!bgBtn.hidden ? bgBtn : !saveBtn.hidden ? saveBtn : stopBtn).focus();
   }
 
   /* ---- corner card ---- */

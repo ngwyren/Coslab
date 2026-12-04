@@ -1638,20 +1638,26 @@
 /* High quality render dialog */
 /* the render fills its side of the dialog edge to edge (the saved PNG keeps its full frame) */
 .hq-stage { background: #f0f0f0; padding: 0; overflow: hidden; display: block; }
-.hq-stage canvas { display: block; width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; }
+/* (laid over one another, so a new picture can fade in over the one before it) */
+.hq-stage canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; }
 /* phones: the dialog is stacked and the stage is short and wide, so show the whole picture */
 @media (max-width: 760px) { .hq-stage { height: 42dvh; } .hq-stage canvas { object-fit: contain; } }
-/* phones: a compact dialog — the picture first, then one tight block of controls */
+/* phones: a compact dialog — the picture first, then one tight block of controls. A card with
+   air around it rather than the whole screen: about a ninth smaller each way than it was (4/12) */
 @media (max-width: 760px) {
-  .hq-modal { width: min(420px, 100%); }
-  .hq-modal .hq-stage { height: min(46dvh, 380px); }
+  .hq-modal { width: min(320px, 100%); }
+  /* (the last measure: on a phone held sideways the picture gives way, so the controls under it
+     all stay in view: 228px is their block, the dialog's edge and the air around the dialog) */
+  .hq-modal .hq-stage { height: min(40dvh, 320px, 100dvh - 228px); }
   .hq-modal .ex-side { padding: 10px 14px 12px; gap: 8px; }
   .hq-modal .ex-head h3 { font-size: 15px; }
   .hq-modal .hq-note { display: none; }
+  /* except the line that says this is the quick picture, not the studio render */
+  .hq-modal .hq-note.is-quick { display: block; font-size: 11.5px; line-height: 1.4; }
   .hq-modal .hq-quality button { min-height: 30px; font-size: 13px; }
   .hq-modal .hq-status { font-size: 11.5px; }
   .hq-modal .modal-actions { position: static; margin: 0; padding: 0; gap: 8px; flex-wrap: nowrap; }
-  .hq-modal .modal-actions .btn { --h: 36px; --px: 14px; height: 36px; min-height: 36px; padding: 0 14px; font-size: 13px; flex: 1; justify-content: center; }
+  .hq-modal .modal-actions .btn { --h: 36px; --px: 12px; height: 36px; min-height: 36px; padding: 0 12px; font-size: 13px; flex: 1; justify-content: center; }
 }
 .hq-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
 .hq-bar { height: 4px; border-radius: 999px; background: var(--surface-2, #eee); overflow: hidden; }
@@ -1699,6 +1705,9 @@
 /* the actions never run past the dialog edge, whatever the language */
 .hq-modal .modal-actions { flex-wrap: wrap; }
 .hq-modal .modal-actions .btn { min-width: 0; white-space: nowrap; }
+/* phones: two equal halves where both labels fit; a long one ("Continuer en arrière-plan") takes
+   the room it needs and the short one the rest, so no label is cut in the narrow dialog */
+@media (max-width: 760px) { .hq-modal .modal-actions .btn { min-width: max-content; } }
 /* the dialog's text is small (13px): its buttons are the small size, as Save / Export in the top bar */
 @media (min-width: 761px) { .hq-modal .modal-actions .btn { --h: 34px; --px: 14px; font-size: 12px; } }
 /* Studio controls are pills, like the top bar */

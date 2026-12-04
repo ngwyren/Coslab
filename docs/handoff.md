@@ -190,6 +190,30 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
   không hiện ở Studio. Mọi `.theme-btn` giờ đổi theme qua một trình nghe chung ở `app.js` (v=24) và
   cùng đổi biểu tượng. Có thêm nút nên ô tên thiết kế ẩn từ 1165px trở xuống (trước là 1120px): đo ở
   1121px thì nhóm bên trái tiếng Pháp lấn 4px vào thanh bước.
+- **Render được trên mọi thiết bị** (4/12, `renderBest` trong `hq-render.js`): ba bậc, bậc trên
+  hỏng thì tự xuống bậc dưới thay vì báo "không render được":
+  1. Render studio dò tia (`renderHQ`) khi máy làm được.
+  2. Ảnh nhanh (`renderQuick`): chính renderer của khung 3D vẽ một khung, cùng khung hình, góc máy
+     và màu giấy nền với render studio (`aimShot` dùng chung), màu phẳng đúng Pantone, bóng đổ mềm.
+     Dùng khi `noGpu()` (không có WebGL 2 thật, WebGL vẽ bằng CPU, hoặc thiếu
+     `EXT_color_buffer_float`) hay khi bộ dò tia hỏng.
+  3. Hình 2D trên giấy nền (`renderFlat`) khi trình duyệt không có WebGL.
+  Bộ dò tia được coi là hỏng khi: lỗi lúc dựng, mất context, shader không chịu chạy sau
+  `START_MAX` (5 phút: máy bàn nhanh biên dịch lần đầu đã mất khoảng 1 phút), hoặc lượt đầu ra
+  khung đen (`blank()` đọc hai góc trên). Hai trường hợp sau đánh dấu `traceBroken` cho cả lần
+  tải trang. Trang bị sập giữa lúc dò tia (điện thoại hết bộ nhớ) thì không bắt được lỗi, nên mỗi
+  lần dò tia được đếm trong `sessionStorage` `coslab.traceTries` khi tab đang hiện, và xóa khi kết
+  thúc mà trang còn sống: còn số đếm lúc tải trang nghĩa là lần trước sập. Điện thoại / máy bảng
+  sập 1 lần, máy khác 2 lần, thì tab đó dùng ảnh nhanh. Hộp thoại ghi một dòng "Ảnh nhanh: máy này
+  không render studio được." (`ui.quickNote`, hiện cả trên điện thoại) và hàng nút là Đóng + Tải
+  PNG ngay từ đầu. Đã thử bằng giả lập (từ chối WebGL, khung đen, mất context, hủy, đổi chất lượng
+  giữa chừng); chưa thử trên điện thoại thật.
+- **Hộp render** (4/12): trên điện thoại hộp nhỏ lại (rộng 320px thay vì 420px, ảnh cao tối đa
+  320px / 40dvh, cầm ngang thì ảnh nhường chỗ cho nút). Hai nút chia đôi khi vừa chữ, nút chữ dài
+  lấy đủ chỗ. Đổi Nháp / Đẹp / Studio: ảnh cũ ở lại (`job.ghost`) đến khi ảnh mới có khung đầu rồi
+  ảnh mới mờ dần vào, việc nặng đợi `SWITCH_MS` (260 ms) cho viên chọn trượt xong; cuối render dò
+  tia thì thay ngay không mờ (canvas dò tia trắng đi đúng lúc đó). Phần trống quanh ảnh lấy màu
+  giấy nền của ảnh (`job.paper`), nên theme tối không còn hai dải đen bên ảnh.
 
 ## Việc còn dở
 
@@ -201,9 +225,9 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
-  `lipstick-svg.js` v=59, `preview3d.js` v=103, `hq-render.js` v=138, `editor.js` v=124,
+  `lipstick-svg.js` v=59, `preview3d.js` v=103, `hq-render.js` v=139, `editor.js` v=124,
   `design.js` v=28, `pantone-picker.js` v=14, `gallery.js` v=51, `base.css` v=25, `layout.css` v=47, `pages.css` v=42,
-  `home.css` v=64, `editor.css` v=99, `dark.css` v=16.
+  `home.css` v=64, `editor.css` v=100, `dark.css` v=16.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
 - Video đầu trang chủ `assets/video/hero.mp4` giữ bản gốc (16 MB, 1080p): đã thử nén (1080p 4,3 MB,
   720p 2 MB, khớp từng khung), chủ dự án chọn giữ gốc cho đẹp (2/12). Đừng nén lại.
