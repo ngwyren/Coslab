@@ -100,11 +100,18 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
   (`render2DCanvas`), không tính lại ở mỗi khung kéo hay zoom. Đo trên màn hình: khớp bóng cũ (lệch trung
   bình 0,48/255; drop-shadow 44px của Chrome mờ như `blur(44px)`); phần trong suốt vẽ màu sữa nên đổ
   bóng gần như đầy, cũng đo rồi. Khung `#canvasViewport` luôn là một lớp riêng (`will-change: transform`)
-  và chỉ dời (`translate`): kéo, ném chỉ di chuyển lớp đó, không vẽ lại hình. Zoom nằm ở
-  `#canvasSvgHolder` bên trong (`scale`), không phải lớp riêng, nên hình được vẽ lại ở mỗi bước zoom và
-  nét suốt đường (trước đó phóng to ảnh cũ nên mờ rồi mới rõ); vẽ lại tốn 1–9 ms mỗi khung kể cả máy
-  không có card đồ họa (đo). Bóng nằm cạnh hình trong `#canvasViewport`, `scale` theo zoom nhưng là lớp
-  riêng nên không tính lại độ mờ (`applyCanvasTransform`).
+  và chỉ dời (`translate`): kéo, ném chỉ di chuyển lớp đó, không vẽ lại hình. Bóng nằm cạnh hình trong
+  `#canvasViewport`, `scale` theo zoom nhưng là lớp riêng nên không tính lại độ mờ
+  (`applyCanvasTransform`).
+- **Zoom 2D nét** (4/12): zoom là kích thước thật của hình, không còn là `scale`. `#canvasSvgHolder`
+  giữ nguyên khung 100% (`--ch` cao, tỉ lệ 440 : 600) nên bố cục khung vẽ không đổi; hình bên trong
+  (`.canvas-svg-root`, `position: absolute`) rộng và cao `100% × --z` quanh cùng tâm, `--z` do
+  `applyCanvasTransform` đặt. Trình duyệt vì vậy vẽ hình đúng cỡ ở mỗi bước zoom: nét ở mọi mức, mọi
+  trình duyệt. Trước đó `scale` trên `#canvasSvgHolder` nằm dưới `will-change: transform` của
+  `#canvasViewport`: Chrome giữ bản vẽ đầu rồi kéo giãn, nên phóng to là mờ suốt (thử: bỏ `will-change`
+  thì nét, có thì mờ). Đừng đưa `transform: scale` trở lại cho hình. Khi đứng yên và khi kéo, lớp nằm
+  trên pixel nguyên (lệch nửa pixel là cả hình bị làm mịn); lúc đang trượt thì giữ số lẻ. Kích thước
+  và vị trí hình ở 69%, 100%, 299% và trên điện thoại khớp bản cũ (đo).
   Kéo canvas bám đúng con trỏ; thả khi đang vuốt thì trôi tiếp rồi chậm dần (`THROW_MS` 140,
   `THROW_EASE` 0,1, tối đa 360px); giữ yên rồi thả thì đứng tại chỗ. Kéo chữ, logo vẫn bám trực tiếp.
 - **Chế độ nhẹ cho máy không có card đồ họa** (2/12): máy chủ dự án đang chạy như vậy (WebGL báo
@@ -143,9 +150,9 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
-  `lipstick-svg.js` v=59, `preview3d.js` v=103, `hq-render.js` v=138, `editor.js` v=116,
+  `lipstick-svg.js` v=59, `preview3d.js` v=103, `hq-render.js` v=138, `editor.js` v=117,
   `design.js` v=28, `pantone-picker.js` v=14, `gallery.js` v=51, `base.css` v=25, `layout.css` v=47, `pages.css` v=42,
-  `home.css` v=64, `editor.css` v=90, `dark.css` v=16.
+  `home.css` v=64, `editor.css` v=92, `dark.css` v=16.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
 - Video đầu trang chủ `assets/video/hero.mp4` giữ bản gốc (16 MB, 1080p): đã thử nén (1080p 4,3 MB,
   720p 2 MB, khớp từng khung), chủ dự án chọn giữ gốc cho đẹp (2/12). Đừng nén lại.

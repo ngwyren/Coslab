@@ -252,23 +252,31 @@
   position: relative;
   cursor: default;
   /* a layer of its own for good: dragging the canvas only moves it, nothing is drawn again. It only
-     moves (translate): the zoom is on #canvasSvgHolder inside, drawn again sharp at each step
-     (editor.js applyCanvasTransform) */
+     ever moves (translate) and is never scaled: the zoom is the picture's own size (below) */
   will-change: transform;
 }
 /* zooming glides on animation frames (editor.js zoomFrame), not with a CSS transition */
 .editor-canvas-container.is-panning {
   cursor: grabbing;
 }
-#canvasSvgHolder { position: relative; transform-origin: center center; }
-/* the picture before a colour change, fading away on top of the new one */
-.canvas-svg-root.canvas-ghost { position: absolute; top: 0; left: 0; pointer-events: none; }
+/* The picture's place on the stage: its box at 100% (--ch high, 440 : 600 as the picture is drawn),
+   whatever the zoom, so the stage's layout never moves. The picture inside is laid out at its
+   zoomed size around the same centre (--z, set by editor.js applyCanvasTransform), so the browser
+   draws it at its real size: sharp at every zoom, in every browser. The zoom used to be a scale
+   on this box: under .canvas-viewport's will-change the browser kept the first drawing and
+   stretched it, so the picture stayed blurry for as long as it was zoomed in. */
+#canvasSvgHolder { --z: 1; --ch: min(600px, 78vh); position: relative; width: calc(var(--ch) * 440 / 600); height: var(--ch); }
 .canvas-svg-root {
   display: block;
-  max-height: 78vh;
-  width: auto;
-  transform-origin: center center;
+  position: absolute;
+  left: calc(50% * (1 - var(--z)));
+  top: calc(50% * (1 - var(--z)));
+  width: calc(100% * var(--z));
+  height: calc(100% * var(--z));
+  max-width: none; /* base.css keeps every svg inside its box */
 }
+/* the picture before a colour change, fading away on top of the new one */
+.canvas-svg-root.canvas-ghost { pointer-events: none; }
 /* The tube's soft shadow: its outline alone, blurred under the picture. It looks the same as the
    drop-shadow(0 24px 44px rgba(0, 0, 0, 0.09)) the picture had (that filter blurs by 44px, like
    blur(44px): measured on screen), but that filter redrew the blur over the whole picture on every
@@ -1166,7 +1174,8 @@
   }
   /* the whole tube stays visible above the controls */
   .editor-canvas-container { padding-top: 44px; }
-  .canvas-svg-root { max-height: calc((100dvh - 116px) * 0.42 - 48px); }
+  #canvasSvgHolder { --ch: min(600px, calc((100vh - 116px) * 0.42 - 48px)); }
+  @supports (height: 100dvh) { #canvasSvgHolder { --ch: min(600px, calc((100dvh - 116px) * 0.42 - 48px)); } }
   .canvas-part-Quickbar { padding: 3px; }
   .studio-step-header, .fg-section { padding-inline: 16px; }
   .easy-advanced, .easy-hint { padding-inline: 16px; }

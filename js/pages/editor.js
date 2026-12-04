@@ -602,11 +602,12 @@
         // (THROW_MS of the release speed, eased at THROW_EASE, which starts at about that speed)
         const THROW_EASE = 0.1, THROW_MS = 140;
         /** Where the canvas is (#canvasViewport, a layer of its own for good: dragging it only moves
-         *  that layer, nothing is drawn again) apart from its zoom (#canvasSvgHolder inside it, and the
-         *  shadow beside it). The picture is drawn again at each step of a zoom, so it stays sharp all
-         *  the way: scaling an already drawn layer made it blurry until the zoom stopped. Drawn again,
-         *  it takes 1-9 ms a frame even without a graphics card (measured); the soft shadow is only
-         *  scaled, blurred it looks the same. */
+         *  that layer, nothing is drawn again) apart from its zoom: the picture's own size
+         *  (#canvasSvgHolder's --z, see editor.css). At each step of a zoom the picture is laid out
+         *  and drawn again at its real size, so it is sharp all the way and when it stops. A scale
+         *  on the drawn picture instead (transform) left it blurry while zoomed in: under the
+         *  layer's will-change the browser keeps the first drawing and stretches it. The soft shadow
+         *  is only scaled: blurred, it looks the same. */
         let shownZoom = null;
         function applyCanvasTransform() {
           const vp = document.getElementById('canvasViewport');
@@ -614,13 +615,16 @@
           const label = Math.round(zoomLevel * 100) + '%';
           if (txt && txt.textContent !== label) txt.textContent = label; // not on every frame of a drag
           if (!vp) return;
-          vp.style.transform = `translate(${CL.round(panX, 2)}px, ${CL.round(panY, 2)}px)`;
+          // at rest and under the pointer the layer sits on whole pixels (moved by a fraction, the
+          // browser smooths the whole picture over); a glide keeps fractions, so its last steps are even
+          const px = (v) => (zoomGoal ? CL.round(v, 2) : Math.round(v));
+          vp.style.transform = `translate(${px(panX)}px, ${px(panY)}px)`;
           const z = CL.round(zoomLevel, 4);
           if (z === shownZoom) return; // only moved: the picture is not touched
           shownZoom = z;
           const holder = document.getElementById('canvasSvgHolder');
           const shade = vp.querySelector(':scope > .canvas-svg-shadow');
-          if (holder) holder.style.transform = `scale(${z})`;
+          if (holder) holder.style.setProperty('--z', z);
           if (shade) shade.style.transform = `scale(${z})`;
         }
 
