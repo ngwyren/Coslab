@@ -280,22 +280,28 @@
     const header = document.getElementById('siteHeader');
     window.addEventListener('scroll', () => header.classList.toggle('scrolled', window.scrollY > 4), { passive: true });
 
-    // Light / dark, remembered
-    const themeBtn = document.getElementById('themeBtn');
+    // Light / dark, remembered. Every .theme-btn switches it: the header's, and the one the Studio
+    // puts in its own top bar (CL.themeButton), where the header is not on screen.
+    const savedTheme = () => (CL.store.settings.theme === 'dark' ? 'dark' : 'light');
+    const paintThemeBtn = (btn, mode) => {
+      btn.innerHTML = CL.icon(mode === 'dark' ? 'sun' : 'moon');
+      btn.setAttribute('aria-label', t(mode === 'dark' ? 'ui.lightTheme' : 'ui.darkTheme'));
+      btn.title = btn.getAttribute('aria-label');
+      return btn;
+    };
     const setTheme = (mode) => {
       document.documentElement.setAttribute('data-theme', mode);
-      if (themeBtn) {
-        themeBtn.innerHTML = CL.icon(mode === 'dark' ? 'sun' : 'moon');
-        themeBtn.setAttribute('aria-label', t(mode === 'dark' ? 'ui.lightTheme' : 'ui.darkTheme'));
-        themeBtn.title = themeBtn.getAttribute('aria-label');
-      }
+      document.querySelectorAll('.theme-btn').forEach((btn) => paintThemeBtn(btn, mode));
     };
-    setTheme(CL.store.settings.theme === 'dark' ? 'dark' : 'light');
-    // relabel the theme button when the language changes
+    /** A theme button for a page that hides the header; `cls`: more classes, e.g. '.icon-btn.sm'. */
+    CL.themeButton = (cls = '') => paintThemeBtn(CL.h('button.theme-btn' + cls, { type: 'button' }), savedTheme());
+    setTheme(savedTheme());
+    // relabel the theme buttons when the language changes
     I18N.onChange(() => setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'));
-    if (themeBtn) themeBtn.addEventListener('click', () => {
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest || !e.target.closest('.theme-btn')) return;
       // from the saved choice, not the page: during the blend the page still shows the old one
-      const next = CL.store.settings.theme === 'dark' ? 'light' : 'dark';
+      const next = savedTheme() === 'dark' ? 'light' : 'dark';
       CL.store.saveSettings({ theme: next });
       CL.smoothly(() => setTheme(next));
     });

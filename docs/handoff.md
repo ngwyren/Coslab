@@ -185,6 +185,11 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
   ngược lại. Thẻ rộng (Màu trên / Màu dưới) vì thế chỉ nảy rất nhẹ, kể cả khi đổi Thân son ↔ Màu son.
   Đổi Màu trên ⇄ Màu dưới không vẽ lại cả bảng (`chooseSlot`): hai thẻ giữ nguyên phần tử nên viền
   và nền rê chuột chuyển mượt; chỉ bảng màu, ô màu đã lưu và ô kéo màu được dựng lại (`toolsFor`).
+- **Nút sáng / tối trong Studio** (4/12): thanh trên của Studio có nút theme riêng, đứng trước nút
+  Lưu (`CL.themeButton('.icon-btn.sm')`, cùng cỡ với Undo / Redo), vì thanh đầu trang có nút theme
+  không hiện ở Studio. Mọi `.theme-btn` giờ đổi theme qua một trình nghe chung ở `app.js` (v=24) và
+  cùng đổi biểu tượng. Có thêm nút nên ô tên thiết kế ẩn từ 1165px trở xuống (trước là 1120px): đo ở
+  1121px thì nhóm bên trái tiếng Pháp lấn 4px vào thanh bước.
 
 ## Việc còn dở
 
@@ -196,9 +201,9 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
-  `lipstick-svg.js` v=59, `preview3d.js` v=103, `hq-render.js` v=138, `editor.js` v=123,
+  `lipstick-svg.js` v=59, `preview3d.js` v=103, `hq-render.js` v=138, `editor.js` v=124,
   `design.js` v=28, `pantone-picker.js` v=14, `gallery.js` v=51, `base.css` v=25, `layout.css` v=47, `pages.css` v=42,
-  `home.css` v=64, `editor.css` v=98, `dark.css` v=16.
+  `home.css` v=64, `editor.css` v=99, `dark.css` v=16.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
 - Video đầu trang chủ `assets/video/hero.mp4` giữ bản gốc (16 MB, 1080p): đã thử nén (1080p 4,3 MB,
   720p 2 MB, khớp từng khung), chủ dự án chọn giữ gốc cho đẹp (2/12). Đừng nén lại.

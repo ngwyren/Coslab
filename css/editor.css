@@ -1969,14 +1969,15 @@
 .canvas-part-Quickbar.is-clip-start.is-clip-end { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 
 /* Top bar: labels never wrap, and the title field (the only part that can give) goes before the bar
-   overflows; the long FR / ES / AR labels need it gone below about 1120px */
+   overflows; with the theme button in the bar the long FR / ES / AR labels need it gone below about
+   1165px (measured: FR ran 4px into the steps at 1121px) */
 .studio-back-link,
 .studio-back-link span,
 .editor-topbar-right .btn span { white-space: nowrap; }
 .studio-back-link,
 .editor-topbar-right { flex: none; }
 .editor-topbar-left { min-width: 0; }
-@media (max-width: 1120px) {
+@media (max-width: 1165px) {
   .editor-title-wrap { display: none; }
 }
 
@@ -2038,3 +2039,6 @@
   .finish-card-btn, .studio-accent-btn, .lp-ss-cta):active:not(:disabled) { scale: 0.96; }
 :is(.theme-btn, .sc-toggle, .dot):active:not(:disabled) { scale: 0.92; }
 :is(.surface-card, .colour-slot, .studio-font-card, .studio-upload-dropzone, .lp-ct):active:not(:disabled) { scale: 0.98; }
+/* The Studio's own theme switch stands in its top bar as one of the small round buttons
+   (.icon-btn.sm.theme-btn): it gives with the theme button's squeeze, not the icon button's on top of it. */
+.icon-btn.theme-btn:active:not(:disabled) { transform: none; }

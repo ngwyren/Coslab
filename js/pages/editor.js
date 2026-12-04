@@ -504,7 +504,8 @@
             redoBtn
           ),
           CL.h('div.editor-topbar-center', null, stepperBar),
-          CL.h('div.editor-topbar-right', null, saveBtn, exportBtn)
+          // light / dark here too: the site header with its theme button is not on screen in the Studio
+          CL.h('div.editor-topbar-right', null, CL.themeButton('.icon-btn.sm'), saveBtn, exportBtn)
         );
 
         // --- 2. Split Workspace: Interactive Stage (Left) + Figma Inspector (Right) ---
