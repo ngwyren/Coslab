@@ -298,6 +298,7 @@
       tourRenderBody: "レンダーでデザインをスタジオ写真に仕上げます。",
       tourSaveTitle: "保存とエクスポート",
       tourSaveBody: "保存すると保存作品に残ります。エクスポートでPNG、JPG、PDF、SVGをダウンロードできます。",
+      tourReplay: "ガイドを見る",
       leaveTitle: "終了する前にデザインを保存しますか？",
       leaveMsg: "このデザインには未保存の変更があります。",
       leaveDiscard: "保存しない",

@@ -298,6 +298,7 @@
       tourRenderBody: "렌더를 누르면 디자인이 스튜디오 사진으로 완성돼요.",
       tourSaveTitle: "저장과 내보내기",
       tourSaveBody: "디자인 저장은 내 디자인에 보관하고, 파일 내보내기는 PNG, JPG, PDF, SVG로 받아요.",
+      tourReplay: "가이드 보기",
       leaveTitle: "나가기 전에 디자인을 저장할까요?",
       leaveMsg: "이 디자인에 아직 저장되지 않은 변경 사항이 있습니다.",
       leaveDiscard: "저장 안 함",

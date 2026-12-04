@@ -298,6 +298,7 @@
       tourRenderBody: "Rendu transforme votre design en photo de studio.",
       tourSaveTitle: "Enregistrer et exporter",
       tourSaveBody: "Enregistrer garde le design dans Mes créations. Exporter le télécharge en PNG, JPG, PDF ou SVG.",
+      tourReplay: "Voir le guide",
       leaveTitle: "Enregistrer le design avant de quitter ?",
       leaveMsg: "Ce design contient des modifications non enregistrées.",
       leaveDiscard: "Ne pas enregistrer",

@@ -298,6 +298,7 @@
       tourRenderBody: "Renderizar convierte tu diseño en una foto de estudio.",
       tourSaveTitle: "Guardar y exportar",
       tourSaveBody: "Guardar conserva el diseño en Mis diseños. Exportar lo descarga en PNG, JPG, PDF o SVG.",
+      tourReplay: "Ver la guía",
       leaveTitle: "¿Guardar el diseño antes de salir?",
       leaveMsg: "Este diseño tiene cambios sin guardar.",
       leaveDiscard: "No guardar",

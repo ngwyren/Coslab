@@ -62,6 +62,7 @@
     pointer: '<path d="m5 3 14 7-6 2-2 6z"/>',
     file: '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+    help: '<path d="M8 8.9a4 4 0 0 1 8 0c0 2.6-4 3.2-4 6.2"/><path d="M12 19.1h.01"/>',
     move: '<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>',
     italic: '<path d="M10 4h8M6 20h8M14 4l-4 16"/>',
     bold: '<path d="M7 4h6a4 4 0 0 1 0 8H7zM7 12h7a4 4 0 0 1 0 8H7z"/>',

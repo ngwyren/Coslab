@@ -298,6 +298,7 @@
       tourRenderBody: "“渲染”可将设计变成影棚效果图。",
       tourSaveTitle: "保存与导出",
       tourSaveBody: "“保存设计”会存入“我的设计”，“导出图纸”可下载 PNG、JPG、PDF 或 SVG。",
+      tourReplay: "查看指引",
       leaveTitle: "离开前保存设计吗？",
       leaveMsg: "此设计有尚未保存的更改。",
       leaveDiscard: "不保存",

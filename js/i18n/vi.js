@@ -306,6 +306,7 @@
       tourRenderBody: "Kết xuất biến thiết kế thành ảnh chụp studio.",
       tourSaveTitle: "Lưu và xuất file",
       tourSaveBody: "Lưu giữ thiết kế trong mục Đã lưu. Xuất file tải về PNG, JPG, PDF hoặc SVG.",
+      tourReplay: "Xem hướng dẫn",
       leaveTitle: "Lưu thiết kế trước khi thoát?",
       leaveMsg: "Thiết kế này có thay đổi chưa lưu vào mục Đã lưu.",
       leaveDiscard: "Không lưu",

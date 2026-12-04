@@ -1857,6 +1857,39 @@
 .canvas-floating-controls .icon-btn { border-radius: 50%; }
 .canvas-floating-controls > :not(button) { padding-inline: 4px; }
 
+/* The guide button ("?", editor.js #canvasHelp): the zoom bar's twin in the stage's other bottom
+   corner, on show in 2D and 3D; it shows the tour again. One round button with the bar's surface;
+   inside it the same small round button as the bar's (.icon-btn.sm), so the two are one height on
+   every screen. */
+.canvas-help {
+  --ping: 1.75; /* how far its ring grows: it must stay inside the stage, which cuts what leaves it */
+  position: absolute; bottom: 20px; inset-inline-end: 20px; z-index: 25;
+  display: flex; padding: 5px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.96); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  border: 1px solid var(--fg-border); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.07);
+}
+[data-theme="dark"] .canvas-help { background: rgba(28, 28, 28, 0.96); }
+.canvas-help .icon-btn { border-radius: 50%; }
+.canvas-help .icon-btn svg { width: 16px; height: 16px; transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+/* the whole circle is the button: its inside answers wherever the pointer is on it */
+.canvas-help:hover .icon-btn { background: var(--surface-2); color: var(--text); transform: scale(1.06); }
+.canvas-help:hover .icon-btn svg { transform: rotate(12deg) scale(1.12); }
+.canvas-help:active .icon-btn { transform: scale(0.94); }
+/* Arabic writes its question mark the other way round */
+:lang(ar) .canvas-help svg { scale: -1 1; }
+/* once a tour that came by itself is over, a ring leaves the button twice: the guide is here now */
+.canvas-help.is-ping::after {
+  content: ''; position: absolute; inset: -1px; border-radius: 50%; border: 2px solid var(--text);
+  pointer-events: none; animation: helpPing 1.1s ease-out 0.15s 2 both;
+}
+@keyframes helpPing { from { opacity: 0.5; transform: scale(1); } to { opacity: 0; transform: scale(var(--ping)); } }
+/* phones: the zoom bar stands in the end corner, so the guide takes the start corner */
+@media (max-width: 760px) { .canvas-help { --ping: 1.3; bottom: 8px; inset-inline: 8px auto; } }
+@media (prefers-reduced-motion: reduce) {
+  .canvas-help .icon-btn, .canvas-help .icon-btn svg { transition: none; transform: none !important; }
+  .canvas-help.is-ping::after { display: none; }
+}
+
 /* copy a colour's code, or keep it with the bookmark: beside the name, and inside each end of a gradient */
 .fg-section-head :is(.copy-colour, .save-colour) { margin-inline-start: 0; }
 .fg-section-head:has(.copy-colour) { justify-content: center; gap: 4px; }

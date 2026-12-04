@@ -149,6 +149,14 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
   (`#/editor?tour=1`) để xem lại. Lúc đang hiện, phím của Studio (hoàn tác, xóa, mũi tên) không chạy,
   Tab chỉ đi trong thẻ. Chỗ nào không hiện trên trang thì bỏ thẻ đó. Lời ở `ui.tour*` (8 ngôn ngữ);
   hai khóa `tip3dTry`, `tip3dLater` đã xóa.
+- **Nút "?" xem lại hướng dẫn** (4/12, `helpBtn` / `#canvasHelp` trong `editor.js`, `.canvas-help`
+  trong `editor.css`): nút tròn ở góc dưới khung vẽ, đối xứng với thanh zoom (máy tính: góc cuối;
+  điện thoại: góc đầu, vì thanh zoom sang góc cuối), hiện ở cả 2D và 3D. Bấm là chạy lại
+  `startTour`. Bên trong là một `.icon-btn.sm` như nút của thanh zoom, nên hai bên luôn cao bằng
+  nhau. Đóng hướng dẫn thì bàn phím về chỗ cũ; hướng dẫn tự hiện (lần đầu) đóng xong thì có vòng
+  sáng quanh nút "?" hai nhịp (`.is-ping`) để khách biết chỗ xem lại. Tiếng Ả Rập lật dấu hỏi
+  (`:lang(ar)`). Bấm nút không kéo nền, không bỏ chọn, không về 100% (ba chỗ lọc `.canvas-top,
+  .canvas-floating-controls, .canvas-help`). Lời ở `ui.tourReplay`; icon `help` trong `icons.js` (v=9).
 
 ## Việc còn dở
 
@@ -160,9 +168,9 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
-  `lipstick-svg.js` v=59, `preview3d.js` v=103, `hq-render.js` v=138, `editor.js` v=119,
+  `lipstick-svg.js` v=59, `preview3d.js` v=103, `hq-render.js` v=138, `editor.js` v=120,
   `design.js` v=28, `pantone-picker.js` v=14, `gallery.js` v=51, `base.css` v=25, `layout.css` v=47, `pages.css` v=42,
-  `home.css` v=64, `editor.css` v=94, `dark.css` v=16.
+  `home.css` v=64, `editor.css` v=95, `dark.css` v=16.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
 - Video đầu trang chủ `assets/video/hero.mp4` giữ bản gốc (16 MB, 1080p): đã thử nén (1080p 4,3 MB,
   720p 2 MB, khớp từng khung), chủ dự án chọn giữ gốc cho đẹp (2/12). Đừng nén lại.

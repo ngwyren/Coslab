@@ -554,6 +554,16 @@
         // middle, the 2D / 3D switch in the end corner. In this order, so Tab follows the row.
         const canvasTop = CL.h('div.canvas-top#canvasTop', null, viewHud, partQuickBar, viewToggle);
 
+        // The "?" in the stage's other bottom corner (the zoom bar's twin, on show in 2D and 3D):
+        // shows the tour again. One round button; inside it the same small round button as the bar's.
+        const helpBtn = CL.h('button.canvas-help#canvasHelp', {
+          type: 'button',
+          title: t('ui.tourReplay'),
+          'aria-label': t('ui.tourReplay'),
+          onclick: () => startTour(),
+          onanimationend: (e) => { if (e.animationName === 'helpPing') helpBtn.classList.remove('is-ping'); },
+        }, CL.h('span.icon-btn.sm', { html: CL.icon('help') }));
+
         const canvasContainer = CL.h('div.editor-canvas-container', null,
           canvasTop,
           canvasViewport,
@@ -572,7 +582,8 @@
               html: CL.icon('zoomIn'),
               onclick: () => zoomBy(1.2),
             })
-          )
+          ),
+          helpBtn
         );
 
         const stepHeader = CL.h('div.studio-step-header');
@@ -716,7 +727,7 @@
         canvasContainer.addEventListener('pointerdown', (e) => {
           if (activeView !== '2d') return;
           const isMiddle = e.button === 1;
-          const onHud = e.target.closest('.canvas-top, .canvas-floating-controls');
+          const onHud = e.target.closest('.canvas-top, .canvas-floating-controls, .canvas-help');
           const onInteractive = e.target.closest('[data-layer], .cl-transform-gizmo, [data-part]');
           if (onHud) return;
           if (!isMiddle && !isSpaceDown && onInteractive) return;
@@ -769,7 +780,7 @@
         // A plain click beside the text / logo hides its blue frame (dragging to pan does not)
         let emptyDown = null;
         canvasContainer.addEventListener('pointerdown', (e) => {
-          const busy = e.button !== 0 || isSpaceDown || e.target.closest('.canvas-top, .canvas-floating-controls, [data-layer], .cl-transform-gizmo');
+          const busy = e.button !== 0 || isSpaceDown || e.target.closest('.canvas-top, .canvas-floating-controls, .canvas-help, [data-layer], .cl-transform-gizmo');
           emptyDown = busy ? null : { x: e.clientX, y: e.clientY };
         }, true);
         canvasContainer.addEventListener('click', (e) => {
@@ -787,7 +798,7 @@
         // Double-click empty canvas stage resets zoom to 100%
         canvasContainer.addEventListener('dblclick', (e) => {
           if (activeView !== '2d') return;
-          if (e.target.closest('.canvas-top, .canvas-floating-controls, [data-layer], .cl-transform-gizmo')) return;
+          if (e.target.closest('.canvas-top, .canvas-floating-controls, .canvas-help, [data-layer], .cl-transform-gizmo')) return;
           resetView();
         });
 
@@ -876,7 +887,8 @@
 
         /* ---- First visit: a short tour of the Studio, one hint at a time (like the first-time hints
            in a game). Everything dims except the control a hint is about, and a card beside it says
-           what it is for. Shown once (settings.seenTour); #/editor?tour=1 shows it again. ---- */
+           what it is for. Shown once (settings.seenTour); the "?" in the stage's corner (helpBtn) and
+           #/editor?tour=1 show it again. ---- */
         let endTour = null; // closes the tour while it is on show (the Studio is left or drawn again)
         function startTour() {
           if (!root.isConnected || document.querySelector('.modal-backdrop, .tip-veil')) return; // something else has the stage: next visit
@@ -900,6 +912,7 @@
           ].filter((s) => s.els.every(onShow));
           if (!steps.length) return;
           CL.store.saveSettings({ seenTour: true }); // shown once, whatever the visitor does with it
+          const back = document.activeElement; // where the keyboard was (the "?" when it was pressed)
 
           const hole = CL.h('div.tip-hole');
           const veil = CL.h('div.tip-veil', null, hole);
@@ -918,6 +931,10 @@
             if (instant === true) { veil.remove(); return; }
             veil.classList.add('is-leaving');
             setTimeout(() => veil.remove(), 220);
+            // the keyboard goes back where it was; a tour that came by itself ends with a ring around
+            // the "?", which is where it is from now on
+            if (back && back !== document.body && back.isConnected) back.focus({ preventScroll: true });
+            if (back !== helpBtn) { helpBtn.classList.remove('is-ping'); void helpBtn.offsetWidth; helpBtn.classList.add('is-ping'); }
           };
 
           /** Puts the light on the hint's control and its card beside it. */

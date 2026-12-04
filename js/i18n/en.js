@@ -290,6 +290,7 @@
       tourRenderBody: "Render turns your design into a studio picture.",
       tourSaveTitle: "Save and export",
       tourSaveBody: "Save keeps the design in Saved. Export downloads it as PNG, JPG, PDF or SVG.",
+      tourReplay: "Show the guide",
       leaveTitle: "Save your design before leaving?",
       leaveMsg: "This design has changes that are not in Saved yet.",
       leaveDiscard: "Don’t save",
