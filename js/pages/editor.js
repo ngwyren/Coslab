@@ -2552,14 +2552,15 @@
                     ),
                     // copy and bookmark read their end's colour when pressed, so they stay when the ends
                     // change places; paste puts a copied colour on this end
-                    CL.copyColourBtn(() => colours[i]), CL.pasteColourBtn({ take: (p) => pasteEnd(i, p) }), CL.saveColourBtn(() => colours[i])))),
-                CL.h('button.icon-btn.sm', {
-                  type: 'button',
-                  title: t('ui.swap'),
-                  'aria-label': t('ui.swap'),
-                  html: CL.icon('flipV'),
-                  onclick: (e) => swapEnds(e.currentTarget),
-                }))
+                    CL.copyColourBtn(() => colours[i]), CL.pasteColourBtn({ take: (p) => pasteEnd(i, p) }), CL.saveColourBtn(() => colours[i]))),
+                  // between the two cards, over the gap: the cards reach the panel's edge like every other row
+                  CL.h('button.icon-btn.sm.blend-swap', {
+                    type: 'button',
+                    title: t('ui.swap'),
+                    'aria-label': t('ui.swap'),
+                    html: CL.icon('flipV'),
+                    onclick: (e) => swapEnds(e.currentTarget),
+                  })))
             : null;
           // What each end's card shows: its swatch, its code, and its buttons. Transparent has no code
           // to copy or keep, so only paste is left there (.is-clear, editor.css).

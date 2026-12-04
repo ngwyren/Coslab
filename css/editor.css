@@ -38,7 +38,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-inline: 20px;
+  /* 24px: the same inset as the panel's content below, so Export ends on the panel's right edge */
+  padding-inline: 24px;
   gap: 16px;
   flex: none;
   z-index: 30;
@@ -322,8 +323,8 @@
 /* Floating Zoom Controls (Figma HUD) */
 .canvas-floating-controls {
   position: absolute;
-  bottom: 20px;
-  inset-inline-start: 20px;
+  bottom: 24px;
+  inset-inline-start: 24px; /* the stage's bars keep the top bar's 24px inset */
   display: flex;
   align-items: center;
   gap: 4px;
@@ -1411,7 +1412,8 @@
    in around the title (6px from the round icon on every side), so it never lies against the colour
    field right under it. */
 .pp > summary::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 21px; background: var(--fg-field); opacity: 0; pointer-events: none; transition: opacity 0.18s ease, inset 0.3s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
-@media (hover: hover) { .pp > summary:hover::before { opacity: 1; } }
+/* no grey fill behind the header at all (the owner asked for none) */
+.pp > summary::before { display: none; }
 .pp[open]:not(.is-closing) > summary::before { inset: 4px 6px; border-radius: 17px; }
 .pp > summary::-webkit-details-marker { display: none; }
 .pp > summary i { width: 22px; height: 22px; border-radius: 50%; background: conic-gradient(#e4002b, #ffcd00, #00b140, #00a3e0, #753bbd, #e4002b); }
@@ -1419,6 +1421,8 @@
 .pp > summary i { transition: transform 0.62s cubic-bezier(0.4, 0, 0.2, 1); }
 .pp[open]:not(.is-closing) > summary i { transform: rotate(180deg); }
 .pp-body { overflow: hidden; }
+/* open and still, nothing is clipped: the drag ring at the field's top edge shows whole, not cut in half */
+.pp[open]:not(.is-moving) .pp-body { overflow: visible; }
 .pp-inner { display: grid; gap: 12px; padding: 0 12px 12px; }
 .pp-inner > * { margin: 0; }
 /* the parts rise in one after another while the panel opens (0.62s), each done before it is open:
@@ -1503,7 +1507,14 @@
 @media (max-width: 760px) { .font-list { height: 222px; } .font-row { height: 44px; } }
 
 /* ---------- One colour / two colours ---------- */
-.blend { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.blend { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 10px; }
+/* the knobs stand 4px out of the bar: the bar sits 4px in, so the knobs line up with the panel's edge */
+.blend > .blend-bar { margin-inline: 4px; }
+/* the swap button sits on the gap between the two cards, half way across, clear of codes and buttons */
+.blend-ends { position: relative; }
+.blend-swap { position: absolute; z-index: 4; inset-inline-start: 50%; top: 50%; translate: -50% -50%; width: 28px; height: 28px; border-radius: 50%; background: var(--fg-bg); box-shadow: 0 0 0 1px var(--fg-border), 0 1px 3px rgba(0, 0, 0, 0.06); }
+[dir="rtl"] .blend-swap { translate: 50% -50%; }
+.blend-swap svg { width: 14px; height: 14px; }
 .blend-bar { align-self: stretch; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); }
 .blend-ends { display: grid; gap: 6px; }
 
@@ -1582,7 +1593,7 @@
    (blendPlay in editor.js): under the knobs, with the bar's own rim, so the rim stays put */
 .blend-ghost { position: absolute; inset: 0; border-radius: inherit; box-shadow: inherit; pointer-events: none; }
 @media (pointer: coarse) {
-  .blend { grid-template-columns: 44px minmax(0, 1fr) auto; }
+  .blend { grid-template-columns: 44px minmax(0, 1fr); }
   .blend-bar { min-height: 120px; }
 }
 
@@ -1870,7 +1881,7 @@
    the three don't fit side by side (the pill drops under the chips, in its corner). Presses between
    the bars reach the canvas. */
 .canvas-top {
-  position: absolute; top: 20px; inset-inline: 20px; z-index: 20;
+  position: absolute; top: 20px; inset-inline: 24px; z-index: 20;
   display: grid; grid-template-columns: 1fr minmax(0, auto) 1fr; column-gap: 12px; align-items: start;
   pointer-events: none;
 }
@@ -1910,7 +1921,7 @@
    every screen. */
 .canvas-help {
   --ping: 1.75; /* how far its ring grows: it must stay inside the stage, which cuts what leaves it */
-  position: absolute; bottom: 20px; inset-inline-end: 20px; z-index: 25;
+  position: absolute; bottom: 24px; inset-inline-end: 24px; z-index: 25;
   display: flex; padding: 5px; border-radius: 50%;
   background: rgba(255, 255, 255, 0.96); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
   border: 1px solid var(--fg-border); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.07);

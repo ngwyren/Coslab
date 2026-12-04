@@ -363,6 +363,7 @@
       if (anim) anim.cancel();
       box.classList.toggle('is-closing', !opening);
       box.classList.toggle('is-opening', opening && !from);
+      box.classList.add('is-moving'); // the body clips only while its height slides (editor.css)
       box.open = true;
       const to = opening ? body.scrollHeight : 0;
       // unhurried and even: a gentle start and a long settle; folding is a little quicker
@@ -371,7 +372,7 @@
         { duration: opening ? 620 : 440, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' });
       anim.onfinish = () => {
         anim = null;
-        box.classList.remove('is-closing', 'is-opening');
+        box.classList.remove('is-closing', 'is-opening', 'is-moving');
         if (!opening) box.open = false;
       };
     });
