@@ -1763,12 +1763,16 @@
 [data-theme="dark"] .view-toggle button.is-active { background: #fff; color: #000; }
 @media (max-width: 760px) { .view-toggle button { min-width: 46px; padding-inline: 12px; } }
 
-/* ---- First-visit hint: everything dims except the 2D / 3D switch, a card under it says why ---- */
-.tip-veil { position: fixed; inset: 0; z-index: 500; animation: tipIn 0.3s ease both; }
+/* ---- First-visit tour (editor.js startTour): everything dims except the control a hint is about,
+   and a card beside it says what it is for. From one hint to the next the light glides over to
+   the next control. The veil is a layer of its own, so the moving light never redraws the page. ---- */
+.tip-veil { --tip-ease: cubic-bezier(0.22, 1, 0.36, 1); position: fixed; inset: 0; z-index: 500; will-change: opacity; animation: tipIn 0.3s ease both; }
 .tip-veil.is-leaving { animation: tipOut 0.2s ease both; pointer-events: none; }
 .tip-hole { position: fixed; border-radius: 999px; pointer-events: none; box-shadow: 0 0 0 200vmax rgba(12, 12, 14, 0.52); }
+.tip-hole.is-gliding { transition: left 0.5s var(--tip-ease), top 0.5s var(--tip-ease), width 0.5s var(--tip-ease), height 0.5s var(--tip-ease), border-radius 0.5s var(--tip-ease); }
 .tip-hole::after { content: ''; position: absolute; inset: -4px; border-radius: inherit; border: 2px solid #fff; animation: tipPulse 1.6s ease-out infinite; }
 .tip-card {
+  --dx: 0px; --dy: 10px; /* where it rises in from: always toward its control */
   position: fixed;
   width: min(300px, calc(100vw - 24px));
   padding: 16px 16px 14px;
@@ -1776,18 +1780,40 @@
   background: var(--surface, #fff);
   color: var(--text);
   box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.45);
-  animation: tipRise 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+  animation: tipRise 0.45s var(--tip-ease) 0.08s both;
 }
-.tip-card::before { content: ''; position: absolute; top: -6px; left: var(--arrow, 50%); width: 12px; height: 12px; margin-left: -6px; border-radius: 2px; background: inherit; transform: rotate(45deg); }
+/* on the dark theme the page is dark already: a deeper veil and a lighter card with a hairline keep
+   the lit control and the card apart from it */
+[data-theme="dark"] .tip-hole { box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.62); }
+[data-theme="dark"] .tip-card { background: var(--surface-2); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 24px 60px -20px rgba(0, 0, 0, 0.8); }
+.tip-card.is-next { animation-delay: 0.16s; } /* the light is on its way over first */
+.tip-card.is-leaving { animation: tipOut 0.14s ease both; pointer-events: none; }
+.tip-card[data-side="above"] { --dy: -10px; }
+.tip-card[data-side="left"] { --dx: -10px; --dy: 0px; }
+.tip-card[data-side="right"] { --dx: 10px; --dy: 0px; }
+/* its arrow, on the side that faces the control (--arrow: how far along that side) */
+.tip-card::before { content: ''; position: absolute; width: 12px; height: 12px; border-radius: 2px; background: inherit; transform: rotate(45deg); }
+.tip-card[data-side="below"]::before { top: -6px; left: calc(var(--arrow, 50%) - 6px); }
+.tip-card[data-side="above"]::before { bottom: -6px; left: calc(var(--arrow, 50%) - 6px); }
+.tip-card[data-side="left"]::before { right: -6px; top: calc(var(--arrow, 50%) - 6px); }
+.tip-card[data-side="right"]::before { left: -6px; top: calc(var(--arrow, 50%) - 6px); }
 .tip-card h4 { margin: 0 0 6px; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
 .tip-card p { margin: 0 0 14px; font-size: 13px; line-height: 1.5; color: var(--muted); }
-.tip-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.tip-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .tip-actions .btn { height: 36px; padding: 0 14px; font-size: 13px; }
+/* where the visitor is in the tour: the hint on show is the long dot */
+.tip-dots { display: flex; align-items: center; gap: 5px; margin-inline-end: auto; }
+.tip-dots i { width: 6px; height: 6px; border-radius: 3px; background: currentColor; opacity: 0.16; }
+.tip-dots i.is-on { width: 16px; opacity: 0.85; }
 @keyframes tipIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes tipOut { to { opacity: 0; } }
-@keyframes tipRise { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
-@keyframes tipPulse { 0% { opacity: 0.9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.3, 1.55); } }
-@media (prefers-reduced-motion: reduce) { .tip-veil, .tip-card, .tip-hole::after { animation: none; } }
+@keyframes tipRise { from { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.97); } to { opacity: 1; transform: none; } }
+/* the ring grows by the same 20px around a small pill and around the whole panel (--sx, --sy from editor.js) */
+@keyframes tipPulse { 0% { opacity: 0.9; transform: scale(1); } 100% { opacity: 0; transform: scale(var(--sx, 1.3), var(--sy, 1.55)); } }
+@media (prefers-reduced-motion: reduce) {
+  .tip-veil, .tip-card, .tip-hole::after { animation: none; }
+  .tip-hole.is-gliding { transition: none; }
+}
 
 /* The stage's top row (editor.js #canvasTop), balanced: the view pill in the start corner, the part
    chips in the exact middle, the 2D / 3D switch in the end corner. One grid, so the bars cannot run

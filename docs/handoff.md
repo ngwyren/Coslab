@@ -139,6 +139,16 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
   được ở chỗ đó thì không hiện (ví dụ Trắng đặc không hiện ở màu chữ và màu son), theo cùng luật
   `CL.PantonePicker.usable`. Hai nút nằm trong `pantone-picker.js` (`CL.copyColourBtn`,
   `CL.saveColourBtn`).
+- **Hướng dẫn lần đầu vào Studio** (4/12, `startTour` trong `editor.js`): thay thẻ nhắc 3D đơn lẻ
+  bằng 6 thẻ nối nhau, mỗi thẻ làm sáng một chỗ và tối phần còn lại: thanh bước, chọn phần (thân,
+  nắp, màu son), bảng chỉnh, nút 2D / 3D, viên Render, Lưu và Xuất file. Thẻ có chấm tiến độ, nút Bỏ
+  qua và Tiếp (thẻ cuối: Đã hiểu). Bấm ra ngoài thẻ (kể cả chỗ đang sáng) là sang thẻ kế; Esc hoặc Bỏ
+  qua là đóng. Vệt sáng trượt từ chỗ này sang chỗ kia (`.tip-hole.is-gliding`); thẻ nằm dưới chỗ
+  sáng, không đủ chỗ thì nằm trên hoặc bên cạnh, mũi tên chỉ đúng chỗ. Hiện một lần
+  (`settings.seenTour`, khách đã thấy thẻ 3D cũ vẫn thấy một lần); thêm `?tour=1` vào địa chỉ
+  (`#/editor?tour=1`) để xem lại. Lúc đang hiện, phím của Studio (hoàn tác, xóa, mũi tên) không chạy,
+  Tab chỉ đi trong thẻ. Chỗ nào không hiện trên trang thì bỏ thẻ đó. Lời ở `ui.tour*` (8 ngôn ngữ);
+  hai khóa `tip3dTry`, `tip3dLater` đã xóa.
 
 ## Việc còn dở
 
@@ -150,9 +160,9 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
-  `lipstick-svg.js` v=59, `preview3d.js` v=103, `hq-render.js` v=138, `editor.js` v=117,
+  `lipstick-svg.js` v=59, `preview3d.js` v=103, `hq-render.js` v=138, `editor.js` v=119,
   `design.js` v=28, `pantone-picker.js` v=14, `gallery.js` v=51, `base.css` v=25, `layout.css` v=47, `pages.css` v=42,
-  `home.css` v=64, `editor.css` v=92, `dark.css` v=16.
+  `home.css` v=64, `editor.css` v=94, `dark.css` v=16.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
 - Video đầu trang chủ `assets/video/hero.mp4` giữ bản gốc (16 MB, 1080p): đã thử nén (1080p 4,3 MB,
   720p 2 MB, khớp từng khung), chủ dự án chọn giữ gốc cho đẹp (2/12). Đừng nén lại.
