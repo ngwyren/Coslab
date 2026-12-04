@@ -17,6 +17,31 @@
   ];
   const TOTAL_STEPS = STEPS.length + 1;
 
+  // The folded colour note opens and closes with a glide: its height eases to the new one while the
+  // text fades and rises in (or out). Pressed again half way, it turns back from where it is.
+  document.addEventListener('click', (e) => {
+    const sum = e.target.closest && e.target.closest('.color-note-mini > summary');
+    if (!sum) return;
+    const box = sum.parentNode, text = box.querySelector('p');
+    if (!box.animate || !text || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    e.preventDefault();
+    const from = box.getBoundingClientRect().height;
+    const opening = !box.classList.contains('is-open');
+    (box._moves || []).forEach((a) => a.cancel());
+    box.classList.toggle('is-open', opening);
+    box.open = true;
+    const shut = sum.getBoundingClientRect().height, full = box.scrollHeight;
+    const to = opening ? full : shut;
+    const ease = 'cubic-bezier(0.22, 1, 0.36, 1)', ms = opening ? 380 : 260;
+    const height = box.animate([{ height: from + 'px', overflow: 'hidden' }, { height: to + 'px', overflow: 'hidden' }], { duration: ms, easing: ease });
+    const fade = text.animate(opening
+      ? [{ opacity: 0, transform: 'translateY(-4px)' }, { opacity: 1, transform: 'none' }]
+      : [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-4px)' }],
+    { duration: ms, easing: ease, fill: 'forwards' });
+    box._moves = [height, fade];
+    height.finished.then(() => { box._moves = []; fade.cancel(); if (!opening) box.open = false; }, () => {});
+  });
+
   function stepLabel(s) {
     return t(s.key);
   }
@@ -2215,8 +2240,9 @@
             const wrap = slot.parentNode, c = wrap.getBoundingClientRect();
             const dx = from.card.left - c.left, dy = from.card.top - c.top;
             const front = dy < 0 ? 1 : -1;
+            // translate only (no scale): the text stays drawn at its own size, so nothing snaps sharper when it lands
             run(wrap, along((p, arc) => ({
-              transform: `translate(${px(dx * (1 - p) + front * 4 * arc)}px, ${px(dy * (1 - p))}px) scale(${CL.round(1 + front * 0.03 * arc, 3)})`,
+              transform: p === 1 ? 'none' : `translate(${px(dx * (1 - p) + front * 4 * arc)}px, ${px(dy * (1 - p))}px)`,
               zIndex: front > 0 ? 3 : 2,
               boxShadow: `0 ${px(8 * arc)}px ${px(20 * arc)}px rgba(0, 0, 0, ${CL.round((front > 0 ? 0.16 : 0.06) * arc, 3)})`,
               borderRadius: '10px',
@@ -2576,12 +2602,12 @@
             was.add(onKey(slotSwitch.querySelector('.colour-slot.is-active')));
             popPicked(was);
             blendPlay(stood, true);
-            // the icon flips over top to bottom (a half turn about its middle line): it reads the same
-            // upside down, so it ends as it began. Pressed again while flipping, it flips once more.
+            // the icon flips over top to bottom, a whole turn about its middle line, so it lands just as
+            // it began (half a turn mirrored the arrows, which then snapped back). Pressed again, it flips once more.
             const ico = btn.firstElementChild;
             if (!ico || !ico.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
             if (turning) turning.cancel();
-            turning = ico.animate([{ transform: 'perspective(40px) rotateX(0deg)' }, { transform: 'perspective(40px) rotateX(180deg)' }], { duration: SWAP_MS, easing: SWAP_EASE });
+            turning = ico.animate([{ transform: 'perspective(40px) rotateX(0deg)' }, { transform: 'perspective(40px) rotateX(360deg)' }], { duration: SWAP_MS, easing: SWAP_EASE });
             turning.onfinish = () => { turning = null; };
           };
           // 4. Pantone palette (grouped); a chip sets the whole colour, or the active slot of a gradient

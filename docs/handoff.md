@@ -223,6 +223,7 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 - **Zoom trong hộp render** (4/12): lăn chuột / chụm hai ngón về phía con trỏ, kéo để xem, nút − % +
   ở góc ảnh, phím + - 0, nhấp đúp 100% ↔ 250%; chạy cả lúc đang render và khi đổi chất lượng
   (`zoomable` trong `hq-render.js`, ảnh nằm trong lớp `.hq-pics`).
+- **Ghi chú màu** (4/12): mở / đóng mượt (chiều cao trượt, chữ mờ vào), bấm giữa chừng thì quay lại.
 
 ## Việc còn dở
 
@@ -234,9 +235,9 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
-  `lipstick-svg.js` v=59, `preview3d.js` v=103, `hq-render.js` v=140, `editor.js` v=130,
+  `lipstick-svg.js` v=59, `preview3d.js` v=103, `hq-render.js` v=140, `editor.js` v=133,
   `design.js` v=28, `pantone-picker.js` v=15, `gallery.js` v=51, `base.css` v=25, `layout.css` v=47, `pages.css` v=42,
-  `home.css` v=64, `editor.css` v=105, `dark.css` v=17.
+  `home.css` v=64, `editor.css` v=106, `dark.css` v=17.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
 - Video đầu trang chủ `assets/video/hero.mp4` giữ bản gốc (16 MB, 1080p): đã thử nén (1080p 4,3 MB,
   720p 2 MB, khớp từng khung), chủ dự án chọn giữ gốc cho đẹp (2/12). Đừng nén lại.
