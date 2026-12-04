@@ -2025,7 +2025,7 @@
         }
 
         // The chosen swatch, card or slot of a redrawn panel is a new element, so it would just appear
-        // chosen. The one that was not chosen before settles in with a small spring instead (the
+        // chosen. The one that was not chosen before settles in with a light pop instead (the
         // switches need none: their highlight slides, js/core/slide-pill.js).
         const ON_SEL = '.is-active, [aria-pressed="true"], [aria-checked="true"]';
         const SLIDES = '.fg-seg-btn, .segmented button, .canvas-part-chip, .studio-step-pill, .cp-nav-btn';
@@ -2033,9 +2033,13 @@
         const onKeys = () => new Set([...stepBody.querySelectorAll(ON_SEL)].map(onKey));
         function popPicked(was) {
           if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-          stepBody.querySelectorAll(ON_SEL).forEach((el) => {
-            if (was.has(onKey(el)) || el.matches(SLIDES) || !el.animate) return;
-            el.animate([{ scale: 0.88 }, { scale: 1 }], { duration: 420, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' });
+          const fresh = [...stepBody.querySelectorAll(ON_SEL)].filter((el) => !was.has(onKey(el)) && !el.matches(SLIDES) && el.animate);
+          // Every control gives by the same few pixels: a small swatch visibly, a wide card only a
+          // touch (one share for all, 88%, made the wide colour cards jump). Eased out with no
+          // spring, so it settles in one move instead of swinging past its size and back.
+          fresh.map((el) => el.getBoundingClientRect()).forEach((r, i) => {
+            const from = 1 - Math.min(0.1, 5 / Math.max(r.width, r.height, 1));
+            fresh[i].animate([{ scale: from }, { scale: 1 }], { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
           });
         }
 
@@ -2416,8 +2420,9 @@
                     CL.h('button.colour-slot' + (colorSlot === i ? '.is-active' : ''), {
                       type: 'button',
                       role: 'radio',
+                      'data-slot': String(i),
                       'aria-checked': String(colorSlot === i),
-                      onclick: () => { colorSlot = i; renderStepPanel(); },
+                      onclick: () => chooseSlot(i),
                     },
                       CL.h('i', { style: { background: swatch(colours[i]) } }),
                       CL.h('span', { text: END[i] }),
@@ -2460,8 +2465,8 @@
             }
           };
           const pick = (p) => { setColour(p); commit(); };
-          const partPicker = CL.PantonePicker({
-            value: current,
+          const makePicker = (cur) => CL.PantonePicker({
+            value: cur,
             materials: !productMode, // the lip colour is never white or clear plastic
             onInput: (p) => { setColour(p); syncPartChips(); render2DCanvas(); },
             onCommit: commit,
@@ -2470,7 +2475,6 @@
           // "No colour" = clear plastic: on a solid part it makes the part clear,
           // on a gradient it makes that end fade into clear
           const CLEAR = CL.pantone.byCode.get('Clear');
-          const noneOn = !!(current && current.code === 'Clear');
           // a solid body turned clear: the colour it had becomes the lip colour inside, unless one is chosen already
           const makeBodyClear = () => {
             settle();
@@ -2482,40 +2486,70 @@
           };
           // the same dark tip as its neighbours (not a native title), with no copy button
           const noneEntry = Object.assign({}, CL.pantone.byCode.get('Clear'), { tipLabel: productMode ? t('ui.lipNone') : t('ui.transparentLabel') });
-          const noneDot = colourTip(CL.h('button.dot.dot-none' + (noneOn ? '.is-active' : ''), {
-            type: 'button',
-            'aria-label': productMode ? t('ui.lipNone') : t('ui.transparent'),
-            'aria-pressed': String(noneOn),
-            onclick: () => {
-              settle();
-              if (productMode) {
-                delete curPart.product; // empty body: the wand shows
-              } else if (twoColour) {
-                const next = [colours[0], colours[1]];
-                next[colorSlot] = CLEAR;
-                curPart.fill = toLinear(next[0], next[1]);
-                curPart.surface = 'clear-gradient';
-              } else if (activePart === 'base') {
-                makeBodyClear();
-              } else {
-                curPart.fill = toLinear(CLEAR, CLEAR);
-                curPart.surface = 'clear-gradient';
-              }
-              commit();
-            },
-          }), noneEntry);
-          const palette = CL.h('div.dots', null, noneDot,
-            CL.pantone.LIST.filter((p) => (p.group === 'tint' || p.group === 'pack') && p.code !== 'Clear' && !(productMode && p.material)).map((p) => {
-              const on = !!(current && current.code === p.code);
-              return colourTip(CL.h('button.dot' + (on ? '.is-active' : ''), {
-                type: 'button', 'aria-label': label(p), 'aria-pressed': String(on),
-                style: { '--c': p.screen },
-                onclick: () => pick(p),
-              }), p);
-            }));
+          const makePalette = (cur) => {
+            const noneOn = !!(cur && cur.code === 'Clear');
+            const noneDot = colourTip(CL.h('button.dot.dot-none' + (noneOn ? '.is-active' : ''), {
+              type: 'button',
+              'aria-label': productMode ? t('ui.lipNone') : t('ui.transparent'),
+              'aria-pressed': String(noneOn),
+              onclick: () => {
+                settle();
+                if (productMode) {
+                  delete curPart.product; // empty body: the wand shows
+                } else if (twoColour) {
+                  const next = [colours[0], colours[1]];
+                  next[colorSlot] = CLEAR;
+                  curPart.fill = toLinear(next[0], next[1]);
+                  curPart.surface = 'clear-gradient';
+                } else if (activePart === 'base') {
+                  makeBodyClear();
+                } else {
+                  curPart.fill = toLinear(CLEAR, CLEAR);
+                  curPart.surface = 'clear-gradient';
+                }
+                commit();
+              },
+            }), noneEntry);
+            return CL.h('div.dots', null, noneDot,
+              CL.pantone.LIST.filter((p) => (p.group === 'tint' || p.group === 'pack') && p.code !== 'Clear' && !(productMode && p.material)).map((p) => {
+                const on = !!(cur && cur.code === p.code);
+                return colourTip(CL.h('button.dot' + (on ? '.is-active' : ''), {
+                  type: 'button', 'aria-label': label(p), 'aria-pressed': String(on),
+                  style: { '--c': p.screen },
+                  onclick: () => pick(p),
+                }), p);
+              }));
+          };
 
           // the colours kept with the bookmark: used like any swatch (a gradient takes one for its chosen end)
-          const saved = savedBox(current, (p) => CL.PantonePicker.usable(p, false, !productMode), pick);
+          const makeSaved = (cur) => savedBox(cur, (p) => CL.PantonePicker.usable(p, false, !productMode), pick);
+
+          // The three tools that show the chosen colour (swatches, kept colours, picker), each tagged
+          // for flipPlay. A gradient that switches its end builds only these again: its two cards stay
+          // the same elements, so their frame and hover fill ease over. (Drawing the whole panel anew
+          // made the card under the pointer blink and jump in from 88%.)
+          const toolsFor = (cur) => {
+            const set = { palette: makePalette(cur), saved: makeSaved(cur), picker: makePicker(cur) };
+            Object.keys(set).forEach((k) => { set[k].dataset.flip = k; });
+            return set;
+          };
+          let tools = toolsFor(current);
+          const chooseSlot = (i) => {
+            if (i === colorSlot) return;
+            hideColourTip(true); // the dots are replaced: their tip goes with them
+            const was = onKeys(), keepScroll = stepBody.scrollTop;
+            colorSlot = i;
+            slotSwitch.querySelectorAll('[data-slot]').forEach((el) => {
+              const on = Number(el.dataset.slot) === i;
+              el.classList.toggle('is-active', on);
+              el.setAttribute('aria-checked', String(on));
+            });
+            const next = toolsFor(colours[i]);
+            Object.keys(next).forEach((k) => tools[k].replaceWith(next[k]));
+            tools = next;
+            stepBody.scrollTop = keepScroll;
+            popPicked(was);
+          };
 
           // One quiet line; the full text opens on tap (the last step folds it the same way, the PDF prints it in full)
           const note = CL.h('details.color-note-mini', null,
@@ -2543,9 +2577,6 @@
           // pieces that keep their place across Solid ⇄ Gradient (see flipPlay)
           modeRow.dataset.flip = 'mode';
           if (slotSwitch) slotSwitch.dataset.flip = 'blend';
-          palette.dataset.flip = 'palette';
-          saved.dataset.flip = 'saved';
-          partPicker.dataset.flip = 'picker';
           note.dataset.flip = 'note';
           stepBody.append(
             CL.h('div.fg-section', null,
@@ -2559,9 +2590,9 @@
                     colourBtns(product)
                   ),
                   lipHint,
-                  palette,
-                  saved,
-                  partPicker,
+                  tools.palette,
+                  tools.saved,
+                  tools.picker,
                   note
                 )
               : CL.h('div.fg-section', null,
@@ -2571,9 +2602,9 @@
                   ),
                   modeRow,
                   slotSwitch,
-                  mode === 'clear' ? null : palette,
-                  mode === 'clear' ? null : saved,
-                  mode === 'clear' ? null : partPicker,
+                  mode === 'clear' ? null : tools.palette,
+                  mode === 'clear' ? null : tools.saved,
+                  mode === 'clear' ? null : tools.picker,
                   lipRow,
                   note
                 )

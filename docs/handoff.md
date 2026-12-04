@@ -180,6 +180,11 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 - **Ô kéo màu** (4/12): nền xám khi rê chuột lên tiêu đề "Drag your own colour" lúc đang mở giờ thu
   vào quanh tiêu đề (`.pp > summary::before`, cách 4px/6px), không còn dính sát ô màu. Ghi chú ô
   "Saved colours" bỏ phần "Up to 8." (8 ngôn ngữ).
+- **Nảy nhẹ khi chọn** (4/12, `popPicked` trong `editor.js`): ô vừa được chọn nảy theo số pixel
+  (khoảng 5px trên cạnh dài, tối đa 10%), không còn 88% cho mọi cỡ, và không lò xo nên không giật
+  ngược lại. Thẻ rộng (Màu trên / Màu dưới) vì thế chỉ nảy rất nhẹ, kể cả khi đổi Thân son ↔ Màu son.
+  Đổi Màu trên ⇄ Màu dưới không vẽ lại cả bảng (`chooseSlot`): hai thẻ giữ nguyên phần tử nên viền
+  và nền rê chuột chuyển mượt; chỉ bảng màu, ô màu đã lưu và ô kéo màu được dựng lại (`toolsFor`).
 
 ## Việc còn dở
 
@@ -191,7 +196,7 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
-  `lipstick-svg.js` v=59, `preview3d.js` v=103, `hq-render.js` v=138, `editor.js` v=122,
+  `lipstick-svg.js` v=59, `preview3d.js` v=103, `hq-render.js` v=138, `editor.js` v=123,
   `design.js` v=28, `pantone-picker.js` v=14, `gallery.js` v=51, `base.css` v=25, `layout.css` v=47, `pages.css` v=42,
   `home.css` v=64, `editor.css` v=98, `dark.css` v=16.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
