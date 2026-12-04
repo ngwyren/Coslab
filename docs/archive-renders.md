@@ -49,3 +49,10 @@ for (let i = 0; i < T.TEMPLATES.length; i++) {
 ## Status
 
 30 November 2026: all 36 cards follow this recipe, on the R11 container models.
+
+4 December 2026: re-rendered the 17 cards with an opaque glossy or satin part (red-cap,
+noir-cherry, porcelain-rose, plum-seoul, brick-type, number-one, lilac-milk, ivory-atelier,
+strawberry-milk, rose-quartz, honey-glow, silver-mist, velvet-wine, plum-noir, peony-bloom,
+ruby-glass, champagne-toast) after the soft-coat fix in hq-render.js: a mirror-smooth coat
+showed the studio floor as a hard light block on solid caps. Any later change to FINISH means
+re-rendering every card whose parts use that finish.
