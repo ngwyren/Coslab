@@ -28,7 +28,9 @@
     const navBox = nav.getBoundingClientRect();
     const box = el.getBoundingClientRect();
     if (indicator.style.opacity !== '1') instant = true; // it was hidden: appear in place, do not slide in from where it last was
-    if (instant) indicator.classList.add('no-anim');
+    // placed at once (first paint, a refresh, a resize): the pill and its white label appear together,
+    // with no fade (the label went white before the pill was dark, and blinked)
+    if (instant) { indicator.classList.add('no-anim'); nav.classList.add('no-anim'); }
     indicator.style.opacity = '1';
     const [mid, endA, endB] = indicator.children;
     const h = indicator.offsetHeight, x = box.left - navBox.left - nav.clientLeft, w = box.width;
@@ -36,8 +38,8 @@
     endA.style.transform = `translateX(${x}px)`;
     endB.style.transform = `translateX(${x + w - h}px)`;
     mid.style.transform = `translateX(${x + h / 2}px) scaleX(${Math.max(w - h, 0) / 100})`; // from one end's middle to the other's
-    if (instant) { void indicator.offsetWidth; indicator.classList.remove('no-anim'); }
     nav.querySelectorAll('a').forEach((a) => a.classList.toggle('is-lit', a === el));
+    if (instant) { void indicator.offsetWidth; indicator.classList.remove('no-anim'); nav.classList.remove('no-anim'); }
   }
   const activeLink = () => nav && nav.querySelector('a.is-active');
 

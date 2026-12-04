@@ -2210,6 +2210,9 @@
         // the colours had changed places.
         const SWAP_MS = 460, SWAP_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)'; // the curve of the tube's own fade
         let swapMoves = [];
+        // the swap icon flips half a turn each press and stays there (drawn anew, it keeps the side it shows)
+        let swapFlips = 0;
+        const flipAt = (n) => `perspective(40px) rotateX(${n * 180}deg)`;
         // a press on the bar takes a knob where it shows: the moves land first
         const landSwap = () => { swapMoves.forEach((a) => a.finish()); swapMoves = []; };
         function blendSnap() {
@@ -2605,6 +2608,7 @@
             wrap.querySelectorAll('.copy-colour, .save-colour').forEach((btn) => btn._sync());
           });
           if (slotSwitch) syncEnds();
+          if (slotSwitch && swapFlips) slotSwitch.querySelector('.blend-swap').firstElementChild.style.transform = flipAt(1);
           // a pasted colour goes on its end, which becomes the chosen one (as a tap on a swatch would leave it)
           const pasteEnd = (i, p) => {
             CL.toast(t('ui.colourPasted', { code: CL.pantone.label(p) }));
@@ -2633,13 +2637,22 @@
             was.add(onKey(slotSwitch.querySelector('.colour-slot.is-active')));
             popPicked(was);
             blendPlay(stood, true);
-            // the icon flips over top to bottom, a whole turn about its middle line, so it lands just as
-            // it began (half a turn mirrored the arrows, which then snapped back). Pressed again, it flips once more.
+            // the icon flips half a turn top to bottom and stays flipped (its style keeps the side it
+            // shows, so it never snaps back). Pressed again while flipping, it goes on from where it is.
             const ico = btn.firstElementChild;
-            if (!ico || !ico.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            if (!ico) return;
+            // where it stands now, in half turns (part way through a flip still running)
+            const live = turning && turning.playState === 'running';
+            const at = live ? turning._a + (turning._b - turning._a) * (turning.effect.getComputedTiming().progress || 0) : swapFlips;
+            swapFlips = (swapFlips + 1) % 2;
+            ico.style.transform = flipAt(swapFlips);
+            if (!ico.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
             if (turning) turning.cancel();
-            turning = ico.animate([{ transform: 'perspective(40px) rotateX(0deg)' }, { transform: 'perspective(40px) rotateX(360deg)' }], { duration: SWAP_MS, easing: SWAP_EASE });
-            turning.onfinish = () => { turning = null; };
+            // the next half turn on from here that lands on the side the icon now keeps
+            let to = Math.floor(at + 1e-6) + 1;
+            if (to % 2 !== swapFlips) to += 1;
+            turning = ico.animate([{ transform: flipAt(at) }, { transform: flipAt(to) }], { duration: SWAP_MS, easing: SWAP_EASE });
+            turning._a = at; turning._b = to;
           };
           // 4. Pantone palette (grouped); a chip sets the whole colour, or the active slot of a gradient
           const setColour = (p) => {

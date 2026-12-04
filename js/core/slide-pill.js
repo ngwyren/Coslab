@@ -17,6 +17,9 @@
     ['.cp-nav-bar', '.cp-nav-btn'],
   ];
   const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // While the page is still loading (fonts arriving, the Studio drawing its panels), pills take their
+  // place without sliding: a refresh showed them gliding across from where the first layout put them.
+  let booting = true;
   const groups = new Set();
   const last = new Map(); // signature of a group -> index of its last active button (for groups drawn again)
 
@@ -59,7 +62,7 @@
     pill.style.boxShadow = look.shadow;
     pill.style.borderRadius = look.radius;
     if (same && pill.style.opacity === '1') return;
-    pill.style.transition = animate && !reduce() && g._slideAt ? '' : 'none';
+    pill.style.transition = animate && !booting && !reduce() && g._slideAt ? '' : 'none';
     pill.style.width = w + 'px';
     pill.style.height = h + 'px';
     pill.style.transform = `translate(${x}px, ${y}px)`;
@@ -138,7 +141,8 @@
     }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden'] });
     new MutationObserver(queue).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     window.addEventListener('resize', queue, { passive: true });
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(queue);
+    const settle = () => { queue(); setTimeout(() => { booting = false; }, 400); };
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(settle); else settle();
     queue();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
