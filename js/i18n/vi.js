@@ -335,6 +335,7 @@
       left: "còn khoảng {s}s",
       done: "Xong",
       emailCopied: "Đã chép email: {mail}",
+      phoneCopied: "Đã chép số điện thoại: {tel}",
       copyColour: "Chép mã màu",
       colourCopied: "Đã chép: {code}",
       pasteColour: "Dán {code}",

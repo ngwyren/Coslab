@@ -47,7 +47,25 @@
       roll.setAttribute('aria-hidden', 'true');
       // the wave takes at most a quarter second to cross a long line (an email): 30ms a letter for short
       // words, less for long ones, so the last letters are not still waiting when the pointer moves on
-      roll.style.setProperty('--step', CL.round(Math.min(30, 240 / Math.max(1, text.length - 1)), 1) + 'ms');
+      const step = CL.round(Math.min(30, 240 / Math.max(1, text.length - 1)), 1);
+      roll.style.setProperty('--step', step + 'ms');
+      // A roll that has started plays through before it rolls back: passing quickly from one line to
+      // the next, the first finishes its wave and returns, instead of half its letters turning back
+      // mid-way (it looked stuck). Hovering again in the meantime keeps it up.
+      const wave = 300 + step * (text.length - 1);
+      if (a._rollWired) { a._rollWave = wave; return void a.replaceChildren(roll); }
+      a._rollWired = true;
+      a._rollWave = wave;
+      let since = 0, backT = 0;
+      a.addEventListener('pointerenter', (e) => {
+        if (e.pointerType === 'touch') return;
+        clearTimeout(backT);
+        if (!a.classList.contains('is-rolled')) { since = performance.now(); a.classList.add('is-rolled'); }
+      });
+      a.addEventListener('pointerleave', () => {
+        clearTimeout(backT);
+        backT = setTimeout(() => a.classList.remove('is-rolled'), Math.max(0, a._rollWave - (performance.now() - since)));
+      });
       [...text].forEach((c, i) => {
         const ch = document.createElement('span');
         ch.className = 'roll-ch';
@@ -262,11 +280,15 @@
     window.addEventListener('scroll', () => { if (curId) scrollPos.set(curId, window.scrollY); }, { passive: true });
     CL.nav.init();
     // footer name runs at a steady ~90 px a second, whatever the screen width
-    // Mail links: open the mail app if there is one, and always copy the address with a short note
-    document.querySelectorAll('a[data-copy-mail]').forEach((a) => a.addEventListener('click', () => {
-      const mail = a.getAttribute('href').replace('mailto:', '');
-      const done = () => CL.toast && CL.toast(t('ui.emailCopied', { mail }));
-      if (navigator.clipboard) navigator.clipboard.writeText(mail).then(done, done); else done();
+    // Mail and phone links: open the mail app or the dialler if there is one, and always copy the
+    // address or number (as written on the page) with a short note
+    document.querySelectorAll('a[data-copy-mail], a[data-copy-tel]').forEach((a) => a.addEventListener('click', (e) => {
+      const tel = a.hasAttribute('data-copy-tel');
+      // a computer has no dialler: the number is only copied (a phone still calls)
+      if (tel && matchMedia('(hover: hover) and (pointer: fine)').matches) e.preventDefault();
+      const text = tel ? (a.getAttribute('aria-label') || a.textContent).trim() : a.getAttribute('href').replace('mailto:', '');
+      const done = () => CL.toast && CL.toast(tel ? t('ui.phoneCopied', { tel: text }) : t('ui.emailCopied', { mail: text }));
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, done); else done();
     }));
     const track = document.querySelector('.mq-track');
     // measured again on every page: the footer is hidden in the Studio, where its width reads 0 (no motion)

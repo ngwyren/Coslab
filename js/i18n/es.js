@@ -327,6 +327,7 @@
       left: "quedan unos {s} s",
       done: "Listo",
       emailCopied: "Correo copiado: {mail}",
+      phoneCopied: "Teléfono copiado: {tel}",
       copyColour: "Copiar código de color",
       colourCopied: "Copiado: {code}",
       pasteColour: "Pegar {code}",

@@ -327,6 +327,7 @@
       left: "encore environ {s} s",
       done: "Terminé",
       emailCopied: "E-mail copié : {mail}",
+      phoneCopied: "Numéro copié : {tel}",
       copyColour: "Copier le code couleur",
       colourCopied: "Copié : {code}",
       pasteColour: "Coller {code}",

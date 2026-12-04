@@ -319,6 +319,7 @@
       left: "about {s}s left",
       done: "Done",
       emailCopied: "Email copied: {mail}",
+      phoneCopied: "Phone number copied: {tel}",
       copyColour: "Copy colour code",
       colourCopied: "Copied: {code}",
       pasteColour: "Paste {code}",

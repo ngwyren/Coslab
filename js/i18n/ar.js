@@ -327,6 +327,7 @@
       left: "متبقٍ نحو {s} ث",
       done: "تم",
       emailCopied: "تم نسخ البريد الإلكتروني: {mail}",
+      phoneCopied: "تم نسخ رقم الهاتف: {tel}",
       copyColour: "نسخ رمز اللون",
       colourCopied: "تم النسخ: {code}",
       pasteColour: "لصق {code}",

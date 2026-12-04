@@ -327,6 +327,7 @@
       left: "约剩 {s} 秒",
       done: "完成",
       emailCopied: "已复制邮箱：{mail}",
+      phoneCopied: "已复制电话号码：{tel}",
       copyColour: "复制色号",
       colourCopied: "已复制：{code}",
       pasteColour: "粘贴 {code}",
