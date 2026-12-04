@@ -158,6 +158,7 @@
     const commitNow = () => { committed = code; onCommit(); };
     const commitIfNew = () => { if (code !== committed) commitNow(); };
 
+    const RING = 11; // the drag ring's radius with its rim (editor.css .pp-dot: 20px + 1px shadow)
     const dot = CL.h('i.pp-dot');
     const area = CL.h('div.pp-area', { tabindex: '0', role: 'slider', 'aria-label': t('ui.satBright'), 'aria-valuemin': '0', 'aria-valuemax': '100' }, dot);
     const hue = CL.h('input.pp-hue', { type: 'range', min: '0', max: '360', step: '1', value: String(Math.round(hsv.h)), 'aria-label': t('ui.hue') });
@@ -175,8 +176,9 @@
     function paint() {
       const hex = toHex(hsv);
       area.style.backgroundColor = toHex({ h: hsv.h, s: 1, v: 1 });
-      dot.style.left = hsv.s * 100 + '%';
-      dot.style.top = (1 - hsv.v) * 100 + '%';
+      // the ring stays whole inside the field: its centre travels from one radius in to one radius in
+      dot.style.left = `calc(${RING}px + (100% - ${RING * 2}px) * ${CL.round(hsv.s, 4)})`;
+      dot.style.top = `calc(${RING}px + (100% - ${RING * 2}px) * ${CL.round(1 - hsv.v, 4)})`;
       dot.style.background = hex;
       const list = nearest(hex, 5);
       const p = CL.pantone.byCode.get(code) && list.find((x) => x.code === code) || list[0];
@@ -226,8 +228,8 @@
       area.setPointerCapture(e.pointerId);
       const move = (ev) => {
         const b = area.getBoundingClientRect();
-        hsv.s = CL.clamp((ev.clientX - b.left) / b.width, 0, 1);
-        hsv.v = 1 - CL.clamp((ev.clientY - b.top) / b.height, 0, 1);
+        hsv.s = CL.clamp((ev.clientX - b.left - RING) / (b.width - RING * 2), 0, 1);
+        hsv.v = 1 - CL.clamp((ev.clientY - b.top - RING) / (b.height - RING * 2), 0, 1);
         change();
       };
       const up = () => {

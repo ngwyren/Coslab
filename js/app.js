@@ -45,6 +45,9 @@
       const roll = document.createElement('span');
       roll.className = 'roll';
       roll.setAttribute('aria-hidden', 'true');
+      // the wave takes at most a quarter second to cross a long line (an email): 30ms a letter for short
+      // words, less for long ones, so the last letters are not still waiting when the pointer moves on
+      roll.style.setProperty('--step', CL.round(Math.min(30, 240 / Math.max(1, text.length - 1)), 1) + 'ms');
       [...text].forEach((c, i) => {
         const ch = document.createElement('span');
         ch.className = 'roll-ch';

@@ -357,16 +357,46 @@
           el.inert = false;
           el.classList.add('is-on');
         }
+        /* ---- Colour line: one fixed row above a panel's swatches (swatch, code, name, copy, bookmark).
+           At rest it shows the chosen colour; a swatch under the pointer or the keyboard shows its own
+           there instead, so nothing floats over the swatches around it. `prefix` starts the text
+           ("Lip · "). The row keeps what it shows while the pointer is on it, to reach its buttons. ---- */
+        const colourLine = (rest, prefix = '') => {
+          let shown = rest;
+          const sw = CL.h('i.cl-swatch', { 'aria-hidden': 'true' });
+          const text = CL.h('span.font-current');
+          const copy = CL.copyColourBtn(() => shown), save = CL.saveColourBtn(() => shown);
+          const line = CL.h('div.fg-section-head.colour-line', { 'data-flip': 'head' }, sw, text, copy, save);
+          line._show = (p) => {
+            clearTimeout(line._t);
+            shown = p || null;
+            const none = !p || p.code === 'Clear';
+            sw.style.background = none ? NO_COLOUR : p.screen;
+            text.textContent = prefix + (!p ? t('ui.lipNone') : p.tipLabel || pantoneName(p));
+            line.classList.toggle('is-clear', none);
+            line.classList.toggle('is-peek', p !== rest);
+            copy._sync(); save._sync();
+          };
+          line._back = () => { clearTimeout(line._t); line._t = setTimeout(() => line._show(rest), 140); };
+          line._rest = (p) => { rest = p; line._show(p); }; // the chosen colour changed without a redraw
+          line.addEventListener('pointerenter', () => clearTimeout(line._t));
+          line.addEventListener('pointerleave', line._back);
+          line._show(rest);
+          return line;
+        };
+        const lineOf = (btn) => { const sec = btn.closest('.fg-section'); return sec && sec.querySelector('.colour-line'); };
         const colourTip = (btn, p) => {
           btn.addEventListener('pointerenter', (e) => {
             if (e.pointerType === 'touch') return;
+            const line = lineOf(btn);
+            if (line) { line._show(p); return; }
             clearTimeout(tipShow);
             const on = tipIsOn();
             tipShow = setTimeout(() => showColourTip(btn, p), on ? 0 : 220); // moving along the dots: no wait
           });
-          btn.addEventListener('pointerleave', () => { clearTimeout(tipShow); hideColourTip(); });
-          btn.addEventListener('focus', () => { if (btn.matches(':focus-visible')) showColourTip(btn, p); });
-          btn.addEventListener('blur', () => hideColourTip());
+          btn.addEventListener('pointerleave', () => { const line = lineOf(btn); if (line) { line._back(); return; } clearTimeout(tipShow); hideColourTip(); });
+          btn.addEventListener('focus', () => { const line = lineOf(btn); if (line) { if (btn.matches(':focus-visible')) line._show(p); return; } if (btn.matches(':focus-visible')) showColourTip(btn, p); });
+          btn.addEventListener('blur', () => { const line = lineOf(btn); if (line) { line._back(); return; } hideColourTip(); });
           btn.addEventListener('pointerdown', () => hideColourTip(true));
           return btn;
         };
@@ -2703,6 +2733,8 @@
           // places). The swatches stay and only move their ring, which eases over; the kept colours
           // and the picker are built again.
           const showTools = (cur) => {
+            const ln = stepBody.querySelector('.colour-line');
+            if (ln) ln._rest(cur);
             tools.palette.querySelectorAll('.dot').forEach((d) => {
               const on = d.dataset.code === cur.code;
               d.classList.toggle('is-active', on);
@@ -2760,23 +2792,17 @@
             productMode
               // the lip colour: its name, then the palette (first dot: no lip colour, an empty tube)
               ? CL.h('div.fg-section', null,
-                  CL.h('div.fg-section-head', { 'data-flip': 'head' },
-                    CL.h('span.font-current', { text: `${t('ui.lip')} · ${product ? pantoneName(product) : t('ui.lipNone')}` }),
-                    colourBtns(product)
-                  ),
                   lipHint,
+                  colourLine(product, `${t('ui.lip')} · `),
                   tools.palette,
                   tools.saved,
                   tools.picker,
                   note
                 )
               : CL.h('div.fg-section', null,
-                  CL.h('div.fg-section-head', { 'data-flip': 'head' },
-                    twoColour ? null : CL.h('span.font-current', { text: pantoneName(current) }),
-                    twoColour ? null : colourBtns(current)
-                  ),
                   modeRow,
                   slotSwitch,
+                  mode === 'clear' ? null : colourLine(current),
                   mode === 'clear' ? null : tools.palette,
                   mode === 'clear' ? null : tools.saved,
                   mode === 'clear' ? null : tools.picker,
@@ -3320,10 +3346,7 @@
           });
 
           const fillSection = CL.h('div.fg-section', null,
-            CL.h('div.fg-section-head', null,
-              CL.h('span.font-current', { text: pantoneName(curTxt) }),
-              colourBtns(curTxt)
-            ),
+            colourLine(curTxt),
             txtColorRow,
             txtSaved,
             textPicker
