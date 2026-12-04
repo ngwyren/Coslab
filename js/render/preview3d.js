@@ -633,16 +633,18 @@
     }
 
     /**
-     * Starting distance and height: the whole container fits in the space above the toolbar
-     * at the bottom of the view (with a small gap), instead of running under it.
+     * Starting distance and height: the whole container fits between the Studio's top row (the part
+     * chips) and the bottom of the view, with a small gap, instead of running under the row.
      */
     _home() {
       const h = this.container.clientHeight || 0;
-      const hud = this.container.querySelector('.preview-3d-hud');
-      const below = h > 120 && hud && hud.offsetHeight ? (h - hud.offsetTop + 18) / h : (hud ? 0.12 : 0.05); // toolbar + gap, as a share of the height
-      // the Body / Cap switch sits over the top of the view in the Studio: keep the cap clear of it
-      const bar = this.container.parentElement && this.container.parentElement.querySelector('.canvas-part-Quickbar');
-      const top = h > 120 && bar && bar.offsetHeight ? (bar.offsetTop + bar.offsetHeight + 14) / h : 0.05;
+      const below = 0.05; // the gap under the container, as a share of the height
+      // the Body / Cap switch sits over the top of the view in the Studio: keep the cap clear of it.
+      // It stands in the stage's top row, a positioned box of its own, whose offset is added.
+      const stage = this.container.parentElement;
+      const bar = stage && stage.querySelector('.canvas-part-Quickbar');
+      const row = bar && bar.offsetParent && bar.offsetParent !== stage ? bar.offsetParent.offsetTop : 0;
+      const top = h > 120 && bar && bar.offsetHeight ? (row + bar.offsetTop + bar.offsetHeight + 14) / h : 0.05;
       const band = Math.max(0.5, 1 - below - top);
       const tan = Math.tan((this.camera.fov * Math.PI) / 360);
       const dist = CL.clamp((TUBE_H * 1.3) / (band * 2 * tan), 8, 26); // the container fills about three quarters of the free height

@@ -115,11 +115,23 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
   như cũ, vài thanh nhạt được đục hơn chút (cuối `base.css`); 3D xem trực tiếp vẽ 30 hình/giây
   (`LITE` trong `preview3d.js`), ảnh chụp và render giữ nguyên. Khử răng cưa 3D vẫn bật: tắt thì đường
   nối nắp–thân thành chấm. Máy có card đồ họa không đổi gì.
-- **Nút ↻ + Render ở 2D** (2/12): cùng viên thuốc như ở 3D (`#canvas2dHud`): ↻ về 100% giữa khung,
-  Render mở hộp render (không có camera: góc chụp sản phẩm mặc định, mặt in quay ra trước). Nằm giữa
-  đáy như ở 3D nhưng không đè thanh zoom (giữa viên cách phía thanh zoom ít nhất 300px, cả khi viết
-  từ phải sang trái); trên điện thoại (≤760px) dựng đứng ở góc đối diện cột zoom, Render chỉ còn biểu
-  tượng, để không che đáy tuýp. Ẩn, hiện cùng thanh zoom khi đổi 2D/3D.
+- **Hàng trên của khung vẽ** (4/12, `#canvasTop`): một viên ↻ + Render (`#canvasHud`) dùng chung cho
+  2D và 3D nằm ở góc đầu, ba chip Thân / Nắp / Màu son ở chính giữa, nút 2D / 3D ở góc cuối. ↻: 2D về
+  100% giữa khung, 3D quay tuýp về góc đầu; Render: 3D chụp theo góc đang xem, 2D theo góc sản phẩm
+  mặc định (mặt in quay ra trước). Một lưới CSS nên không bao giờ đè nhau; `fitTopRow` (editor.js) đo
+  bề rộng thật của ba cụm: không đủ chỗ cho chip ở chính giữa thì ba cụm cách đều (`is-even`), không
+  đủ chỗ đứng cạnh nhau thì viên ↻ + Render xuống dưới chip (`is-tight`, ví dụ điện thoại, ở đó Render
+  chỉ còn biểu tượng). Chủ dự án muốn hàng này cân và đều (4/12). Tên nút ↻ hiện bên dưới nút, bắt đầu
+  từ mép viên (khung vẽ cắt ở trên và ở mép). Thanh zoom chỉ còn − 100% + (bỏ nút ⛶; về 100% bằng ↻,
+  nhấp đúp nền, hoặc Ctrl+0). Không còn thanh nào ở đáy khung 3D, nên tuýp 3D dùng hết chiều cao.
+- **Màu đã lưu** (4/12): cạnh mỗi nút chép mã màu có dấu lưu (tên màu ở đầu bảng, hai đầu chuyển màu,
+  tip tối trên chấm màu, và dòng "Mã màu gần nhất" trong khung tự kéo màu, nơi cũng có nút chép).
+  Bấm để lưu, bấm lại để bỏ. Tối đa 8 màu, màu thứ 9 đẩy màu cũ nhất ra (`CL.store.savedColours`,
+  khóa `coslab.savedColours`, chỉ lưu mã). Hộp "Màu đã lưu" nằm dưới bảng chấm màu ở bước Màu và
+  ở màu chữ: 8 ô, ô trống là vòng nét đứt; bấm một màu là dùng như chấm màu thường. Màu không dùng
+  được ở chỗ đó thì không hiện (ví dụ Trắng đặc không hiện ở màu chữ và màu son), theo cùng luật
+  `CL.PantonePicker.usable`. Hai nút nằm trong `pantone-picker.js` (`CL.copyColourBtn`,
+  `CL.saveColourBtn`).
 
 ## Việc còn dở
 
@@ -131,9 +143,9 @@ Mở `http://localhost:8000`. Không cần cài gì, không có bước build.
 
 - Trả lời bằng tiếng Việt, ngắn gọn.
 - Đẩy thẳng lên `main`. Sửa file JS/CSS nào thì tăng `?v=` của file đó trong `index.html`. Hiện tại:
-  `lipstick-svg.js` v=59, `preview3d.js` v=102, `hq-render.js` v=138, `editor.js` v=114,
-  `design.js` v=28, `pantone-picker.js` v=13, `gallery.js` v=51, `base.css` v=24, `layout.css` v=47, `pages.css` v=42,
-  `home.css` v=64, `editor.css` v=88, `dark.css` v=16.
+  `lipstick-svg.js` v=59, `preview3d.js` v=103, `hq-render.js` v=138, `editor.js` v=116,
+  `design.js` v=28, `pantone-picker.js` v=14, `gallery.js` v=51, `base.css` v=25, `layout.css` v=47, `pages.css` v=42,
+  `home.css` v=64, `editor.css` v=90, `dark.css` v=16.
 - Thanh blend, 2D, 3D và HQ phải khớp nhau.
 - Video đầu trang chủ `assets/video/hero.mp4` giữ bản gốc (16 MB, 1080p): đã thử nén (1080p 4,3 MB,
   720p 2 MB, khớp từng khung), chủ dự án chọn giữ gốc cho đẹp (2/12). Đừng nén lại.

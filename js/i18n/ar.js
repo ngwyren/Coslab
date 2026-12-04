@@ -316,6 +316,12 @@
       copyColour: "نسخ رمز اللون",
       colourCopied: "تم النسخ: {code}",
       pasteColour: "لصق {code}",
+      saveColour: "حفظ اللون",
+      unsaveColour: "إزالة من الألوان المحفوظة",
+      colourSaved: "تم الحفظ: {code}",
+      colourUnsaved: "تمت الإزالة من المحفوظة: {code}",
+      savedColours: "الألوان المحفوظة",
+      savedColoursHint: "اضغط علامة الحفظ ليبقى اللون هنا. حتى 8 ألوان.",
     },
   });
 })();

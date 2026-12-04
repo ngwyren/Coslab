@@ -3,7 +3,8 @@
    API later — keep all persistence behind this module.
    ========================================================== */
 (function (CL) {
-  const K = { settings: 'coslab.settings', designs: 'coslab.designs', draft: 'coslab.draft' };
+  const K = { settings: 'coslab.settings', designs: 'coslab.designs', draft: 'coslab.draft', colours: 'coslab.savedColours' };
+  const SAVED_MAX = 8; // saved colours kept: a ninth pushes out the oldest
 
   function read(key, fallback) {
     try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; }
@@ -59,5 +60,17 @@
     getDraft() { return read(K.draft, null); },
     saveDraft(d) { return write(K.draft, d); },
     clearDraft() { localStorage.removeItem(K.draft); },
+
+    /** Colour codes kept with the bookmark in the Studio ("7506 C"): oldest first, at most SAVED_MAX. */
+    SAVED_MAX,
+    savedColours() {
+      const list = read(K.colours, []);
+      return Array.isArray(list) ? list.filter((c) => c && typeof c === 'string').slice(-SAVED_MAX) : [];
+    },
+    /** Keeps a code as the newest; a ninth pushes out the oldest. False when it could not be stored. */
+    saveColour(code) {
+      return write(K.colours, this.savedColours().filter((c) => c !== code).concat(code).slice(-SAVED_MAX));
+    },
+    removeColour(code) { return write(K.colours, this.savedColours().filter((c) => c !== code)); },
   };
 })(window.CL);

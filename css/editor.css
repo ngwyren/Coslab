@@ -202,13 +202,8 @@
   pointer-events: none;
 }
 
-/* Floating Top Quick Part Selector (Figma Toolbar Pill) */
+/* Floating Top Quick Part Selector (Figma Toolbar Pill); .canvas-top (the stage's top row) places it */
 .canvas-part-Quickbar {
-  position: absolute;
-  top: 20px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 20;
   display: flex;
   gap: 4px;
   background: rgba(255, 255, 255, 0.96);
@@ -314,24 +309,6 @@
 }
 .three-canvas.grabbing {
   cursor: grabbing;
-}
-.preview-3d-hud {
-  position: absolute;
-  bottom: 20px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(12px);
-  border: 1px solid var(--fg-border);
-  padding: 8px 16px;
-  border-radius: 12px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--fg-text-2);
 }
 
 /* Floating Zoom Controls (Figma HUD) */
@@ -1190,7 +1167,7 @@
   /* the whole tube stays visible above the controls */
   .editor-canvas-container { padding-top: 44px; }
   .canvas-svg-root { max-height: calc((100dvh - 116px) * 0.42 - 48px); }
-  .canvas-part-Quickbar { top: 8px; padding: 3px; }
+  .canvas-part-Quickbar { padding: 3px; }
   .studio-step-header, .fg-section { padding-inline: 16px; }
   .easy-advanced, .easy-hint { padding-inline: 16px; }
   .fg-section .easy-advanced { padding: 0; }
@@ -1375,8 +1352,6 @@
 @media (max-width: 760px) {
   .canvas-floating-controls { flex-direction: column; inset-inline-start: auto; inset-inline-end: 8px; bottom: 8px; padding: 2px; }
   .canvas-floating-controls > :not(button) { display: none; }
-  .preview-3d-hud .hud-hint { display: none; }
-  .preview-3d-hud { padding: 4px; }
 }
 @media (max-width: 360px) {
   .editor-topbar { padding-inline: 8px; gap: 4px; }
@@ -1460,13 +1435,15 @@
 .colour-tip i { flex: none; width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4); }
 .colour-tip strong { font-weight: 600; letter-spacing: 0.01em; }
 .colour-tip span { opacity: 0.65; font-weight: 500; }
-.colour-tip .icon-btn.copy-colour { width: 26px; height: 26px; margin-inline-start: 2px; border-radius: 50%; background: rgba(255, 255, 255, 0.12); color: inherit; }
-.colour-tip .icon-btn.copy-colour:hover { background: rgba(255, 255, 255, 0.24); color: inherit; transform: none; }
-.colour-tip .icon-btn.copy-colour svg { width: 13px; height: 13px; }
+.colour-tip .icon-btn:is(.copy-colour, .save-colour) { width: 26px; height: 26px; margin-inline-start: 2px; border-radius: 50%; background: rgba(255, 255, 255, 0.12); color: inherit; }
+.colour-tip .icon-btn:is(.copy-colour, .save-colour):hover { background: rgba(255, 255, 255, 0.24); color: inherit; transform: none; }
+.colour-tip .icon-btn:is(.copy-colour, .save-colour) svg { width: 13px; height: 13px; }
 .colour-tip .icon-btn.copy-colour.is-copied { color: #4ade80; }
+.colour-tip .icon-btn.save-colour { margin-inline-start: -4px; } /* 4px from the copy button */
+.colour-tip .icon-btn.save-colour.is-saved { color: inherit; }
 [data-theme="dark"] .colour-tip i { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15); }
-[data-theme="dark"] .colour-tip .icon-btn.copy-colour { background: rgba(0, 0, 0, 0.08); }
-[data-theme="dark"] .colour-tip .icon-btn.copy-colour:hover { background: rgba(0, 0, 0, 0.16); }
+[data-theme="dark"] .colour-tip .icon-btn:is(.copy-colour, .save-colour) { background: rgba(0, 0, 0, 0.08); }
+[data-theme="dark"] .colour-tip .icon-btn:is(.copy-colour, .save-colour):hover { background: rgba(0, 0, 0, 0.16); }
 [data-theme="dark"] .colour-tip .icon-btn.copy-colour.is-copied { color: #0a7a3c; }
 @media (prefers-reduced-motion: reduce) { .colour-tip { transition: opacity 0.1s; transform: none !important; } }
 
@@ -1490,7 +1467,7 @@
 .pp-result { display: flex; align-items: center; gap: 12px; }
 .pp-pair { display: flex; overflow: hidden; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1); }
 .pp-pair i { width: 30px; height: 40px; }
-.pp-text { display: flex; flex-direction: column; min-width: 0; }
+.pp-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .pp-text small { font-size: 12px; color: var(--fg-text-2); }
 .pp-text strong { font-size: 15px; }
 .pp-near { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
@@ -1584,21 +1561,68 @@
   .blend-bar { min-height: 120px; }
 }
 
-/* 3D bar: drag hint + reset view */
-.preview-3d-hud { padding: 4px; gap: 4px; border-radius: 999px; } /* a pill */
-/* a hint text in front of the buttons gets room on its side */
-.preview-3d-hud:has(.hud-hint) { padding-left: 14px; gap: 6px; }
-.preview-3d-hud .hud-hint { display: inline-flex; align-items: center; gap: 6px; }
-.preview-3d-hud svg { width: 14px; height: 14px; }
-.hud-reset { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--fg-text); background: var(--fg-field, #f2f2f4); transition: background 0.15s ease; }
-.hud-reset:hover { background: var(--fg-field-hover, #ebebef); }
-[data-theme="dark"] .preview-3d-hud { background: rgba(28, 28, 30, 0.92); border-color: rgba(255, 255, 255, 0.12); color: #ddd; }
-[data-theme="dark"] .hud-reset { background: rgba(255, 255, 255, 0.1); color: #fff; }
+/* The view pill (editor.js #canvasHud), in the start corner of the stage's top row: a round ghost
+   button that puts the view back and a solid one that opens Render, for whichever view is on show.
+   The same surface and height as the chips and the 2D / 3D switch in that row. */
+.canvas-hud {
+  display: flex; align-items: center; gap: 4px; padding: 5px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.96); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border: 1px solid var(--fg-border); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.07);
+}
+[data-theme="dark"] .canvas-hud { background: rgba(28, 28, 28, 0.96); }
+.hud-reset {
+  position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  height: 36px; border-radius: 999px; white-space: nowrap;
+  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, scale 0.25s var(--ease-ps5);
+}
+.hud-reset:active { scale: 0.94; }
+/* the round one: only its icon, which turns back on hover; on hover or keyboard focus its name pops
+   up under it (the stage ends just above the row), starting at the pill's own edge: the pill stands
+   in the stage's corner, where a label centred on the button would be cut */
+.hud-reset:not(.hud-render) { width: 36px; color: var(--fg-text-2, #555); }
+.hud-reset:not(.hud-render):hover { background: rgba(0, 0, 0, 0.06); color: var(--fg-text, #111); }
+.hud-reset:not(.hud-render) svg { width: 16px; height: 16px; transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+.hud-reset:not(.hud-render):hover svg { transform: rotate(-200deg); }
+.hud-reset:not(.hud-render) span {
+  position: absolute; top: calc(100% + 10px); inset-inline-start: -6px; padding: 5px 10px; border-radius: 8px;
+  background: #111; color: #fff; font-size: 11.5px; font-weight: 600; line-height: 1.2; pointer-events: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  opacity: 0; transform: translateY(-4px) scale(0.96); transform-origin: 24px 0;
+  transition: opacity 0.16s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+[dir="rtl"] .hud-reset:not(.hud-render) span { transform-origin: calc(100% - 24px) 0; }
+/* its arrow points at the middle of the button, 24px from the pill's edge */
+.hud-reset:not(.hud-render) span::after { content: ''; position: absolute; bottom: 100%; inset-inline-start: 20px; border: 4px solid transparent; border-bottom-color: #111; }
+.hud-reset:not(.hud-render):hover span, .hud-reset:not(.hud-render):focus-visible span { opacity: 1; transform: none; }
+@media (hover: none) { .hud-reset:not(.hud-render):hover span { opacity: 0; } }
+[data-theme="dark"] .hud-reset:not(.hud-render) { color: #bbb; }
+[data-theme="dark"] .hud-reset:not(.hud-render):hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+[data-theme="dark"] .hud-reset:not(.hud-render) span { background: #fff; color: #000; }
+[data-theme="dark"] .hud-reset:not(.hud-render) span::after { border-bottom-color: #fff; }
+/* Render: 36px high, a 15px icon concentric with its round end, 16px of padding plus what the curve
+   takes from the label (pill geometry, further down); on hover only its picture icon moves (a tilt and a pop) */
+.hud-render {
+  gap: 11px; padding-inline: 10.5px 19.9px; font-size: 13px; font-weight: 600; letter-spacing: 0.01em; color: #fff;
+  background: linear-gradient(180deg, #2a2a2a, #0d0d0d); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 6px rgba(0, 0, 0, 0.18);
+}
+.hud-render svg { width: 15px; height: 15px; transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); will-change: transform; }
+.hud-render:hover svg { transform: rotate(-10deg) scale(1.18); }
+[data-theme="dark"] .hud-render { background: linear-gradient(180deg, #fff, #e9e9e9); color: #000; }
+/* phones: Render is its icon alone, and both buttons are as high as the switch's (36px under a finger) */
+@media (max-width: 760px) {
+  .canvas-hud { padding: 3px; gap: 2px; }
+  .hud-reset, .hud-reset:not(.hud-render) { width: 30px; height: 30px; padding: 0; }
+  .hud-render span { display: none; }
+  .hud-reset:not(.hud-render) span { inset-inline-start: -4px; }
+  .hud-reset:not(.hud-render) span::after { inset-inline-start: 15px; }
+}
+@media (max-width: 760px) and (pointer: coarse) { .hud-reset, .hud-reset:not(.hud-render) { width: 36px; height: 36px; } }
+@media (prefers-reduced-motion: reduce) {
+  .hud-reset, .hud-reset svg { transition: none; transform: none !important; }
+  .hud-reset:not(.hud-render) span { transition: opacity 0.1s linear; transform: none; }
+}
 
 /* High quality render dialog */
-.hud-render { background: #111; color: #fff; }
-.hud-render:hover { background: #333; }
-[data-theme="dark"] .hud-render { background: #fff; color: #000; }
 /* the render fills its side of the dialog edge to edge (the saved PNG keeps its full frame) */
 .hq-stage { background: #f0f0f0; padding: 0; overflow: hidden; display: block; }
 .hq-stage canvas { display: block; width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; }
@@ -1616,46 +1640,6 @@
   .hq-modal .modal-actions { position: static; margin: 0; padding: 0; gap: 8px; flex-wrap: nowrap; }
   .hq-modal .modal-actions .btn { --h: 36px; --px: 14px; height: 36px; min-height: 36px; padding: 0 14px; font-size: 13px; flex: 1; justify-content: center; }
 }
-/* the 3D view's "reset view" button is only its icon; its name pops up above it on hover or keyboard focus */
-.hud-reset { white-space: nowrap; }
-.hud-reset:not(.hud-render) { position: relative; width: 28px; padding: 0; justify-content: center; }
-.hud-reset:not(.hud-render) span {
-  position: absolute; bottom: calc(100% + 10px); left: 50%; padding: 5px 10px; border-radius: 8px;
-  background: #111; color: #fff; font-size: 11.5px; font-weight: 600; line-height: 1.2; pointer-events: none;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
-  opacity: 0; transform: translate(-50%, 4px) scale(0.96); transform-origin: 50% 100%;
-  transition: opacity 0.16s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.hud-reset:not(.hud-render) span::after { content: ''; position: absolute; top: 100%; left: 50%; margin-left: -4px; border: 4px solid transparent; border-top-color: #111; }
-.hud-reset:not(.hud-render):hover span, .hud-reset:not(.hud-render):focus-visible span { opacity: 1; transform: translate(-50%, 0) scale(1); }
-[data-theme="dark"] .hud-reset:not(.hud-render) span { background: #fff; color: #000; }
-[data-theme="dark"] .hud-reset:not(.hud-render) span::after { border-top-color: #fff; }
-@media (hover: none) { .hud-reset:not(.hud-render):hover span { opacity: 0; } }
-/* the bar itself: a floating glass pill, a round ghost button for the view and a solid one for Render */
-.preview-3d-hud:not(:has(.hud-hint)) {
-  padding: 5px; gap: 4px; border-color: rgba(0, 0, 0, 0.06); background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 8px 24px -6px rgba(0, 0, 0, 0.16);
-}
-.preview-3d-hud .hud-reset { height: 34px; transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease; }
-.preview-3d-hud .hud-reset:not(.hud-render) { width: 34px; background: transparent; color: var(--fg-text-2, #555); }
-.preview-3d-hud .hud-reset:not(.hud-render):hover { background: rgba(0, 0, 0, 0.06); color: var(--fg-text, #111); }
-.preview-3d-hud .hud-reset:not(.hud-render) svg { width: 16px; height: 16px; transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
-.preview-3d-hud .hud-reset:not(.hud-render):hover svg { transform: rotate(-200deg); }
-.preview-3d-hud .hud-render {
-  gap: 7px; padding: 0 16px 0 13px; font-size: 13px; letter-spacing: 0.01em;
-  background: linear-gradient(180deg, #2a2a2a, #0d0d0d); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 6px rgba(0, 0, 0, 0.18);
-}
-/* hover: the button stays put, only its picture icon moves (a small tilt and pop) */
-.preview-3d-hud .hud-render:hover { background: linear-gradient(180deg, #2a2a2a, #0d0d0d); }
-.preview-3d-hud .hud-render svg { width: 15px; height: 15px; transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); will-change: transform; }
-.preview-3d-hud .hud-render:hover svg { transform: rotate(-10deg) scale(1.18); }
-[data-theme="dark"] .preview-3d-hud:not(:has(.hud-hint)) { background: rgba(28, 28, 30, 0.82); border-color: rgba(255, 255, 255, 0.1); }
-[data-theme="dark"] .preview-3d-hud .hud-reset:not(.hud-render) { background: transparent; color: #bbb; }
-[data-theme="dark"] .preview-3d-hud .hud-reset:not(.hud-render):hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
-[data-theme="dark"] .preview-3d-hud .hud-render { background: linear-gradient(180deg, #fff, #e9e9e9); color: #000; }
-@media (prefers-reduced-motion: reduce) { .preview-3d-hud .hud-reset, .preview-3d-hud .hud-reset svg { transition: none; transform: none !important; } }
-@media (prefers-reduced-motion: reduce) { .hud-reset:not(.hud-render) span { transition: opacity 0.1s linear; transform: translate(-50%, 0); } }
 .hq-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
 .hq-bar { height: 4px; border-radius: 999px; background: var(--surface-2, #eee); overflow: hidden; }
 .hq-bar-fill {
@@ -1721,12 +1705,10 @@
 .canvas-viewport.is-dim { opacity: 0; transition: opacity 0.16s ease; }
 .canvas-floating-controls { transition: opacity 0.3s ease, transform 0.42s var(--ease-framer); }
 .canvas-floating-controls.is-dim { opacity: 0; transform: translateY(8px); pointer-events: none; }
-.canvas-2d-hud { transition: opacity 0.3s ease; }
-.canvas-2d-hud.is-dim { opacity: 0; pointer-events: none; }
 /* the state classes are listed too: the bare classes alone lose to them on specificity */
 @media (prefers-reduced-motion: reduce) {
   .preview-3d-host, .preview-3d-host.is-hiding, .canvas-viewport, .canvas-viewport.is-dim,
-  .canvas-floating-controls, .canvas-floating-controls.is-dim, .canvas-2d-hud, .canvas-2d-hud.is-dim { transition: none; }
+  .canvas-floating-controls, .canvas-floating-controls.is-dim { transition: none; }
   .preview-3d-host.is-hiding, .canvas-floating-controls.is-dim { transform: none; }
 }
 /* three answers in the leave dialog: they wrap instead of running past the edge */
@@ -1798,24 +1780,41 @@
 @keyframes tipPulse { 0% { opacity: 0.9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.3, 1.55); } }
 @media (prefers-reduced-motion: reduce) { .tip-veil, .tip-card, .tip-hole::after { animation: none; } }
 
-/* The switch floats in the top corner of the stage, right next to the view it changes. */
+/* The stage's top row (editor.js #canvasTop), balanced: the view pill in the start corner, the part
+   chips in the exact middle, the 2D / 3D switch in the end corner. One grid, so the bars cannot run
+   into each other; where the chips don't get their full width they scroll (the fade further down
+   shows the cut). editor.js (fitTopRow) measures the bars and adds .is-even when the row is too
+   narrow for chips in the exact middle (the three then stand at even gaps), and .is-tight when
+   the three don't fit side by side (the pill drops under the chips, in its corner). Presses between
+   the bars reach the canvas. */
+.canvas-top {
+  position: absolute; top: 20px; inset-inline: 20px; z-index: 20;
+  display: grid; grid-template-columns: 1fr minmax(0, auto) 1fr; column-gap: 12px; align-items: start;
+  pointer-events: none;
+}
+.canvas-top > * { pointer-events: auto; }
+.canvas-hud { grid-column: 1; justify-self: start; }
+.canvas-part-Quickbar { grid-column: 2; overflow-x: auto; scrollbar-width: none; }
+.canvas-part-Quickbar::-webkit-scrollbar { display: none; }
+.view-toggle { grid-column: 3; justify-self: end; }
+.canvas-top.is-even { grid-template-columns: auto minmax(0, auto) auto; justify-content: space-between; }
+.canvas-top.is-tight { grid-template-columns: minmax(0, auto) auto; justify-content: space-between; }
+.canvas-top.is-tight .canvas-part-Quickbar { grid-column: 1; }
+.canvas-top.is-tight .view-toggle { grid-column: 2; }
+.canvas-top.is-tight .canvas-hud { grid-column: auto; position: absolute; top: calc(100% + 8px); inset-inline-start: 0; }
 .view-toggle {
-  position: absolute;
-  top: 20px;
-  inset-inline-end: 20px;
-  z-index: 20;
   background: rgba(255, 255, 255, 0.96);
   -webkit-backdrop-filter: blur(14px);
           backdrop-filter: blur(14px);
   border: 1px solid var(--fg-border);
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.07);
 }
-/* phones: the part switch moves to the left corner, so the two never meet */
+/* phones: a tighter row and a smaller switch */
 @media (max-width: 760px) {
-  .view-toggle { top: 8px; inset-inline-end: 8px; padding: 3px; }
+  .canvas-top { top: 8px; inset-inline: 8px; column-gap: 6px; }
+  .canvas-top.is-tight .canvas-hud { top: calc(100% + 6px); }
+  .view-toggle { padding: 3px; }
   .view-toggle button { height: 30px; min-width: 40px; padding-inline: 10px; }
-  .canvas-part-Quickbar { left: 8px; transform: none; }
-  [dir="rtl"] .canvas-part-Quickbar { left: auto; right: 8px; }
 }
 
 /* zoom bar: a round pill with round buttons, like the other floating bars */
@@ -1823,16 +1822,18 @@
 .canvas-floating-controls .icon-btn { border-radius: 50%; }
 .canvas-floating-controls > :not(button) { padding-inline: 4px; }
 
-/* copy a colour's code: beside the name, and inside each end of a gradient */
-.fg-section-head .copy-colour { margin-inline-start: 0; }
+/* copy a colour's code, or keep it with the bookmark: beside the name, and inside each end of a gradient */
+.fg-section-head :is(.copy-colour, .save-colour) { margin-inline-start: 0; }
 .fg-section-head:has(.copy-colour) { justify-content: center; gap: 4px; }
+.fg-section-head .save-colour { margin-inline-start: -4px; } /* the two stand side by side */
 .colour-slot-wrap { position: relative; }
-.colour-slot-wrap .colour-slot { width: 100%; padding-inline-end: 40px; }
-/* centred by its insets, not a transform: pressing squeezes it (scale) without it dropping half its height */
-.colour-slot-wrap .copy-colour { position: absolute; inset-inline-end: 8px; inset-block: 0; margin-block: auto; }
-.copy-colour { color: var(--fg-text-2); transition: color 0.15s ease, background 0.15s ease, transform 0.25s var(--ease-ps5); }
-.copy-colour:hover { color: var(--fg-text); }
-.copy-colour svg { width: 15px; height: 15px; }
+.colour-slot-wrap .colour-slot { width: 100%; padding-inline-end: 72px; }
+/* centred by their insets, not a transform: pressing squeezes one (scale) without it dropping half its height */
+.colour-slot-wrap :is(.copy-colour, .save-colour) { position: absolute; inset-inline-end: 8px; inset-block: 0; margin-block: auto; }
+.colour-slot-wrap .copy-colour { inset-inline-end: 38px; }
+:is(.copy-colour, .save-colour) { color: var(--fg-text-2); transition: color 0.15s ease, background 0.15s ease, transform 0.25s var(--ease-ps5); }
+:is(.copy-colour, .save-colour):hover { color: var(--fg-text); }
+:is(.copy-colour, .save-colour) svg { width: 15px; height: 15px; }
 /* copy → tick: the two icons cross-fade (opacity, scale, a little blur) instead of swapping at once */
 .copy-colour .cc-ico { grid-area: 1 / 1; display: grid; place-items: center; transition: opacity 0.2s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.2s ease; }
 .copy-colour .cc-check,
@@ -1840,6 +1841,27 @@
 .copy-colour.is-copied .cc-check { opacity: 1; transform: none; filter: none; }
 .copy-colour.is-copied { color: #0a7a3c; }
 [data-theme="dark"] .copy-colour.is-copied { color: #4ade80; }
+/* the bookmark fills when its colour is kept */
+.save-colour svg { fill: transparent; transition: fill 0.2s ease; }
+.save-colour.is-saved { color: var(--fg-text); }
+.save-colour.is-saved svg { fill: currentColor; }
+/* Saved colours (editor.js savedBox): a box under the swatches with the colours kept by the bookmark,
+   oldest first, in eight places; an empty place is a dashed ring. Empty, the box says how to fill it.
+   The rings around a swatch (chosen, hover) take the box's own background as their gap. */
+.saved-colours { --fg-bg: var(--fg-field); --surface: var(--fg-field); display: grid; gap: 10px; padding: 12px 14px 14px; border-radius: 16px; background: var(--fg-field); }
+.saved-head { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--fg-text-2); }
+.saved-head svg { flex: none; width: 14px; height: 14px; }
+.saved-colours p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--fg-text-2); text-wrap: pretty; }
+.saved-colours .dots { gap: 10px; }
+.saved-colours.is-empty .dots, .saved-colours:not(.is-empty) p { display: none; }
+.dot-empty { aspect-ratio: 1; border-radius: 50%; border: 1.5px dashed rgba(0, 0, 0, 0.2); }
+[data-theme="dark"] .dot-empty { border-color: rgba(255, 255, 255, 0.24); }
+/* a colour just kept pops into its place */
+.saved-colours .dot.is-new { animation: saved-in 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
+@keyframes saved-in { from { opacity: 0; scale: 0.4; } }
+@media (prefers-reduced-motion: reduce) { .saved-colours .dot.is-new { animation: none; } }
+/* the drag panel: copy the closest code, or keep it, at the end of its line */
+.pp-acts { display: flex; flex: none; }
 
 /* Lip colour (what is inside the body): its row on the body's panel, and the note shown when the
    body is solid plastic and so hides it */
@@ -1849,27 +1871,13 @@
 .lip-hint { display: grid; gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--fg-field); font-size: 12.5px; line-height: 1.5; color: var(--fg-text-2); }
 .lip-hint p { margin: 0; }
 .lip-hint .btn { justify-self: start; }
-/* phones: three chips (Body, Cap, Lip colour) stay clear of the 2D / 3D switch; they scroll if they must */
+/* phones: smaller chips (Body, Cap, Lip colour); the top row keeps them clear of the 2D / 3D switch */
 @media (max-width: 760px) {
-  .canvas-part-Quickbar { max-width: calc(100% - 112px); overflow-x: auto; scrollbar-width: none; }
-  .canvas-part-Quickbar::-webkit-scrollbar { display: none; }
   .canvas-part-chip { flex: none; height: 32px; padding: 0 10px; gap: 6px; font-size: 12.5px; }
 }
 
 /* Chip labels stay on one line (they wrapped to 2-5 lines inside the 36px chips in FR, ES, JA, VI) */
 .canvas-part-chip { flex: none; white-space: nowrap; }
-/* Laptops and tablets: a centred bar runs into the 2D / 3D switch on a narrow stage, so it moves to the
-   start corner (as on phones) and scrolls if it must; logical insets mirror it in RTL */
-@media (max-width: 1200px) {
-  .canvas-part-Quickbar,
-  [dir="rtl"] .canvas-part-Quickbar { left: auto; right: auto; inset-inline-start: 16px; transform: none; max-width: calc(100% - 190px); overflow-x: auto; scrollbar-width: none; }
-  .canvas-part-Quickbar::-webkit-scrollbar { display: none; }
-}
-/* phones: the switch takes 8 + 109 + 8px, so the bar stops 134px short of the far edge */
-@media (max-width: 760px) {
-  .canvas-part-Quickbar,
-  [dir="rtl"] .canvas-part-Quickbar { inset-inline-start: 8px; max-width: calc(100% - 134px); }
-}
 /* a scrolling chip bar fades at the edge it cuts, so it reads as "more this way" */
 .canvas-part-Quickbar.is-clip-end { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
 .canvas-part-Quickbar.is-clip-start { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
@@ -1903,6 +1911,8 @@
   /* the part chips grow with the 2D / 3D buttons, so the two stage bars stay one height on phones */
   .view-toggle button, .canvas-part-chip { height: 36px; }
   .icon-btn.sm { width: 36px; height: 36px; }
+  .colour-slot-wrap .colour-slot { padding-inline-end: 84px; }
+  .colour-slot-wrap .copy-colour { inset-inline-end: 44px; }
   .pp-paste { height: 34px; }
   /* a 22px hit band around the same 14px track: padding plus content-box keeps the bar thin */
   .pp .pp-hue { height: 22px; padding-block: 4px; background-clip: content-box; }
@@ -1932,8 +1942,6 @@
 }
 /* the shell / inside switch: 32px, 16px icon (already concentric at 8px), 10px padding */
 .view-inside { gap: 8px; padding-inline: 8px 13.4px; }
-/* the 3D bar's Render: 34px, 14px icon, 16px padding */
-.preview-3d-hud .hud-render { gap: 11px; padding-inline: 10px 19.7px; }
 
 /* ---------- Motion pass (2/12): ease every change, give under every press ----------
    Hover rings on swatches start from the swatch's own inset rim: shadow lists only blend when their
@@ -1947,15 +1955,3 @@
   .finish-card-btn, .studio-accent-btn, .lp-ss-cta):active:not(:disabled) { scale: 0.96; }
 :is(.theme-btn, .sc-toggle, .dot):active:not(:disabled) { scale: 0.92; }
 :is(.surface-card, .colour-slot, .studio-font-card, .studio-upload-dropzone, .lp-ct):active:not(:disabled) { scale: 0.98; }
-
-/* The 2D view's reset / Render pill (editor.js #canvas2dHud): at the bottom in the middle like the 3D
-   one, but never over the zoom bar on the start side, which ends about 182px in: its middle stays
-   300px or more from that side, in either writing direction. */
-.canvas-2d-hud { inset-inline: max(0px, 600px - 100%) 0; margin-inline: auto; width: max-content; transform: none; }
-@media (max-width: 760px) {
-  /* a phone: the picture reaches down to the bottom, so the pill stands upright in the corner across
-     from the zoom buttons, as wide as they are, with Render as its icon */
-  .canvas-2d-hud { inset-inline: 8px auto; bottom: 8px; margin: 0; flex-direction: column; }
-  .canvas-2d-hud.preview-3d-hud .hud-reset { width: 36px; height: 36px; padding: 0; justify-content: center; }
-  .canvas-2d-hud .hud-render span { display: none; }
-}

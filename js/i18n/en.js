@@ -308,6 +308,12 @@
       copyColour: "Copy colour code",
       colourCopied: "Copied: {code}",
       pasteColour: "Paste {code}",
+      saveColour: "Save colour",
+      unsaveColour: "Remove from saved colours",
+      colourSaved: "Saved: {code}",
+      colourUnsaved: "Removed from saved colours: {code}",
+      savedColours: "Saved colours",
+      savedColoursHint: "Bookmark a colour to keep it here. Up to 8.",
     },
   });
 })();

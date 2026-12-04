@@ -316,6 +316,12 @@
       copyColour: "Copiar código de color",
       colourCopied: "Copiado: {code}",
       pasteColour: "Pegar {code}",
+      saveColour: "Guardar color",
+      unsaveColour: "Quitar de los colores guardados",
+      colourSaved: "Guardado: {code}",
+      colourUnsaved: "Quitado de los colores guardados: {code}",
+      savedColours: "Colores guardados",
+      savedColoursHint: "Pulsa el marcador para guardar un color aquí. Hasta 8.",
     },
   });
 })();

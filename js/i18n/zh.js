@@ -316,6 +316,12 @@
       copyColour: "复制色号",
       colourCopied: "已复制：{code}",
       pasteColour: "粘贴 {code}",
+      saveColour: "保存颜色",
+      unsaveColour: "取消保存",
+      colourSaved: "已保存：{code}",
+      colourUnsaved: "已取消保存：{code}",
+      savedColours: "已保存的颜色",
+      savedColoursHint: "点击书签即可把颜色保存到这里，最多 8 个。",
     },
   });
 })();

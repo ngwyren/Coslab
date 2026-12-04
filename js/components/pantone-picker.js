@@ -6,6 +6,93 @@
   let open = false;
   let last = null; // { hsv, code }: keeps the dragged spot while the panel re-renders
 
+  /* ---- Beside a colour's code: a button that copies it and a bookmark that keeps it. They stand next
+     to the colour's name in the Studio panels, in the dark tip over a swatch, and by the closest code
+     in the drag panel below. `src` is a Pantone entry, or a function that returns the one on show
+     now (the drag panel's changes as you drag); `_sync()` reads it again. ---- */
+  const source = (src) => {
+    const live = typeof src === 'function';
+    // Transparent has no code to copy or keep; Solid white has ("White": the code field reads it back)
+    const get = () => { const p = live ? src() : src; return p && p.code !== 'Clear' ? p : null; };
+    return live || get() ? get : null;
+  };
+
+  /** A small button that copies a colour's code (e.g. "7430 C") to the clipboard; null for Transparent. */
+  CL.copyColourBtn = function (src) {
+    const get = source(src);
+    if (!get) return null;
+    const btn = CL.h('button.icon-btn.sm.copy-colour', {
+      type: 'button', title: t('ui.copyColour'),
+      // both icons stay in the button: copying cross-fades to the tick and back (editor.css)
+      html: `<span class="cc-ico cc-copy">${CL.icon('copy')}</span><span class="cc-ico cc-check">${CL.icon('check')}</span>`,
+      onclick: (e) => {
+        e.stopPropagation();
+        const p = get();
+        if (!p) return;
+        const code = p.code; // the code alone ("7430 C"), without the word Pantone
+        const done = () => {
+          CL.toast(t('ui.colourCopied', { code }));
+          // the "Type a code" field offers it back with a paste button
+          CL.copiedColour = code;
+          window.dispatchEvent(new CustomEvent('cl:colour-copied', { detail: code }));
+          btn.classList.add('is-copied');
+          clearTimeout(btn._copiedT);
+          btn._copiedT = setTimeout(() => btn.classList.remove('is-copied'), 1400);
+        };
+        const fallback = () => {
+          const ta = CL.h('textarea', { readonly: true, style: { position: 'fixed', opacity: '0' } });
+          ta.value = code; document.body.append(ta); ta.select();
+          try { document.execCommand('copy'); } catch (err) { /* nothing more to try */ }
+          ta.remove();
+          // select() moved focus to the hidden textarea: give it back to the button
+          if (btn.isConnected) btn.focus({ preventScroll: true });
+          done();
+        };
+        if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(code).then(done, fallback); else fallback();
+      },
+    });
+    btn._sync = () => { const p = get(); btn.setAttribute('aria-label', p ? `${t('ui.copyColour')}: ${p.code}` : t('ui.copyColour')); };
+    btn._sync();
+    return btn;
+  };
+
+  /** A small bookmark that keeps a colour in the saved colours (store.js: at most 8, a ninth pushes
+      out the oldest), or lets it go again; null for Transparent. */
+  CL.saveColourBtn = function (src) {
+    const get = source(src);
+    if (!get) return null;
+    const kept = (p) => !!p && CL.store.savedColours().includes(p.code);
+    const btn = CL.h('button.icon-btn.sm.save-colour', {
+      type: 'button', html: CL.icon('bookmark'),
+      onclick: (e) => {
+        e.stopPropagation();
+        const p = get();
+        if (!p) return;
+        const was = kept(p);
+        if (!(was ? CL.store.removeColour(p.code) : CL.store.saveColour(p.code))) { CL.toast(t('editor.quotaWarning'), 'info'); return; }
+        CL.toast(t(was ? 'ui.colourUnsaved' : 'ui.colourSaved', { code: p.code }));
+        // every bookmark and every box of saved colours on screen follows (the listener below)
+        window.dispatchEvent(new CustomEvent('cl:saved-colours', { detail: { code: p.code, saved: !was } }));
+        if (!was && btn.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          btn.firstElementChild.animate([{ transform: 'scale(0.6)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' });
+        }
+      },
+    });
+    btn._sync = () => {
+      const p = get(), on = kept(p), say = t(on ? 'ui.unsaveColour' : 'ui.saveColour');
+      btn.classList.toggle('is-saved', on); // the bookmark is filled
+      btn.setAttribute('aria-pressed', String(on));
+      btn.title = say;
+      btn.setAttribute('aria-label', p ? `${say}: ${p.code}` : say);
+    };
+    btn._sync();
+    return btn;
+  };
+  // one listener for the page, so redrawn panels are not kept alive by their own
+  window.addEventListener('cl:saved-colours', (e) => {
+    document.querySelectorAll('.save-colour, .saved-colours').forEach((el) => { if (el._sync) el._sync(e.detail); });
+  });
+
   /**
    * value: current Pantone entry · ink: print colour (text) or material
    * materials: may pick clear / white plastic (packaging parts yes, the lip colour inside no)
@@ -30,10 +117,11 @@
     const swFree = CL.h('i'), swPt = CL.h('i');
     const name = CL.h('strong');
     const near = CL.h('div.pp-near');
+    // beside the closest code: copy it, or keep it in the saved colours
+    let shown = null; // the entry named there now
+    const copyBtn = CL.copyColourBtn(() => shown), saveBtn = CL.saveColourBtn(() => shown);
     // one rule for the typed field, the paste button and the drag panel
-    function allowed(p) {
-      return !!p && p.code !== 'Clear' && !(p.special && (p.material ? ink : !ink)) && !(p.material && !materials);
-    }
+    const allowed = (p) => CL.PantonePicker.usable(p, ink, materials);
     // a few extra candidates so filtering out a material still leaves five
     const nearest = (hex, n) => CL.pantone.closest(hex, n + 2, { ink }).filter(allowed).slice(0, n);
 
@@ -48,6 +136,7 @@
       swFree.style.background = hex;
       swPt.style.background = p.screen;
       name.textContent = CL.pantone.label(p);
+      if (shown !== p) { shown = p; copyBtn._sync(); saveBtn._sync(); }
       area.setAttribute('aria-valuenow', String(Math.round(hsv.s * 100))); // required on role=slider; the text says the colour
       area.setAttribute('aria-valuetext', CL.pantone.label(p));
       near.replaceChildren(...list.map((x) => CL.h('button', {
@@ -213,7 +302,8 @@
         area, hue,
         CL.h('div.pp-result', null,
           CL.h('span.pp-pair', { 'aria-hidden': 'true' }, swFree, swPt),
-          CL.h('span.pp-text', null, CL.h('small', { text: t('ui.closestCode') }), name)),
+          CL.h('span.pp-text', null, CL.h('small', { text: t('ui.closestCode') }), name),
+          CL.h('span.pp-acts', null, copyBtn, saveBtn)),
         near));
     const box = CL.h('details.pp', null, summary, body);
     box.open = open;
@@ -248,4 +338,10 @@
       CL.h('label.pp-type-row', null, typedDot, typed, pasteBtn),
       box);
   };
+
+  /** May this entry be used here? Never Transparent (it has its own swatch); print (`ink`) takes no
+      packaging material and a part takes no print ink; without `materials` (the lip colour) no
+      plastic either. The Studio's saved colours go by the same rule. */
+  CL.PantonePicker.usable = (p, ink, materials) =>
+    !!p && p.code !== 'Clear' && !(p.special && (p.material ? ink : !ink)) && !(p.material && !materials);
 })(window.CL);

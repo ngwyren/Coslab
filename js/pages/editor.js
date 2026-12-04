@@ -280,43 +280,12 @@
         const pantoneName = (fill) => { const s = CL.pantone.label(fill); return / C$/.test(s) ? `Pantone ${s}` : s; };
         // "no colour" (Transparent, or no lip colour): white with a red slash, like a 'no colour' swatch
         const NO_COLOUR = 'linear-gradient(135deg, transparent calc(50% - 1px), #e0352b calc(50% - 1px), #e0352b calc(50% + 1px), transparent calc(50% + 1px)), #fff';
-        /** A small button that copies a colour's code (e.g. "7430 C") to the clipboard. */
-        const copyColourBtn = (p) => {
-          // Transparent has nothing to copy; Solid white copies its code "White" (the code field reads it back)
-          if (!p || p.code === 'Clear') return null;
-          const code = p.code; // the code alone ("7430 C"), without the word Pantone
-          return CL.h('button.icon-btn.sm.copy-colour', {
-            type: 'button', title: t('ui.copyColour'), 'aria-label': `${t('ui.copyColour')}: ${code}`,
-            // both icons stay in the button: copying cross-fades to the tick and back (editor.css)
-            html: `<span class="cc-ico cc-copy">${CL.icon('copy')}</span><span class="cc-ico cc-check">${CL.icon('check')}</span>`,
-            onclick: (e) => {
-              e.stopPropagation();
-              const btn = e.currentTarget;
-              const done = () => {
-                CL.toast(t('ui.colourCopied', { code }));
-                // the "Type a code" field offers it back with a paste button
-                CL.copiedColour = code;
-                window.dispatchEvent(new CustomEvent('cl:colour-copied', { detail: code }));
-                btn.classList.add('is-copied');
-                clearTimeout(btn._copiedT);
-                btn._copiedT = setTimeout(() => btn.classList.remove('is-copied'), 1400);
-              };
-              const fallback = () => {
-                const ta = CL.h('textarea', { readonly: true, style: { position: 'fixed', opacity: '0' } });
-                ta.value = code; document.body.append(ta); ta.select();
-                try { document.execCommand('copy'); } catch (err) { /* nothing more to try */ }
-                ta.remove();
-                // select() moved focus to the hidden textarea: give it back to the button
-                if (btn.isConnected) btn.focus({ preventScroll: true });
-                done();
-              };
-              if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(code).then(done, fallback); else fallback();
-            },
-          });
-        };
+        /** Beside a colour's name: a button that copies its code and a bookmark that keeps it in the
+            saved colours (both in pantone-picker.js). Transparent has neither. */
+        const colourBtns = (p) => [CL.copyColourBtn(p), CL.saveColourBtn(p)];
 
         /* ---- Colour tip: hovering a colour dot shows its code and name in a small dark pill (like the
-           toasts) with a copy button; the pill can be reached with the pointer to copy ---- */
+           toasts) with a copy button and a bookmark; the pill can be reached with the pointer to press them ---- */
         // One pill per Studio render, so its listeners use this render's timers; removed on cleanup.
         // While hidden it is inert, so its copy button can't take focus.
         let tipShow = 0, tipHide = 0, tipNode = null;
@@ -350,7 +319,7 @@
             CL.h('i', { style: { background: p.code === 'Clear' ? NO_COLOUR : p.screen } }),
             CL.h('strong', { text: p.tipLabel || CL.pantone.label(p) }),
             name ? CL.h('span', { text: name }) : null,
-            copyColourBtn(p),
+            ...colourBtns(p),
           ].filter(Boolean));
           const r = anchor.getBoundingClientRect();
           const w = el.offsetWidth, h = el.offsetHeight;
@@ -375,6 +344,37 @@
           btn.addEventListener('blur', () => hideColourTip());
           btn.addEventListener('pointerdown', () => hideColourTip(true));
           return btn;
+        };
+
+        /* ---- Saved colours: the bookmark beside a colour's code keeps it (store.js: at most 8, a ninth
+           pushes out the oldest). Each colour panel shows them in a box under its swatches, oldest
+           first, an empty place as a dashed ring; a tap uses one like any swatch.
+           usable(p): may it be used in this panel · pick(p): use it ---- */
+        const savedBox = (current, usable, pick) => {
+          const row = CL.h('div.dots');
+          const box = CL.h('div.saved-colours', { role: 'group', 'aria-label': t('ui.savedColours') },
+            CL.h('div.saved-head', { html: CL.icon('bookmark') + `<span>${CL.esc(t('ui.savedColours'))}</span>` }),
+            CL.h('p', { text: t('ui.savedColoursHint') }),
+            row);
+          // called again whenever a colour is kept or let go (pantone-picker.js); `change` says which
+          box._sync = (change) => {
+            const list = CL.store.savedColours().map((code) => CL.pantone.byCode.get(code)).filter(usable);
+            box.classList.toggle('is-empty', !list.length);
+            row.replaceChildren(
+              ...list.map((p) => {
+                const on = !!(current && current.code === p.code);
+                const dot = colourTip(CL.h('button.dot' + (on ? '.is-active' : ''), {
+                  type: 'button', 'aria-label': CL.pantone.label(p), 'aria-pressed': String(on),
+                  style: { '--c': p.screen },
+                  onclick: () => pick(p),
+                }), p);
+                if (change && change.saved && change.code === p.code) dot.classList.add('is-new'); // pops in
+                return dot;
+              }),
+              ...Array.from({ length: Math.max(0, CL.store.SAVED_MAX - list.length) }, () => CL.h('i.dot-empty', { 'aria-hidden': 'true' })));
+          };
+          box._sync();
+          return box;
         };
 
         /* ---- Unsaved changes: leaving the Studio asks whether to save first ---- */
@@ -534,40 +534,30 @@
           CL.h('div#canvasSvgHolder')
         );
 
+        // The view pill, in the start corner of the stage: put the view back, and Render. One pill for both
+        // views: in 3D it turns the tube back and renders from the angle on show; in 2D it goes back
+        // to 100% in the middle and renders from the usual product angle.
+        const viewHud = CL.h('div.canvas-hud#canvasHud', null,
+          CL.h('button.hud-reset', {
+            type: 'button',
+            'aria-label': t('ui.resetView'), // its name pops up under it (CSS), so no browser tooltip too
+            html: CL.icon('rotate') + `<span>${t('ui.reset')}</span>`,
+            onclick: () => { if (activeView !== '3d') resetView(); else if (preview3DInstance) preview3DInstance.resetView(); },
+          }),
+          CL.h('button.hud-reset.hud-render', {
+            type: 'button',
+            title: t('ui.renderHint'),
+            html: CL.icon('image') + `<span>${CL.esc(t('ui.render'))}</span>`,
+            onclick: () => CL.openRender(design, activeView === '3d' && preview3DInstance ? preview3DInstance.camera : null),
+          }));
+        // The stage's top row, balanced: the view pill in the start corner, the part chips in the
+        // middle, the 2D / 3D switch in the end corner. In this order, so Tab follows the row.
+        const canvasTop = CL.h('div.canvas-top#canvasTop', null, viewHud, partQuickBar, viewToggle);
+
         const canvasContainer = CL.h('div.editor-canvas-container', null,
-          // both float over the stage; the chips come first so Tab follows them left to right
-          partQuickBar,
-          viewToggle, // floats in the top corner of the stage, right next to the view it switches
+          canvasTop,
           canvasViewport,
-          // the same pill as in 3D: back to 100% in the middle, and Render (from the usual product angle)
-          CL.h('div.preview-3d-hud.canvas-2d-hud#canvas2dHud', null,
-            CL.h('button.hud-reset', {
-              type: 'button',
-              'aria-label': t('ui.resetView'),
-              html: CL.icon('rotate') + `<span>${t('ui.reset')}</span>`,
-              onclick: () => resetView(),
-            }),
-            CL.h('button.hud-reset.hud-render', {
-              type: 'button',
-              title: t('ui.renderHint'),
-              html: CL.icon('image') + `<span>${CL.esc(t('ui.render'))}</span>`,
-              onclick: () => CL.openRender(design),
-            })),
-          CL.h('div.preview-3d-host#preview3dHost', { style: { display: 'none' } },
-            CL.h('div.preview-3d-hud', null,
-              CL.h('button.hud-reset', {
-                type: 'button',
-                'aria-label': t('ui.resetView'), // its name pops up above it (CSS), so no browser tooltip too
-                html: CL.icon('rotate') + `<span>${t('ui.reset')}</span>`,
-                onclick: () => preview3DInstance && preview3DInstance.resetView(),
-              }),
-              CL.h('button.hud-reset.hud-render', {
-                type: 'button',
-                title: t('ui.renderHint'),
-                html: CL.icon('image') + `<span>${CL.esc(t('ui.render'))}</span>`,
-                onclick: () => CL.openRender(design, preview3DInstance && preview3DInstance.camera),
-              }))
-          ),
+          CL.h('div.preview-3d-host#preview3dHost', { style: { display: 'none' } }),
           CL.h('div.canvas-floating-controls#canvasFloatingControls', {
             title: t('ui.zoomHint'),
           },
@@ -581,11 +571,6 @@
               title: t('ui.zoomIn'),
               html: CL.icon('zoomIn'),
               onclick: () => zoomBy(1.2),
-            }),
-            CL.h('button.icon-btn.sm', {
-              title: t('ui.zoomReset'),
-              html: CL.icon('fit'),
-              onclick: () => resetView(),
             })
           )
         );
@@ -727,7 +712,7 @@
         canvasContainer.addEventListener('pointerdown', (e) => {
           if (activeView !== '2d') return;
           const isMiddle = e.button === 1;
-          const onHud = e.target.closest('.canvas-part-Quickbar, .canvas-floating-controls, .canvas-2d-hud');
+          const onHud = e.target.closest('.canvas-top, .canvas-floating-controls');
           const onInteractive = e.target.closest('[data-layer], .cl-transform-gizmo, [data-part]');
           if (onHud) return;
           if (!isMiddle && !isSpaceDown && onInteractive) return;
@@ -780,7 +765,7 @@
         // A plain click beside the text / logo hides its blue frame (dragging to pan does not)
         let emptyDown = null;
         canvasContainer.addEventListener('pointerdown', (e) => {
-          const busy = e.button !== 0 || isSpaceDown || e.target.closest('.canvas-part-Quickbar, .canvas-floating-controls, [data-layer], .cl-transform-gizmo');
+          const busy = e.button !== 0 || isSpaceDown || e.target.closest('.canvas-top, .canvas-floating-controls, [data-layer], .cl-transform-gizmo');
           emptyDown = busy ? null : { x: e.clientX, y: e.clientY };
         }, true);
         canvasContainer.addEventListener('click', (e) => {
@@ -798,7 +783,7 @@
         // Double-click empty canvas stage resets zoom to 100%
         canvasContainer.addEventListener('dblclick', (e) => {
           if (activeView !== '2d') return;
-          if (e.target.closest('.canvas-part-Quickbar, .canvas-floating-controls, [data-layer], .cl-transform-gizmo')) return;
+          if (e.target.closest('.canvas-top, .canvas-floating-controls, [data-layer], .cl-transform-gizmo')) return;
           resetView();
         });
 
@@ -828,6 +813,7 @@
             btn.setAttribute('aria-pressed', String(pId === activePart && !lipTarget));
             if (dot) dot.style.background = getPartHex(pId);
           });
+          fitTopRow();
           // a narrow stage makes the bar scroll: the chosen chip is brought into view, and a fade shows the cut edge
           const bar = partQuickBar;
           if (!bar.dataset.edges) {
@@ -849,6 +835,27 @@
           bar.classList.toggle('is-clip-end', max > 1 && x < max - 1);
           bar.classList.toggle('is-clip-start', max > 1 && x > 1);
         }
+        /** The top row never overlaps (editor.css .canvas-top): the view pill, the chips, the switch.
+            Too narrow for the chips in the exact middle: the three stand at even gaps (is-even). Too
+            narrow for the three side by side: the pill drops under the chips (is-tight). Worked out
+            from the bars' full widths, which the two classes don't change, so the row can't flip
+            back and forth. */
+        function fitTopRow() {
+          const W = canvasTop.clientWidth;
+          if (!W) return; // not on the page yet: the observer below calls again
+          const gap = parseFloat(getComputedStyle(canvasTop).columnGap) || 0;
+          // the chips' full width, also while they are cut and scrolling (0 while hidden)
+          const chips = partQuickBar.offsetWidth ? partQuickBar.scrollWidth + partQuickBar.offsetWidth - partQuickBar.clientWidth : 0;
+          const sw = viewToggle.offsetWidth, hud = viewHud.offsetWidth;
+          const tight = hud + gap + chips + gap + sw > W - 2; // 2px: the widths are rounded
+          canvasTop.classList.toggle('is-tight', tight);
+          canvasTop.classList.toggle('is-even', !tight && chips + 2 * (gap + Math.max(hud, sw)) > W - 2);
+        }
+        // only the row is watched: its size never depends on the two classes
+        const topFit = new ResizeObserver(() => { fitTopRow(); chipEdges(); });
+        topFit.observe(canvasTop);
+        // the chips' labels change width when the web font arrives
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (canvasTop.isConnected) { fitTopRow(); chipEdges(); } });
 
         function goToStep(idx) {
           activeStepIdx = CL.clamp(idx, 0, STEPS.length - 1);
@@ -979,7 +986,6 @@
           // smoothly instead of jumping; the hidden view is only taken away once the fade is over.
           const vp = document.getElementById('canvasViewport');
           const fc = document.getElementById('canvasFloatingControls');
-          const hud2 = document.getElementById('canvas2dHud');
           const p3d = document.getElementById('preview3dHost');
           const fadeMs = matchMedia('(prefers-reduced-motion: reduce)').matches || prev === view ? 0 : 420;
           const afterFade = (fn) => (fadeMs ? setTimeout(() => { if (seq === viewSeq && p3d.isConnected) fn(); }, fadeMs) : fn());
@@ -989,22 +995,19 @@
             // seen half over each other as a ghost
             vp.classList.add('is-dim');
             fc.classList.add('is-dim');
-            hud2.classList.add('is-dim');
             if (p3d.style.display === 'none') { p3d.classList.add('is-hiding'); p3d.style.display = 'block'; }
             // the 3D view comes in once it has drawn its first frames at the new size: fading in
             // while that work runs made it stutter
             await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
             if (seq !== viewSeq || !p3d.isConnected) return;
             p3d.classList.remove('is-hiding');
-            afterFade(() => { vp.style.display = 'none'; fc.style.display = 'none'; hud2.style.display = 'none'; });
+            afterFade(() => { vp.style.display = 'none'; fc.style.display = 'none'; });
           } else {
             vp.style.display = 'block';
             fc.style.display = 'flex';
-            hud2.style.display = '';
             void vp.offsetWidth;
             vp.classList.remove('is-dim');
             fc.classList.remove('is-dim');
-            hud2.classList.remove('is-dim');
             p3d.classList.add('is-hiding');
             // no drawing into a hidden view
             afterFade(() => { p3d.style.display = 'none'; if (preview3DInstance) preview3DInstance.paused = true; });
@@ -2211,7 +2214,7 @@
                       CL.h('span', { text: END[i] }),
                       CL.h('strong', { text: CL.pantone.label(colours[i]) })
                     ),
-                    copyColourBtn(colours[i])))),
+                    colourBtns(colours[i])))),
                 CL.h('button.icon-btn.sm', {
                   type: 'button',
                   title: t('ui.swap'),
@@ -2302,6 +2305,9 @@
               }), p);
             }));
 
+          // the colours kept with the bookmark: used like any swatch (a gradient takes one for its chosen end)
+          const saved = savedBox(current, (p) => CL.PantonePicker.usable(p, false, !productMode), pick);
+
           // One quiet line; the full text opens on tap (the last step folds it the same way, the PDF prints it in full)
           const note = CL.h('details.color-note-mini', null,
             CL.h('summary', { text: t('flow.noteTitle') }),
@@ -2329,6 +2335,7 @@
           modeRow.dataset.flip = 'mode';
           if (slotSwitch) slotSwitch.dataset.flip = 'blend';
           palette.dataset.flip = 'palette';
+          saved.dataset.flip = 'saved';
           partPicker.dataset.flip = 'picker';
           note.dataset.flip = 'note';
           stepBody.append(
@@ -2340,21 +2347,23 @@
               ? CL.h('div.fg-section', null,
                   CL.h('div.fg-section-head', { 'data-flip': 'head' },
                     CL.h('span.font-current', { text: `${t('ui.lip')} · ${product ? pantoneName(product) : t('ui.lipNone')}` }),
-                    copyColourBtn(product)
+                    colourBtns(product)
                   ),
                   lipHint,
                   palette,
+                  saved,
                   partPicker,
                   note
                 )
               : CL.h('div.fg-section', null,
                   CL.h('div.fg-section-head', { 'data-flip': 'head' },
                     twoColour ? null : CL.h('span.font-current', { text: pantoneName(current) }),
-                    twoColour ? null : copyColourBtn(current)
+                    twoColour ? null : colourBtns(current)
                   ),
                   modeRow,
                   slotSwitch,
                   mode === 'clear' ? null : palette,
+                  mode === 'clear' ? null : saved,
                   mode === 'clear' ? null : partPicker,
                   lipRow,
                   note
@@ -2860,6 +2869,16 @@
             )
           );
 
+          // a swatch (or a saved colour) sets the text's colour in one tap
+          const setTextColour = (p) => {
+            const lyr = ensureTextLayer(textInput.value || 'COSLAB');
+            lyr.text.color = p.screen;
+            lyr.text.pantone = p.code;
+            fadeNext = true; // a one-tap change: the tube blends into it
+            pushHistory();
+            render2DCanvas();
+            renderStepPanel();
+          };
           const txtColorRow = CL.h('div.dots', null,
             TEXT_CODES.map((code) => CL.pantone.byCode.get(code)).filter(Boolean).map((p) =>
               colourTip(CL.h('button.dot' + (curTxt.code === p.code ? '.is-active' : ''), {
@@ -2867,17 +2886,11 @@
                 'aria-label': CL.pantone.label(p),
                 'aria-pressed': String(curTxt.code === p.code),
                 style: { '--c': p.screen },
-                onclick: () => {
-                  const lyr = ensureTextLayer(textInput.value || 'COSLAB');
-                  lyr.text.color = p.screen;
-                  lyr.text.pantone = p.code;
-                  fadeNext = true; // a one-tap change: the tube blends into it
-                  pushHistory();
-                  render2DCanvas();
-                  renderStepPanel();
-                },
+                onclick: () => setTextColour(p),
               }), p))
           );
+          // the colours kept with the bookmark, those that can be printed
+          const txtSaved = savedBox(curTxt, (p) => CL.PantonePicker.usable(p, true, false), setTextColour);
 
           const textPicker = CL.PantonePicker({
             value: curTxt,
@@ -2894,9 +2907,10 @@
           const fillSection = CL.h('div.fg-section', null,
             CL.h('div.fg-section-head', null,
               CL.h('span.font-current', { text: pantoneName(curTxt) }),
-              copyColourBtn(curTxt)
+              colourBtns(curTxt)
             ),
             txtColorRow,
+            txtSaved,
             textPicker
           );
 
@@ -3321,6 +3335,7 @@
           hideColourTip(true);
           window.removeEventListener('scroll', onTipScroll, true);
           if (tipNode) { tipNode.remove(); tipNode = null; }
+          topFit.disconnect();
           if (preview3DInstance) preview3DInstance.dispose();
           logoURLs.forEach((url) => URL.revokeObjectURL(url));
           logoURLs.clear();

@@ -316,6 +316,12 @@
       copyColour: "Copier le code couleur",
       colourCopied: "Copié : {code}",
       pasteColour: "Coller {code}",
+      saveColour: "Enregistrer la couleur",
+      unsaveColour: "Retirer des couleurs enregistrées",
+      colourSaved: "Enregistrée : {code}",
+      colourUnsaved: "Retirée des couleurs enregistrées : {code}",
+      savedColours: "Couleurs enregistrées",
+      savedColoursHint: "Le signet garde une couleur ici. 8 au maximum.",
     },
   });
 })();

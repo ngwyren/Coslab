@@ -316,6 +316,12 @@
       copyColour: "カラーコードをコピー",
       colourCopied: "コピーしました: {code}",
       pasteColour: "{code} を貼り付け",
+      saveColour: "色を保存",
+      unsaveColour: "保存を解除",
+      colourSaved: "保存しました：{code}",
+      colourUnsaved: "保存を解除しました：{code}",
+      savedColours: "保存した色",
+      savedColoursHint: "ブックマークを押すと色がここに保存されます。最大8色。",
     },
   });
 })();

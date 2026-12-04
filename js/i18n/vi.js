@@ -324,6 +324,12 @@
       copyColour: "Chép mã màu",
       colourCopied: "Đã chép: {code}",
       pasteColour: "Dán {code}",
+      saveColour: "Lưu màu",
+      unsaveColour: "Bỏ lưu màu",
+      colourSaved: "Đã lưu màu: {code}",
+      colourUnsaved: "Đã bỏ lưu: {code}",
+      savedColours: "Màu đã lưu",
+      savedColoursHint: "Bấm dấu lưu để giữ màu ở đây. Tối đa 8 màu.",
     },
   });
 })();
