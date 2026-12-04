@@ -186,14 +186,25 @@
       if (shown !== p) { shown = p; copyBtn._sync(); saveBtn._sync(); }
       area.setAttribute('aria-valuenow', String(Math.round(hsv.s * 100))); // required on role=slider; the text says the colour
       area.setAttribute('aria-valuetext', CL.pantone.label(p));
-      near.replaceChildren(...list.map((x) => CL.h('button', {
-        type: 'button',
-        class: x.code === p.code ? 'is-active' : '',
-        title: CL.pantone.label(x),
-        'aria-label': CL.pantone.label(x),
-        onclick: () => { take(x); commitNow(); },
+      // The five buttons stay the same elements while you drag and only take new colours, so the
+      // hover and the chosen frame (in the chip's own colour) ease over instead of blinking.
+      while (near.children.length > list.length) near.lastElementChild.remove();
+      while (near.children.length < list.length) {
+        const b = CL.h('button', { type: 'button', onclick: () => { if (b._p) { take(b._p); commitNow(); } } }, CL.h('i'), CL.h('span'));
+        near.append(b);
+      }
+      list.forEach((x, k) => {
+        const b = near.children[k], on = x.code === p.code;
+        b._p = x;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-pressed', String(on));
+        b.title = CL.pantone.label(x);
+        b.setAttribute('aria-label', CL.pantone.label(x));
+        b.style.setProperty('--c', x.screen);
+        b.firstElementChild.style.background = x.screen;
         // the grey families are shortened (CG 1 C) so the number still shows in a one-line label
-      }, CL.h('i', { style: { background: x.screen } }), CL.h('span', { text: x.special ? 'White' : x.code.replace(/^Cool Gray /, 'CG ').replace(/^Warm Gray /, 'WG ') }))));
+        b.lastElementChild.textContent = x.special ? 'White' : x.code.replace(/^Cool Gray /, 'CG ').replace(/^Warm Gray /, 'WG ');
+      });
     }
 
     function take(p) {
